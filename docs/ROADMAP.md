@@ -28,9 +28,9 @@
 
 ## P1 工程底座
 
-状态：`NOT_STARTED`
+状态：`IN_PROGRESS`
 
-- P1.1 创建Gradle Kotlin DSL工程、版本目录、Gradle Wrapper和可本地执行的构建验证任务；暂不配置远程CI。
+- P1.1 `VERIFIED`：创建Gradle Kotlin DSL单模块工程、版本目录、Gradle Wrapper和可本地执行的 `verifyLocal`；暂不配置远程CI。
 - P1.2 配置Debug、测试和本地交付变体及环境注入。
 - P1.3 建立Compose主题、设计令牌、手机/平板预览和自适应壳。
 - P1.4 建立网络、错误模型、日志脱敏、序列化和测试工具。

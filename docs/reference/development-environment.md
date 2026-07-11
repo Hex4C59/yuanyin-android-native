@@ -30,6 +30,8 @@ Gradle 缓存:      D:\APP\code\Android\Gradle
 | CMake | 3.22.1 |
 | Java | Temurin 17.0.19 |
 
+P1.1 工程锁定版本：Gradle 8.13、AGP 8.13.2、Kotlin 2.2.21、Compose BOM 2026.06.01、compile/target SDK 36、minSdk 31。AndroidX Core 1.17.0、Activity Compose 1.12.4和Lifecycle 2.10.0是经实际AAR元数据检查可在API 36/AGP 8.13构建的兼容线。
+
 已设置当前用户环境变量：
 
 ```text
@@ -41,6 +43,8 @@ GRADLE_USER_HOME=D:\APP\code\Android\Gradle
 ```
 
 SDK 的 `platform-tools`、`emulator` 和 `cmdline-tools\latest\bin` 位于用户 PATH 最前面。修改环境变量后，已打开的终端和 Android Studio需要重启才能继承新值。
+
+2026-07-12 的 Codex PowerShell 会话未继承 `ANDROID_HOME` 和 `GRADLE_USER_HOME`。`tools/gradle/Invoke-LocalBuild.ps1` 会校验并显式注入本节固定路径，因此本地构建不依赖当前终端已加载用户环境变量。
 
 ## 已创建模拟器
 

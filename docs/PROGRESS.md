@@ -5,10 +5,10 @@
 ## 当前状态
 
 - 当前阶段：P1 工程底座。
-- 当前任务：P1.1 创建Gradle Kotlin DSL工程、版本目录、Gradle Wrapper和本地构建验证任务。
+- 当前任务：P1.2 配置Debug、测试和本地交付变体及内网环境注入。
 - 总体状态：`IN_PROGRESS`。
-- Android工程：尚未创建。
-- 当前阻塞：P1.1无阻塞。完整语音矩阵在P6前关闭；训练上传的安全路径在P7接入前确认。旧签名不阻塞本地Debug并存安装。
+- Android工程：P1.1已创建并通过本地构建与单测。
+- 当前阻塞：P1.2无阻塞。完整语音矩阵在P6前关闭；训练上传的安全路径在P7接入前确认。旧签名不阻塞本地Debug并存安装。
 
 ## 已完成
 
@@ -36,14 +36,14 @@
 | 2026-07-12 | P0.3 | 确认Widget实际使用 `10.10.16.135:5000/lansys`，Nginx和Java健康检查均UP | `docs/reference/p0-baseline.md` |
 | 2026-07-12 | P0.4 | 经用户授权使用真机保存账号完成登录和五个主入口采集 | `evidence/private/p0-2026-07-12/`（Git忽略） |
 | 2026-07-12 | P0阶段 | 将语音最终等价移至P6、签名/渠道/供应商治理移至P8，P0达到开工条件 | `docs/ROADMAP.md`、`docs/DECISIONS.md` |
+| 2026-07-12 | P1.1 | 创建单模块Kotlin/Compose工程、版本目录、Gradle 8.13 Wrapper、单测和本地 `verifyLocal` 门禁 | `app/`、`gradle/`、`tools/gradle/Invoke-LocalBuild.ps1` |
 
 ## 下一步（严格顺序）
 
-1. P1.1 创建Gradle Kotlin DSL工程、版本目录、Gradle Wrapper和本地构建验证任务，不生成远程CI配置。
-2. P1.2 配置Debug/测试/本地交付变体，默认后端为 `http://10.10.16.135:5000/lansys/`；Debug使用 `.debug` 包名后缀。
-3. 通过Network Security Config只放行内网后端IP，不全局开放HTTP。
-4. P1.3 建立Compose主题和手机/平板自适应空壳。
-5. P1.4-P1.6建立网络、日志脱敏、测试和16 KB验证。
+1. P1.2 配置Debug/测试/本地交付变体，默认后端为 `http://10.10.16.135:5000/lansys/`；Debug使用 `.debug` 包名后缀。
+2. 通过Network Security Config只放行内网后端IP，不全局开放HTTP。
+3. P1.3 建立Compose主题和手机/平板自适应空壳。
+4. P1.4-P1.6建立网络、日志脱敏、测试和16 KB验证。
 
 ## 会话记录模板
 
@@ -158,5 +158,20 @@
 风险：旧私钥缺失导致同包名不能覆盖旧客户端；以Debug后缀并存规避。训练上传安全路径仍待P7前确认
 未完成：P1.1工程实现尚未开始
 下一步：按收缩后的范围执行P1.1
+提交：见包含本记录的本地Git提交
+```
+
+```text
+日期：2026-07-12
+任务：P1.1
+修改：创建Kotlin/Compose单模块工程、Gradle Kotlin DSL、Version Catalog、Gradle 8.13 Wrapper、单元测试、verifyLocal任务和D盘构建脚本
+验证：tools/gradle/Invoke-LocalBuild.ps1成功完成43个任务；testDebugUnitTest为1测试/0失败；aapt确认包名com.yuanyin.children、minSdk31、targetSdk36；APK 28,785,680字节，SHA-256 ed6783d3e8a1793d34f94967529ad3ca298dbbc6e360ea6fcd4ef0affaf54c9a
+清理：构建产物由**/build忽略；未生成远程CI、local.properties或平台凭据；无废弃源文件
+计划偏差：AndroidX Core 1.19.0、Lifecycle 2.11.0和Activity 1.13.0要求API 37/AGP 9.1，超出已安装API 36；Wrapper默认10秒下载超时不足
+计划调整：锁定Core 1.17.0、Lifecycle 2.10.0、Activity 1.12.4兼容线；Wrapper网络超时设为120秒并保留官方SHA-256校验
+决策：采用ADR-018工具链；工程暂保持单一app模块，数据层落地时再选择DI
+风险：当前SDK最高API 36，未来升级AndroidX前必须先核对minCompileSdk和AGP要求
+未完成：P1.2变体和内网环境尚未配置
+下一步：执行P1.2
 提交：见包含本记录的本地Git提交
 ```

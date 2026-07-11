@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 val defaultApiBaseUrl = "http://10.10.16.135:5000/lansys/"
@@ -84,7 +85,15 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.material.icons.extended)
     implementation(libs.androidx.material3.navigation.suite)
+    implementation(libs.jvm.kotlinx.coroutines.android)
+    implementation(libs.jvm.kotlinx.serialization.json)
+    implementation(libs.jvm.okhttp)
+    implementation(libs.jvm.okhttp.urlconnection)
+    implementation(libs.jvm.retrofit)
+    implementation(libs.jvm.retrofit.kotlinx.serialization)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit4)
+    testImplementation(libs.jvm.kotlinx.coroutines.test)
+    testImplementation(libs.jvm.test.mockwebserver)
 }

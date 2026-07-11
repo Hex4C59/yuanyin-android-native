@@ -25,6 +25,7 @@
 | ADR-019 | 2026-07-12 | 工程先保持单一 `:app` 模块，出现第二个真实依赖边界前不拆空壳模块 | 当前只有工程底座；先用构建和纵向切片验证边界，DI在P1.4数据层落地时选择 | VERIFIED |
 | ADR-020 | 2026-07-12 | 使用Debug、Staging、Release三个构建类型，后端地址只允许精确内网值 | `.debug`和`.test`支持并存；正式包名留给本地交付；配置阶段拒绝公网或错误地址 | VERIFIED |
 | ADR-021 | 2026-07-12 | 顶层壳使用Material 3 Navigation Suite自动选择底部导航或导航轨 | 由窗口尺寸驱动手机/平板布局，避免设备型号分支并保留统一五入口状态 | VERIFIED |
+| ADR-022 | 2026-07-12 | P1网络层使用Retrofit 3.0、OkHttp 4.12和kotlinx.serialization 1.9，依赖由手工AppContainer组合 | 成熟库覆盖HTTP、Cookie和契约测试；当前单模块无需引入Hilt/KSP，出现真实复杂依赖图时再评估 | VERIFIED |
 
 ## 待决策
 

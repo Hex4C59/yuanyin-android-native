@@ -5,10 +5,10 @@
 ## 当前状态
 
 - 当前阶段：P1 工程底座。
-- 当前任务：P1.4 建立网络、错误模型、日志脱敏、序列化和测试工具。
+- 当前任务：P1.5 建立静态检查、单测、仪器测试、依赖审计和可重复构建。
 - 总体状态：`IN_PROGRESS`。
 - Android工程：P1.1已创建并通过本地构建与单测。
-- 当前阻塞：P1.4无阻塞。完整语音矩阵在P6前关闭；训练上传的安全路径在P7接入前确认。旧签名不阻塞本地Debug并存安装。
+- 当前阻塞：P1.5无阻塞。完整语音矩阵在P6前关闭；训练上传的安全路径在P7接入前确认。旧签名不阻塞本地Debug并存安装。
 
 ## 已完成
 
@@ -39,11 +39,12 @@
 | 2026-07-12 | P1.1 | 创建单模块Kotlin/Compose工程、版本目录、Gradle 8.13 Wrapper、单测和本地 `verifyLocal` 门禁 | `app/`、`gradle/`、`tools/gradle/Invoke-LocalBuild.ps1` |
 | 2026-07-12 | P1.2 | 建立Debug/Staging/Release三变体、内网BuildConfig注入和精确明文网络例外 | `app/build.gradle.kts`、`app/src/main/res/xml/network_security_config.xml` |
 | 2026-07-12 | P1.3 | 建立Material 3主题、设计令牌、五入口Navigation Suite自适应壳及手机/平板证据 | `app/src/main/java/com/yuanyin/children/ui/`、`evidence/p1/` |
+| 2026-07-12 | P1.4 | 建立Retrofit/OkHttp/serialization网络基础、JSESSIONID Cookie、错误映射和安全日志测试 | `app/src/main/java/com/yuanyin/children/core/`、`app/src/test/java/com/yuanyin/children/core/` |
 
 ## 下一步（严格顺序）
 
-1. P1.4 建立网络、错误模型、日志脱敏、序列化和测试工具。
-2. P1.5-P1.6建立静态检查、测试门禁和16 KB验证。
+1. P1.5 建立静态检查、测试、依赖审计和可重复构建门禁。
+2. P1.6 配置目标API、64位和16 KB页大小验证任务。
 
 ## 会话记录模板
 
@@ -203,5 +204,20 @@
 风险：本节点使用模拟器验证自适应UI，厂商真机布局在P1退出前补充
 未完成：P1.4网络与错误基础设施尚未实现
 下一步：执行P1.4
+提交：见包含本记录的本地Git提交
+```
+
+```text
+日期：2026-07-12
+任务：P1.4
+修改：新增Retrofit/OkHttp/serialization网络模块、进程内JSESSIONID CookieJar、统一NetworkResult/AppError、取消透传、安全日志拦截器、Application组合根和MockWebServer测试
+验证：verifyLocal三变体147任务成功；Debug/Staging/Release各9测试、0失败；MockWebServer验证未知JSON字段、Cookie回传、401/超时/离线/解析/取消映射及查询/Header/Body日志脱敏；真实内网health为UP
+清理：无临时服务或测试文件；构建产物继续忽略；未添加请求体日志、生产凭据、持久Cookie或第三方SDK
+计划偏差：OkHttp 4.12的JavaNetCookieJar位于okhttp3包，初始代码误用了OkHttp 5包路径
+计划调整：依据已解析JAR类名修正导入，保留Retrofit 3.0传递依赖兼容的OkHttp 4.12稳定线
+决策：采用ADR-022手工AppContainer；P2.2再实现会话持久化和退出清理
+风险：进程终止会清除当前Cookie，符合P1基础层边界但尚不满足P2会话验收
+未完成：P1.5质量门禁尚未实现
+下一步：执行P1.5
 提交：见包含本记录的本地Git提交
 ```

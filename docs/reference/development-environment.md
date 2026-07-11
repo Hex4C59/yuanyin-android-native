@@ -50,6 +50,8 @@ P1.2 构建类型：Debug为 `com.yuanyin.children.debug`，Staging为 `com.yuan
 
 P1.3 已在 `yuanyin_phone_api35` 的1080x2400窗口验证底部导航，在 `yuanyin_tablet_api35` 的2560x1600横屏窗口验证导航轨。五个入口均通过UI层级切换检查，截图见 `evidence/p1/`。
 
+P1.4 网络栈锁定Retrofit 3.0.0、OkHttp/MockWebServer 4.12.0、kotlinx.serialization 1.9.0和Coroutines 1.10.2。当前 `CookieManager` 只在进程内保存 `JSESSIONID`，持久会话、退出清理和过期策略属于P2.2。
+
 ## 已创建模拟器
 
 | AVD | 用途 | 镜像 |

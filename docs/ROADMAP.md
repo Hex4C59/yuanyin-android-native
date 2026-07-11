@@ -33,7 +33,7 @@
 - P1.1 `VERIFIED`：创建Gradle Kotlin DSL单模块工程、版本目录、Gradle Wrapper和可本地执行的 `verifyLocal`；暂不配置远程CI。
 - P1.2 `VERIFIED`：配置Debug、Staging和Release本地产物、严格内网地址注入及精确Network Security Config。
 - P1.3 `VERIFIED`：建立Compose主题、设计令牌、手机/平板预览和五入口自适应壳。
-- P1.4 建立网络、错误模型、日志脱敏、序列化和测试工具。
+- P1.4 `VERIFIED`：建立Retrofit/OkHttp网络层、错误模型、安全日志、kotlinx.serialization和MockWebServer测试工具。
 - P1.5 建立静态检查、单测、仪器测试、依赖审计和可重复构建。
 - P1.6 配置目标API、64位和16 KB页大小验证任务。
 

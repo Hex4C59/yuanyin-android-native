@@ -4,11 +4,11 @@
 
 ## 当前状态
 
-- 当前阶段：P1 工程底座。
-- 当前任务：P1.6 配置目标API、64位和16 KB页大小验证任务。
+- 当前阶段：P2 认证与用户会话。
+- 当前任务：P2.1 对照当前Widget登录页与资源实现账号密码登录。
 - 总体状态：`IN_PROGRESS`。
-- Android工程：P1.1已创建并通过本地构建与单测。
-- 当前阻塞：P1.6无阻塞。完整语音矩阵在P6前关闭；训练上传的安全路径在P7接入前确认。旧签名不阻塞本地Debug并存安装。
+- Android工程：P1.1-P1.6已完成工程、网络、质量、SDK、64位ABI和16 KB底座门禁。
+- 当前阻塞：P2.1无阻塞。完整语音矩阵在P6前关闭；训练上传的安全路径在P7接入前确认。旧签名不阻塞本地Debug并存安装。
 
 ## 已完成
 
@@ -41,11 +41,12 @@
 | 2026-07-12 | P1.3 | 建立Material 3主题、设计令牌、五入口Navigation Suite自适应壳及手机/平板证据 | `app/src/main/java/com/yuanyin/children/ui/`、`evidence/p1/` |
 | 2026-07-12 | P1.4 | 建立Retrofit/OkHttp/serialization网络基础、JSESSIONID Cookie、错误映射和安全日志测试 | `app/src/main/java/com/yuanyin/children/core/`、`app/src/test/java/com/yuanyin/children/core/` |
 | 2026-07-12 | P1.5 | 建立ktlint/Lint/三变体测试/Compose模拟器测试/依赖校验/可复现构建门禁，并复用当前Widget启动图标 | `qualityGate`、`verifyDevice`、`gradle/verification-metadata.xml`、`evidence/p1/p1.5-emulator.png` |
+| 2026-07-12 | P1.6 | 固定64位ABI并建立SDK/ABI/16 KB APK与显式设备验证任务；4 KB和16 KB模拟器安装启动通过 | `verifyAndroidCompatibility`、`verifyDeviceCompatibility`、`tools/android/` |
 
 ## 下一步（严格顺序）
 
-1. P1.6 配置目标API、64位和16 KB页大小验证任务。
-2. P2.1 对照当前Widget登录页与资源实现账号密码登录。
+1. P2.1 对照当前Widget登录页与资源实现账号密码登录。
+2. P2.2 实现会话持久化、过期、退出和并发请求处理。
 
 ## 会话记录模板
 
@@ -235,5 +236,20 @@
 风险：当前模拟器不能替代Android 12 ARM64真机的音频、16 KB Native和性能验收；旧Widget部分资源可能过时，任何替换必须记录依据
 未完成：P1.6目标API、ABI和16 KB自动验证尚未实现
 下一步：执行P1.6
+提交：见包含本记录的本地Git提交
+```
+
+```text
+日期：2026-07-12
+任务：P1.6
+修改：Release ABI收敛为arm64-v8a，Debug/Staging保留arm64-v8a和x86_64；新增APK SDK/ABI/16 KB对齐脚本、显式ADB串号设备脚本及verifyAndroidCompatibility/verifyDeviceCompatibility Gradle任务；qualityGate纳入静态兼容检查
+验证：verifyAndroidCompatibility确认三变体min/target/compile为31/36/36，Release仅arm64-v8a、Debug/Staging仅arm64-v8a+x86_64，三份APK均通过zipalign -P 16；emulator-5554以PAGE_SIZE=4096安装启动成功；yuanyin_16k_api35在emulator-5556以PAGE_SIZE=16384安装启动成功
+清理：关闭后台16 KB模拟器并保留用户请求的可见手机模拟器；未生成额外截图、临时APK或设备数据文件；32位armeabi-v7a/x86已从新产物移除
+计划偏差：USB真机当前未连接，P1.6设备安装使用4 KB和16 KB API35模拟器；首次脚本运行分别发现PowerShell变量边界和内置PID命名冲突；Lint要求为非目标ChromeOS在Release加入x86_64
+计划调整：P1底座以模拟器完成SDK/ABI/页大小自动门禁；Android 12 ARM64真机安装、音频、JNI与性能仍在对应P5/P6/P8节点验收；修复脚本语法后完整复跑成功；明确ChromeOS不在当前范围并仅关闭ChromeOsAbiSupport提示，保留Release仅arm64-v8a
+决策：采用ADR-025的64位ABI策略；每次新增Native依赖都由qualityGate重新检查APK ABI和16 KB ZIP对齐，P6仍需额外检查ELF LOAD段与真机行为
+风险：R-002继续IN_PROGRESS，当前只证明现有AndroidX Native依赖和空壳可在16 KB模拟器运行，不能提前证明未来自研语音库兼容
+未完成：P2.1账号密码登录尚未实现
+下一步：执行P2.1
 提交：见包含本记录的本地Git提交
 ```

@@ -28,14 +28,14 @@
 
 ## P1 工程底座
 
-状态：`IN_PROGRESS`
+状态：`VERIFIED`
 
 - P1.1 `VERIFIED`：创建Gradle Kotlin DSL单模块工程、版本目录、Gradle Wrapper和可本地执行的 `verifyLocal`；暂不配置远程CI。
 - P1.2 `VERIFIED`：配置Debug、Staging和Release本地产物、严格内网地址注入及精确Network Security Config。
 - P1.3 `VERIFIED`：建立Compose主题、设计令牌、手机/平板预览和五入口自适应壳。
 - P1.4 `VERIFIED`：建立Retrofit/OkHttp网络层、错误模型、安全日志、kotlinx.serialization和MockWebServer测试工具。
 - P1.5 `VERIFIED`：建立静态检查、单测、模拟器仪器测试、依赖校验元数据和可重复构建，并复用当前Widget启动图标。
-- P1.6 配置目标API、64位和16 KB页大小验证任务。
+- P1.6 `VERIFIED`：固定compile/target API 36和min API 31；Release仅含arm64-v8a，Debug/Staging额外含x86_64；三变体通过16 KB APK对齐检查，并在4 KB与16 KB API 35模拟器安装启动。
 
 退出条件：空壳应用在目标手机和平板启动；本地命令可重复构建和测试；本地交付配置不含真实密钥。远程CI在用户确定代码托管平台后另行加入路线图。
 

@@ -28,6 +28,7 @@
 | ADR-022 | 2026-07-12 | P1网络层使用Retrofit 3.0、OkHttp 4.12和kotlinx.serialization 1.9，依赖由手工AppContainer组合 | 成熟库覆盖HTTP、Cookie和契约测试；当前单模块无需引入Hilt/KSP，出现真实复杂依赖图时再评估 | VERIFIED |
 | ADR-023 | 2026-07-12 | P1质量门禁使用ktlint、Android Lint、三变体单测、Compose模拟器测试和Gradle SHA-256依赖校验元数据 | 本地Git工作流需要可重复、严格且不依赖远程CI的验证入口 | VERIFIED |
 | ADR-024 | 2026-07-12 | 原生实现以当前真实Widget的页面、资源、文案、交互和用户结果为复刻基线 | 用户目标是尽可能复刻旧项目；技术栈重写不等于产品重新设计，平台适配偏差必须有证据 | VERIFIED |
+| ADR-025 | 2026-07-12 | Release APK只打包arm64-v8a，Debug/Staging额外打包x86_64，并把SDK/ABI/16 KB检查接入本地Gradle门禁 | 本地交付只需ARM64，x86_64仅服务模拟器；排除32位ABI可缩小产物并明确未来Native库约束 | VERIFIED |
 
 ## 待决策
 

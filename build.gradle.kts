@@ -9,7 +9,47 @@ plugins {
 tasks.register("qualityGate") {
     group = "verification"
     description = "Runs repeatable builds, unit tests, Android Lint, and Kotlin style checks."
-    dependsOn("verifyLocal", ":app:lint", ":app:ktlintCheck")
+    dependsOn("verifyAndroidCompatibility", ":app:lint", ":app:ktlintCheck")
+}
+
+tasks.register<Exec>("verifyAndroidCompatibility") {
+    group = "verification"
+    description = "Verifies package IDs, SDK levels, 64-bit ABIs, and 16 KB APK alignment."
+    dependsOn("verifyLocal")
+    commandLine(
+        "powershell",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        layout.projectDirectory.file("tools/android/Test-ApkCompatibility.ps1").asFile.absolutePath,
+    )
+}
+
+tasks.register<Exec>("verifyDeviceCompatibility") {
+    group = "verification"
+    description = "Verifies and launches the Debug APK on one explicitly selected Android device."
+    dependsOn(":app:assembleDebug")
+
+    doFirst {
+        val serial = providers.gradleProperty("YUANYIN_DEVICE_SERIAL").orNull
+            ?: throw GradleException("Set -PYUANYIN_DEVICE_SERIAL=<adb-serial>.")
+        val expectedPageSize = providers.gradleProperty("YUANYIN_EXPECTED_PAGE_SIZE").orElse("4096").get()
+        commandLine(
+            "powershell",
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            layout.projectDirectory.file("tools/android/Test-DeviceCompatibility.ps1").asFile.absolutePath,
+            "-Serial",
+            serial,
+            "-ExpectedPageSize",
+            expectedPageSize,
+            "-ApkPath",
+            layout.projectDirectory.file("app/build/outputs/apk/debug/app-debug.apk").asFile.absolutePath,
+        )
+    }
 }
 
 tasks.register("verifyDevice") {

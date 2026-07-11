@@ -54,6 +54,14 @@ P1.4 网络栈锁定Retrofit 3.0.0、OkHttp/MockWebServer 4.12.0、kotlinx.seria
 
 P1.5 本地质量入口为 `qualityGate`，覆盖三变体构建与单测、Android Lint和ktlint；设备入口为 `verifyDevice`。2026-07-12 在 `yuanyin_phone_api35` 完成1个五入口Compose测试，0失败。依赖SHA-256清单位于 `gradle/verification-metadata.xml`；两次干净Release构建得到相同APK SHA-256：`9B94AB2C864FEEA42C555006438AF815A3CF24EE736F35D3EEB789EB42526287`。
 
+P1.6 将 `verifyAndroidCompatibility` 接入 `qualityGate`：三变体固定min/target/compile SDK 31/36/36，Release只允许arm64-v8a，Debug/Staging只允许arm64-v8a和x86_64，并使用当前最高build-tools的 `zipalign -P 16` 检查APK。显式设备验证命令：
+
+```powershell
+tools/gradle/Invoke-LocalBuild.ps1 -Tasks @('-PYUANYIN_DEVICE_SERIAL=emulator-5556','-PYUANYIN_EXPECTED_PAGE_SIZE=16384','verifyDeviceCompatibility')
+```
+
+2026-07-12 已在API35的4 KB `yuanyin_phone_api35`和16 KB `yuanyin_16k_api35`完成Debug APK安装与启动。设备脚本强制显式串号，不能默认选择首台ADB设备。
+
 ## 已创建模拟器
 
 | AVD | 用途 | 镜像 |

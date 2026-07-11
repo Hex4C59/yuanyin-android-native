@@ -40,12 +40,18 @@ android {
         versionName = "0.1.0"
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
     }
 
     buildTypes {
         getByName("debug") {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
+            ndk {
+                abiFilters += "x86_64"
+            }
         }
         create("staging") {
             initWith(getByName("debug"))
@@ -75,7 +81,13 @@ android {
     lint {
         abortOnError = true
         checkDependencies = true
-        disable += setOf("AndroidGradlePluginVersion", "GradleDependency", "NewerVersionAvailable")
+        disable +=
+            setOf(
+                "AndroidGradlePluginVersion",
+                "ChromeOsAbiSupport",
+                "GradleDependency",
+                "NewerVersionAvailable",
+            )
         htmlReport = true
         textReport = true
         warningsAsErrors = true

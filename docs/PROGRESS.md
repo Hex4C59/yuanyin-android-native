@@ -42,7 +42,7 @@
 | 2026-07-12 | P1.4 | 建立Retrofit/OkHttp/serialization网络基础、JSESSIONID Cookie、错误映射和安全日志测试 | `app/src/main/java/com/yuanyin/children/core/`、`app/src/test/java/com/yuanyin/children/core/` |
 | 2026-07-12 | P1.5 | 建立ktlint/Lint/三变体测试/Compose模拟器测试/依赖校验/可复现构建门禁，并复用当前Widget启动图标 | `qualityGate`、`verifyDevice`、`gradle/verification-metadata.xml`、`evidence/p1/p1.5-emulator.png` |
 | 2026-07-12 | P1.6 | 固定64位ABI并建立SDK/ABI/16 KB APK与显式设备验证任务；4 KB和16 KB模拟器安装启动通过 | `verifyAndroidCompatibility`、`verifyDeviceCompatibility`、`tools/android/` |
-| 2026-07-12 | P2.1部分 | 实现Widget风格账号密码登录、`passSignIn`表单契约、校验状态流和认证后主壳分流 | `app/src/main/java/com/yuanyin/children/auth/`、`evidence/p2/p2.1-login.png` |
+| 2026-07-12 | P2.1部分 | 实现Widget风格账号密码登录、`passSignIn`表单契约、校验状态流和认证后主壳分流 | `app/src/main/java/com/yuanyin/children/auth/`、`evidence/p2/` |
 
 ## 下一步（严格顺序）
 
@@ -147,6 +147,21 @@
 风险：本地提交暂时没有异机备份；不影响P1开发，但需由用户自行保障磁盘数据安全
 未完成：P1.1工程实现尚未开始
 下一步：按调整后的范围执行P1.1
+提交：见包含本记录的本地Git提交
+```
+
+```text
+日期：2026-07-12
+任务：P2.1验证增量（IN_PROGRESS）
+修改：新增Compose仪器测试，在真实MainActivity输入无效手机号和纯字母密码，验证Widget同义错误文案与本地提交前校验；补充登录页横屏截图
+验证：yuanyin_phone_api35执行3个仪器测试、0失败；横屏前台Activity为com.yuanyin.children.MainActivity、进程8614存活，截图SHA-256为DCDB6F155B8496331CEEC68DF27482EA2B3EE75F1C83E5168C00C67890AA0043；横屏表单完整且无重叠
+清理：首次横屏采集发生在connectedDebugAndroidTest卸载APK之后，截图是启动器主屏且证据无效；重新安装APK并覆盖同名文件，设备端临时截图已删除；验证后恢复自动旋转、竖屏和登录页前台
+计划偏差：原先假设仪器测试后目标APK仍保留，实际connectedDebugAndroidTest已卸载目标包，导致首次横屏启动失败
+计划调整：后续视觉采集必须先显式安装APK，并同时核对am start状态、前台窗口和应用PID后才接受截图
+决策：无新增长期决策
+风险：无新增风险；真实账号成功登录仍是P2.1唯一未完成验收
+未完成：真实账号新客户端成功登录证据；P2.2会话持久化
+下一步：用户在可见模拟器输入真实账号并点击登录；成功后补证据、标记P2.1 VERIFIED并进入P2.2
 提交：见包含本记录的本地Git提交
 ```
 

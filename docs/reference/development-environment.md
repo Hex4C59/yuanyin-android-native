@@ -62,7 +62,7 @@ tools/gradle/Invoke-LocalBuild.ps1 -Tasks @('-PYUANYIN_DEVICE_SERIAL=emulator-55
 
 2026-07-12 已在API35的4 KB `yuanyin_phone_api35`和16 KB `yuanyin_16k_api35`完成Debug APK安装与启动。设备脚本强制显式串号，不能默认选择首台ADB设备。
 
-P2.1 使用当前Widget的 `POST user/passSignIn` 契约，表单字段为 `uid` 和 `password`，成功响应以 `msg=ok` 识别并复用进程内JSESSIONID。Debug应用默认进入蓝底账号密码登录页，模拟器截图为 `evidence/p2/p2.1-login.png`。自动化不保存真实账号密码；真实账号成功路径由用户直接在可见模拟器输入验收。
+P2.1 使用当前Widget的 `POST user/passSignIn` 契约，表单字段为 `uid` 和 `password`，成功响应以 `msg=ok` 识别并复用进程内JSESSIONID。Debug应用默认进入蓝底账号密码登录页，竖屏和横屏模拟器截图位于 `evidence/p2/`；横屏采集必须同时核对前台Activity和应用PID。自动化不保存真实账号密码；真实账号成功路径由用户直接在可见模拟器输入验收。
 
 ## 已创建模拟器
 

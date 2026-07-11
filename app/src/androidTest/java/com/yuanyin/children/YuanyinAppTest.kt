@@ -9,6 +9,8 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yuanyin.children.ui.YuanyinMainShell
 import com.yuanyin.children.ui.theme.YuanyinTheme
@@ -42,5 +44,20 @@ class YuanyinAppTest {
         composeRule.onNodeWithText("请输入密码").assertIsDisplayed()
         composeRule.onNodeWithText("手机号码快速登录").assertDoesNotExist()
         composeRule.onNodeWithText("用户注册").assertDoesNotExist()
+    }
+
+    @Test
+    fun validatesLegacyPhoneAndPasswordRulesBeforeSubmitting() {
+        composeRule.onNodeWithText("请输入手机号码").performTextInput("123")
+        composeRule.onNodeWithText("请输入密码").performTextInput("abc123")
+        composeRule.onNodeWithText("登录").performClick()
+        composeRule.onNodeWithText("请输入正确的手机号码。").assertIsDisplayed()
+
+        composeRule.onNodeWithText("请输入手机号码").performTextReplacement("13800138000")
+        composeRule.onNodeWithText("请输入密码").performTextReplacement("password")
+        composeRule.onNodeWithText("登录").performClick()
+        composeRule
+            .onNodeWithText("请输入正确的密码。密码应为6-16位数字和字母的组合。")
+            .assertIsDisplayed()
     }
 }

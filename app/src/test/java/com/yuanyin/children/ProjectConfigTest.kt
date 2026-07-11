@@ -13,11 +13,12 @@ class ProjectConfigTest {
     @Test
     fun variantUsesAnApprovedApplicationId() {
         assertTrue(
-            BuildConfig.APPLICATION_ID in setOf(
-                "com.yuanyin.children",
-                "com.yuanyin.children.debug",
-                "com.yuanyin.children.test",
-            ),
+            BuildConfig.APPLICATION_ID in
+                setOf(
+                    "com.yuanyin.children",
+                    "com.yuanyin.children.debug",
+                    "com.yuanyin.children.test",
+                ),
         )
     }
 

@@ -8,16 +8,18 @@ import com.yuanyin.children.core.network.NetworkModule
 import com.yuanyin.children.core.network.NoOpNetworkLogSink
 
 class AppContainer {
-    private val logSink: NetworkLogSink = if (BuildConfig.DEBUG) {
-        AndroidNetworkLogSink
-    } else {
-        NoOpNetworkLogSink
-    }
+    private val logSink: NetworkLogSink =
+        if (BuildConfig.DEBUG) {
+            AndroidNetworkLogSink
+        } else {
+            NoOpNetworkLogSink
+        }
 
-    private val networkModule = NetworkModule(
-        baseUrl = BuildConfig.API_BASE_URL,
-        logSink = logSink,
-    )
+    private val networkModule =
+        NetworkModule(
+            baseUrl = BuildConfig.API_BASE_URL,
+            logSink = logSink,
+        )
 
     val backendHealthApi: BackendHealthApi = networkModule.backendHealthApi
 }

@@ -5,10 +5,10 @@
 ## 当前状态
 
 - 当前阶段：P1 工程底座。
-- 当前任务：P1.5 建立静态检查、单测、仪器测试、依赖审计和可重复构建。
+- 当前任务：P1.6 配置目标API、64位和16 KB页大小验证任务。
 - 总体状态：`IN_PROGRESS`。
 - Android工程：P1.1已创建并通过本地构建与单测。
-- 当前阻塞：P1.5无阻塞。完整语音矩阵在P6前关闭；训练上传的安全路径在P7接入前确认。旧签名不阻塞本地Debug并存安装。
+- 当前阻塞：P1.6无阻塞。完整语音矩阵在P6前关闭；训练上传的安全路径在P7接入前确认。旧签名不阻塞本地Debug并存安装。
 
 ## 已完成
 
@@ -40,11 +40,12 @@
 | 2026-07-12 | P1.2 | 建立Debug/Staging/Release三变体、内网BuildConfig注入和精确明文网络例外 | `app/build.gradle.kts`、`app/src/main/res/xml/network_security_config.xml` |
 | 2026-07-12 | P1.3 | 建立Material 3主题、设计令牌、五入口Navigation Suite自适应壳及手机/平板证据 | `app/src/main/java/com/yuanyin/children/ui/`、`evidence/p1/` |
 | 2026-07-12 | P1.4 | 建立Retrofit/OkHttp/serialization网络基础、JSESSIONID Cookie、错误映射和安全日志测试 | `app/src/main/java/com/yuanyin/children/core/`、`app/src/test/java/com/yuanyin/children/core/` |
+| 2026-07-12 | P1.5 | 建立ktlint/Lint/三变体测试/Compose模拟器测试/依赖校验/可复现构建门禁，并复用当前Widget启动图标 | `qualityGate`、`verifyDevice`、`gradle/verification-metadata.xml`、`evidence/p1/p1.5-emulator.png` |
 
 ## 下一步（严格顺序）
 
-1. P1.5 建立静态检查、测试、依赖审计和可重复构建门禁。
-2. P1.6 配置目标API、64位和16 KB页大小验证任务。
+1. P1.6 配置目标API、64位和16 KB页大小验证任务。
+2. P2.1 对照当前Widget登录页与资源实现账号密码登录。
 
 ## 会话记录模板
 
@@ -219,5 +220,20 @@
 风险：进程终止会清除当前Cookie，符合P1基础层边界但尚不满足P2会话验收
 未完成：P1.5质量门禁尚未实现
 下一步：执行P1.5
+提交：见包含本记录的本地Git提交
+```
+
+```text
+日期：2026-07-12
+任务：P1.5
+修改：新增ktlint、严格Android Lint、Compose模拟器仪器测试、Gradle依赖SHA-256校验元数据、Android 12数据提取规则和qualityGate/verifyDevice入口；按当前Widget原样复用启动图标
+验证：qualityGate成功完成163任务；Debug/Staging/Release各9单测、0失败；yuanyin_phone_api35执行1个五入口Compose测试、0失败；两次clean assembleRelease的APK SHA-256均为9B94AB2C864FEEA42C555006438AF815A3CF24EE736F35D3EEB789EB42526287；Widget与原生图标SHA-256均为B03E882EE9647FB38E3F6C0DCADD320079018665D5F9B911B1C9BA1CED635FFD
+清理：删除自适应图标试验文件与空资源目录；构建产物继续忽略；模拟器保留开启供用户演示，未产生用户数据
+计划偏差：USB真机未连接，P1.5设备门禁改用API35手机模拟器；用户进一步明确原生客户端应尽可能复刻当前Widget，而非重新设计视觉
+计划调整：P1.5使用模拟器完成非硬件UI门禁，音频/ABI/性能仍按后续节点要求真机验证；P2起每个业务切片增加Widget资源、文案、布局和交互对照证据，P1.3仅视为技术壳
+决策：采用ADR-023本地质量门禁和ADR-024视觉复刻基线；精确旧方形启动图标仅对IconLauncherShape做路径级Lint豁免
+风险：当前模拟器不能替代Android 12 ARM64真机的音频、16 KB Native和性能验收；旧Widget部分资源可能过时，任何替换必须记录依据
+未完成：P1.6目标API、ABI和16 KB自动验证尚未实现
+下一步：执行P1.6
 提交：见包含本记录的本地Git提交
 ```

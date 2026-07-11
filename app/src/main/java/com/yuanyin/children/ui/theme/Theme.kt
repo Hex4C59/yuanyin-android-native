@@ -6,31 +6,33 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 
-private val LightColors = lightColorScheme(
-    primary = TealPrimary,
-    onPrimary = Paper,
-    primaryContainer = TealPrimaryContainer,
-    onPrimaryContainer = Ink,
-    secondary = VioletSecondary,
-    secondaryContainer = VioletSecondaryContainer,
-    tertiary = CopperTertiary,
-    tertiaryContainer = CopperTertiaryContainer,
-    background = Paper,
-    onBackground = Ink,
-    surface = Paper,
-    onSurface = Ink,
-    surfaceVariant = Mist,
-)
+private val LightColors =
+    lightColorScheme(
+        primary = TealPrimary,
+        onPrimary = Paper,
+        primaryContainer = TealPrimaryContainer,
+        onPrimaryContainer = Ink,
+        secondary = VioletSecondary,
+        secondaryContainer = VioletSecondaryContainer,
+        tertiary = CopperTertiary,
+        tertiaryContainer = CopperTertiaryContainer,
+        background = Paper,
+        onBackground = Ink,
+        surface = Paper,
+        onSurface = Ink,
+        surfaceVariant = Mist,
+    )
 
-private val DarkColors = darkColorScheme(
-    primary = TealPrimaryContainer,
-    onPrimary = Ink,
-    secondary = VioletSecondaryContainer,
-    tertiary = CopperTertiaryContainer,
-    background = DarkSurface,
-    surface = DarkSurface,
-    surfaceVariant = DarkSurfaceVariant,
-)
+private val DarkColors =
+    darkColorScheme(
+        primary = TealPrimaryContainer,
+        onPrimary = Ink,
+        secondary = VioletSecondaryContainer,
+        tertiary = CopperTertiaryContainer,
+        background = DarkSurface,
+        surface = DarkSurface,
+        surfaceVariant = DarkSurfaceVariant,
+    )
 
 @Composable
 fun YuanyinTheme(

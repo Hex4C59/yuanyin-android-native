@@ -68,16 +68,18 @@ private fun DestinationScreen(destination: TopLevelDestination) {
         },
     ) { contentPadding ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(contentPadding)
-                .padding(horizontal = YuanyinLayout.pageHorizontalPadding),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(contentPadding)
+                    .padding(horizontal = YuanyinLayout.pageHorizontalPadding),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(
-                modifier = Modifier
-                    .widthIn(max = YuanyinLayout.contentMaxWidth)
-                    .fillMaxWidth(),
+                modifier =
+                    Modifier
+                        .widthIn(max = YuanyinLayout.contentMaxWidth)
+                        .fillMaxWidth(),
             ) {
                 Spacer(Modifier.height(YuanyinLayout.sectionSpacing))
                 Text(
@@ -96,9 +98,10 @@ private fun DestinationScreen(destination: TopLevelDestination) {
 @Composable
 private fun EmptyDestination(destination: TopLevelDestination) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(YuanyinLayout.emptyStateHeight),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(YuanyinLayout.emptyStateHeight),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {

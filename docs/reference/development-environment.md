@@ -52,6 +52,8 @@ P1.3 已在 `yuanyin_phone_api35` 的1080x2400窗口验证底部导航，在 `yu
 
 P1.4 网络栈锁定Retrofit 3.0.0、OkHttp/MockWebServer 4.12.0、kotlinx.serialization 1.9.0和Coroutines 1.10.2。当前 `CookieManager` 只在进程内保存 `JSESSIONID`，持久会话、退出清理和过期策略属于P2.2。
 
+P1.5 本地质量入口为 `qualityGate`，覆盖三变体构建与单测、Android Lint和ktlint；设备入口为 `verifyDevice`。2026-07-12 在 `yuanyin_phone_api35` 完成1个五入口Compose测试，0失败。依赖SHA-256清单位于 `gradle/verification-metadata.xml`；两次干净Release构建得到相同APK SHA-256：`9B94AB2C864FEEA42C555006438AF815A3CF24EE736F35D3EEB789EB42526287`。
+
 ## 已创建模拟器
 
 | AVD | 用途 | 镜像 |

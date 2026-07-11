@@ -6,12 +6,15 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.quality.ktlint)
 }
 
 val defaultApiBaseUrl = "http://10.10.16.135:5000/lansys/"
-val apiBaseUrl = providers.gradleProperty("YUANYIN_API_BASE_URL")
-    .orElse(defaultApiBaseUrl)
-    .get()
+val apiBaseUrl =
+    providers
+        .gradleProperty("YUANYIN_API_BASE_URL")
+        .orElse(defaultApiBaseUrl)
+        .get()
 val parsedApiBaseUrl = URI(apiBaseUrl)
 
 require(
@@ -36,6 +39,7 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
@@ -67,12 +71,27 @@ android {
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
+
+    lint {
+        abortOnError = true
+        checkDependencies = true
+        disable += setOf("AndroidGradlePluginVersion", "GradleDependency", "NewerVersionAvailable")
+        htmlReport = true
+        textReport = true
+        warningsAsErrors = true
+    }
 }
 
 kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)
     }
+}
+
+ktlint {
+    android.set(true)
+    ignoreFailures.set(false)
+    outputToConsole.set(true)
 }
 
 dependencies {
@@ -93,6 +112,12 @@ dependencies {
     implementation(libs.jvm.retrofit.kotlinx.serialization)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
+    debugImplementation(libs.androidx.test.ui.manifest)
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.test.espresso.core)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ui.junit4)
     testImplementation(libs.junit4)
     testImplementation(libs.jvm.kotlinx.coroutines.test)
     testImplementation(libs.jvm.test.mockwebserver)

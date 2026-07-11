@@ -14,30 +14,32 @@ import java.net.UnknownHostException
 
 class NetworkCallTest {
     @Test
-    fun mapsHttpStatusWithoutLeakingResponseBody() = runTest {
-        val response = Response.error<Unit>(401, "sensitive".toResponseBody())
+    fun mapsHttpStatusWithoutLeakingResponseBody() =
+        runTest {
+            val response = Response.error<Unit>(401, "sensitive".toResponseBody())
 
-        assertEquals(
-            NetworkResult.Failure(AppError.Http(401)),
-            networkCall { throw HttpException(response) },
-        )
-    }
+            assertEquals(
+                NetworkResult.Failure(AppError.Http(401)),
+                networkCall { throw HttpException(response) },
+            )
+        }
 
     @Test
-    fun mapsTimeoutOfflineAndSerializationErrors() = runTest {
-        assertEquals(
-            NetworkResult.Failure(AppError.Timeout),
-            networkCall<Unit> { throw SocketTimeoutException() },
-        )
-        assertEquals(
-            NetworkResult.Failure(AppError.Offline),
-            networkCall<Unit> { throw UnknownHostException() },
-        )
-        assertEquals(
-            NetworkResult.Failure(AppError.InvalidResponse),
-            networkCall<Unit> { throw SerializationException("invalid") },
-        )
-    }
+    fun mapsTimeoutOfflineAndSerializationErrors() =
+        runTest {
+            assertEquals(
+                NetworkResult.Failure(AppError.Timeout),
+                networkCall<Unit> { throw SocketTimeoutException() },
+            )
+            assertEquals(
+                NetworkResult.Failure(AppError.Offline),
+                networkCall<Unit> { throw UnknownHostException() },
+            )
+            assertEquals(
+                NetworkResult.Failure(AppError.InvalidResponse),
+                networkCall<Unit> { throw SerializationException("invalid") },
+            )
+        }
 
     @Test
     fun cancellationIsNeverConvertedToFailure() {

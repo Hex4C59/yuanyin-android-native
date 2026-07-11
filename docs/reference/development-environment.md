@@ -46,6 +46,8 @@ SDK 的 `platform-tools`、`emulator` 和 `cmdline-tools\latest\bin` 位于用�
 
 2026-07-12 的 Codex PowerShell 会话未继承 `ANDROID_HOME` 和 `GRADLE_USER_HOME`。`tools/gradle/Invoke-LocalBuild.ps1` 会校验并显式注入本节固定路径，因此本地构建不依赖当前终端已加载用户环境变量。
 
+P1.2 构建类型：Debug为 `com.yuanyin.children.debug`，Staging为 `com.yuanyin.children.test`，Release保留 `com.yuanyin.children`。当前Release产物未签名，不用于覆盖安装旧客户端。三者的 `BuildConfig.API_BASE_URL` 默认且只允许 `http://10.10.16.135:5000/lansys/`；可用 Gradle 属性 `YUANYIN_API_BASE_URL` 注入同一批准值，其他地址会在配置阶段失败。
+
 ## 已创建模拟器
 
 | AVD | 用途 | 镜像 |

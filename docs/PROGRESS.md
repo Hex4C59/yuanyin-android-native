@@ -5,10 +5,10 @@
 ## 当前状态
 
 - 当前阶段：P1 工程底座。
-- 当前任务：P1.2 配置Debug、测试和本地交付变体及内网环境注入。
+- 当前任务：P1.3 建立Compose主题、设计令牌、手机/平板预览和自适应壳。
 - 总体状态：`IN_PROGRESS`。
 - Android工程：P1.1已创建并通过本地构建与单测。
-- 当前阻塞：P1.2无阻塞。完整语音矩阵在P6前关闭；训练上传的安全路径在P7接入前确认。旧签名不阻塞本地Debug并存安装。
+- 当前阻塞：P1.3无阻塞。完整语音矩阵在P6前关闭；训练上传的安全路径在P7接入前确认。旧签名不阻塞本地Debug并存安装。
 
 ## 已完成
 
@@ -37,13 +37,12 @@
 | 2026-07-12 | P0.4 | 经用户授权使用真机保存账号完成登录和五个主入口采集 | `evidence/private/p0-2026-07-12/`（Git忽略） |
 | 2026-07-12 | P0阶段 | 将语音最终等价移至P6、签名/渠道/供应商治理移至P8，P0达到开工条件 | `docs/ROADMAP.md`、`docs/DECISIONS.md` |
 | 2026-07-12 | P1.1 | 创建单模块Kotlin/Compose工程、版本目录、Gradle 8.13 Wrapper、单测和本地 `verifyLocal` 门禁 | `app/`、`gradle/`、`tools/gradle/Invoke-LocalBuild.ps1` |
+| 2026-07-12 | P1.2 | 建立Debug/Staging/Release三变体、内网BuildConfig注入和精确明文网络例外 | `app/build.gradle.kts`、`app/src/main/res/xml/network_security_config.xml` |
 
 ## 下一步（严格顺序）
 
-1. P1.2 配置Debug/测试/本地交付变体，默认后端为 `http://10.10.16.135:5000/lansys/`；Debug使用 `.debug` 包名后缀。
-2. 通过Network Security Config只放行内网后端IP，不全局开放HTTP。
-3. P1.3 建立Compose主题和手机/平板自适应空壳。
-4. P1.4-P1.6建立网络、日志脱敏、测试和16 KB验证。
+1. P1.3 建立Compose主题和手机/平板自适应空壳。
+2. P1.4-P1.6建立网络、日志脱敏、测试和16 KB验证。
 
 ## 会话记录模板
 
@@ -173,5 +172,20 @@
 风险：当前SDK最高API 36，未来升级AndroidX前必须先核对minCompileSdk和AGP要求
 未完成：P1.2变体和内网环境尚未配置
 下一步：执行P1.2
+提交：见包含本记录的本地Git提交
+```
+
+```text
+日期：2026-07-12
+任务：P1.2
+修改：新增Debug/Staging/Release构建类型、包名后缀、BuildConfig内网地址注入、INTERNET权限和精确Network Security Config；verifyLocal覆盖三变体构建与测试
+验证：verifyLocal成功完成147个任务；Debug/Staging/Release各3测试、0失败；aapt确认包名分别为com.yuanyin.children.debug、com.yuanyin.children.test、com.yuanyin.children；三份合并Manifest均无全局usesCleartextTraffic；公网URL负向注入以退出码1被拒绝
+清理：构建与测试产物继续由**/build忽略；未引入公网域名、第三方SDK、密钥或远程配置；无废弃文件
+计划偏差：无
+计划调整：无
+决策：采用ADR-020三构建类型；Release当前保持未签名，P8本地交付时再处理签名
+风险：正式包名因旧私钥缺失仍不能覆盖旧客户端，Debug/Staging后缀用于并存验证
+未完成：P1.3主题和自适应壳尚未实现
+下一步：执行P1.3
 提交：见包含本记录的本地Git提交
 ```

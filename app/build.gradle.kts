@@ -1,9 +1,27 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.net.URI
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+}
+
+val defaultApiBaseUrl = "http://10.10.16.135:5000/lansys/"
+val apiBaseUrl = providers.gradleProperty("YUANYIN_API_BASE_URL")
+    .orElse(defaultApiBaseUrl)
+    .get()
+val parsedApiBaseUrl = URI(apiBaseUrl)
+
+require(
+    parsedApiBaseUrl.scheme == "http" &&
+        parsedApiBaseUrl.host == "10.10.16.135" &&
+        parsedApiBaseUrl.port == 5000 &&
+        parsedApiBaseUrl.path == "/lansys/" &&
+        parsedApiBaseUrl.query == null &&
+        parsedApiBaseUrl.fragment == null,
+) {
+    "YUANYIN_API_BASE_URL must be exactly $defaultApiBaseUrl for the current intranet-only scope."
 }
 
 android {
@@ -16,9 +34,27 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
+        buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
+    }
+
+    buildTypes {
+        getByName("debug") {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
+        create("staging") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".test"
+            versionNameSuffix = "-staging"
+            matchingFallbacks += "debug"
+        }
+        getByName("release") {
+            isMinifyEnabled = false
+        }
     }
 
     buildFeatures {
+        buildConfig = true
         compose = true
     }
 

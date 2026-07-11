@@ -6,6 +6,13 @@ plugins {
 
 tasks.register("verifyLocal") {
     group = "verification"
-    description = "Runs the repeatable local unit-test and debug-build gate."
-    dependsOn(":app:testDebugUnitTest", ":app:assembleDebug")
+    description = "Runs unit tests and builds every approved local variant."
+    dependsOn(
+        ":app:testDebugUnitTest",
+        ":app:testStagingUnitTest",
+        ":app:testReleaseUnitTest",
+        ":app:assembleDebug",
+        ":app:assembleStaging",
+        ":app:assembleRelease",
+    )
 }

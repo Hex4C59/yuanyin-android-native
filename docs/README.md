@@ -15,7 +15,7 @@
 | 文档 | 唯一职责 |
 |---|---|
 | [FEATURES.md](FEATURES.md) | Widget 到原生功能的状态与等价证据 |
-| [QUALITY.md](QUALITY.md) | 测试、安全、权限、隐私和发布门禁 |
+| [QUALITY.md](QUALITY.md) | 测试、安全、权限、隐私和本地交付门禁 |
 | [DECISIONS.md](DECISIONS.md) | 已批准和待批准的长期决策 |
 | [RISKS.md](RISKS.md) | 未关闭风险、影响、缓解措施和状态 |
 | [guides/native-audio.md](guides/native-audio.md) | 录音、播放、JNI 和语音算法迁移约束 |
@@ -42,5 +42,5 @@ Codex 的执行权限、任务契约和完成报告格式只在根 [AGENTS.md](.
 - 完成功能后更新 `PROGRESS.md` 和 `FEATURES.md`。
 - 每个可独立验收的任务节点验证和清理完成后立即提交 Git；不得把多个已完成节点长期堆在工作区。
 - 长期选择更新 `DECISIONS.md`；新风险更新 `RISKS.md`。
-- 易变化的外部要求注明查询日期，并在发布前复核。
+- 易变化的外部要求注明查询日期；只有未来恢复渠道发布时才重新启用并复核商店要求。
 - 状态只使用 `NOT_STARTED`、`IN_PROGRESS`、`BLOCKED`、`VERIFIED`。

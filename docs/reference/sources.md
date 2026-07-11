@@ -1,6 +1,6 @@
 # 官方资料与落实项
 
-查询日期：2026-07-11。发布前必须重新核对易变化要求。
+查询日期：2026-07-11。当前不进行渠道发布；商店相关资料仅为未来范围变化时的参考，启用前必须重新核对。
 
 ## Android架构
 
@@ -30,7 +30,7 @@
 
 - Play Console Help: https://support.google.com/googleplay/android-developer/answer/11926878
 - 结论：官方当前页面要求自2025-08-31起，新应用和更新至少target Android 15/API 35；现有应用可见性另有最低要求。
-- 落实：P1创建工程时至少满足API 35，并在每次发布前重新核对最新要求。
+- 落实：P1按当前工具链使用API 35或更高版本构建；当前不以商店提交为目标，未来发布前重新核对。
 
 ## 运行时权限
 
@@ -42,7 +42,7 @@
 
 - Android Developers: https://developer.android.com/studio/publish/app-signing
 - 结论：APK/AAB必须签名；Play App Signing区分app signing key与upload key；丢失既有签名密钥会影响原包升级。
-- 落实：P0已记录既有证书指纹且未找到私钥；P8确定发布渠道，并在沿用 `com.yuanyin.children` 或启用新包名前完成决策。
+- 落实：正式包名保留 `com.yuanyin.children`，Debug增加 `.debug` 后缀；当前不发布且不要求覆盖旧客户端，未来如需覆盖升级必须先找回旧私钥。
 
 ## 麦克风前台服务
 
@@ -72,7 +72,7 @@
 
 - Android Developers: https://developer.android.com/build/include-native-symbols
 - 结论：剥离native库可减小体积，但缺少调试符号会让Play Console无法还原函数名和调用栈；应生成并上传符号文件。
-- 落实：P6/P8为JNI库配置符号归档、上传和版本对应关系。
+- 落实：P6/P8为JNI库配置本地符号归档和版本对应关系；当前不上传商店平台。
 
 ## 发布前继续复核
 

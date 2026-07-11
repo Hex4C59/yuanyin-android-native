@@ -5,10 +5,10 @@
 ## 当前状态
 
 - 当前阶段：P2 认证与用户会话。
-- 当前任务：P2.1 对照当前Widget登录页与资源实现账号密码登录。
+- 当前任务：P2.2 实现会话持久化、过期、刷新、退出和并发请求处理。
 - 总体状态：`IN_PROGRESS`。
 - Android工程：P1.1-P1.6已完成工程、网络、质量、SDK、64位ABI和16 KB底座门禁。
-- 当前阻塞：P2.1代码与自动化无阻塞；标记 `VERIFIED` 前需要用户在可见模拟器输入旧客户端真实账号完成一次成功登录。完整语音矩阵在P6前关闭；训练上传的安全路径在P7接入前确认。
+- 当前阻塞：P2.2无阻塞。完整语音矩阵在P6前关闭；训练上传的安全路径在P7接入前确认。
 
 ## 已完成
 
@@ -42,12 +42,12 @@
 | 2026-07-12 | P1.4 | 建立Retrofit/OkHttp/serialization网络基础、JSESSIONID Cookie、错误映射和安全日志测试 | `app/src/main/java/com/yuanyin/children/core/`、`app/src/test/java/com/yuanyin/children/core/` |
 | 2026-07-12 | P1.5 | 建立ktlint/Lint/三变体测试/Compose模拟器测试/依赖校验/可复现构建门禁，并复用当前Widget启动图标 | `qualityGate`、`verifyDevice`、`gradle/verification-metadata.xml`、`evidence/p1/p1.5-emulator.png` |
 | 2026-07-12 | P1.6 | 固定64位ABI并建立SDK/ABI/16 KB APK与显式设备验证任务；4 KB和16 KB模拟器安装启动通过 | `verifyAndroidCompatibility`、`verifyDeviceCompatibility`、`tools/android/` |
-| 2026-07-12 | P2.1部分 | 实现Widget风格账号密码登录、`passSignIn`表单契约、校验状态流和认证后主壳分流 | `app/src/main/java/com/yuanyin/children/auth/`、`evidence/p2/` |
+| 2026-07-12 | P2.1 | 实现Widget风格账号密码登录、`passSignIn`表单契约、校验状态流和认证后主壳分流；合成账号真实内网登录通过 | `app/src/main/java/com/yuanyin/children/auth/`、`evidence/p2/`、`evidence/private/p2-generated-account/`（Git忽略） |
 
 ## 下一步（严格顺序）
 
-1. P2.1 在可见模拟器使用旧客户端真实账号完成成功登录验收并补证据。
-2. P2.2 实现会话持久化、过期、退出和并发请求处理。
+1. P2.2 实现会话持久化、过期、退出和并发请求处理。
+2. P2.3 完成认证错误、超时和离线路径。
 
 ## 会话记录模板
 
@@ -147,21 +147,6 @@
 风险：本地提交暂时没有异机备份；不影响P1开发，但需由用户自行保障磁盘数据安全
 未完成：P1.1工程实现尚未开始
 下一步：按调整后的范围执行P1.1
-提交：见包含本记录的本地Git提交
-```
-
-```text
-日期：2026-07-12
-任务：P2.1验证增量（IN_PROGRESS）
-修改：新增Compose仪器测试，在真实MainActivity输入无效手机号和纯字母密码，验证Widget同义错误文案与本地提交前校验；补充登录页横屏截图
-验证：yuanyin_phone_api35执行3个仪器测试、0失败；横屏前台Activity为com.yuanyin.children.MainActivity、进程8614存活，截图SHA-256为DCDB6F155B8496331CEEC68DF27482EA2B3EE75F1C83E5168C00C67890AA0043；横屏表单完整且无重叠
-清理：首次横屏采集发生在connectedDebugAndroidTest卸载APK之后，截图是启动器主屏且证据无效；重新安装APK并覆盖同名文件，设备端临时截图已删除；验证后恢复自动旋转、竖屏和登录页前台
-计划偏差：原先假设仪器测试后目标APK仍保留，实际connectedDebugAndroidTest已卸载目标包，导致首次横屏启动失败
-计划调整：后续视觉采集必须先显式安装APK，并同时核对am start状态、前台窗口和应用PID后才接受截图
-决策：无新增长期决策
-风险：无新增风险；真实账号成功登录仍是P2.1唯一未完成验收
-未完成：真实账号新客户端成功登录证据；P2.2会话持久化
-下一步：用户在可见模拟器输入真实账号并点击登录；成功后补证据、标记P2.1 VERIFIED并进入P2.2
 提交：见包含本记录的本地Git提交
 ```
 
@@ -282,5 +267,35 @@
 风险：真实成功响应可能包含当前DTO未使用的字段；ignoreUnknownKeys已覆盖，但真实账号成功路径仍必须验收
 未完成：真实账号新客户端成功登录证据；P2.2会话持久化
 下一步：用户在可见模拟器输入真实账号并点击登录；成功后补证据、标记P2.1 VERIFIED并进入P2.2
+提交：见包含本记录的本地Git提交
+```
+
+```text
+日期：2026-07-12
+任务：P2.1验证增量（IN_PROGRESS）
+修改：新增Compose仪器测试，在真实MainActivity输入无效手机号和纯字母密码，验证Widget同义错误文案与本地提交前校验；补充登录页横屏截图
+验证：yuanyin_phone_api35执行3个仪器测试、0失败；横屏前台Activity为com.yuanyin.children.MainActivity、进程8614存活，截图SHA-256为DCDB6F155B8496331CEEC68DF27482EA2B3EE75F1C83E5168C00C67890AA0043；横屏表单完整且无重叠
+清理：首次横屏采集发生在connectedDebugAndroidTest卸载APK之后，截图是启动器主屏且证据无效；重新安装APK并覆盖同名文件，设备端临时截图已删除；验证后恢复自动旋转、竖屏和登录页前台
+计划偏差：原先假设仪器测试后目标APK仍保留，实际connectedDebugAndroidTest已卸载目标包，导致首次横屏启动失败
+计划调整：后续视觉采集必须先显式安装APK，并同时核对am start状态、前台窗口和应用PID后才接受截图
+决策：无新增长期决策
+风险：无新增风险；真实账号成功登录仍是P2.1唯一未完成验收
+未完成：真实账号新客户端成功登录证据；P2.2会话持久化
+下一步：用户在可见模拟器输入真实账号并点击登录；成功后补证据、标记P2.1 VERIFIED并进入P2.2
+提交：见包含本记录的本地Git提交
+```
+
+```text
+日期：2026-07-12
+任务：P2.1真实内网验收
+修改：依据用户授权创建child类型合成密码测试账号；凭据保存至Git忽略的evidence/private/p2-generated-account；使用ADB从私有文件向原生登录页输入并提交，不向终端输出凭据
+验证：真实内网passSignUp成功；真实passSignIn返回用户ID和JSESSIONID；原生应用登录后显示训练/康复/课程/资讯/我的5入口且登录页消失；MainActivity保持前台；Logcat中合成手机号和密码均0命中；认证后截图SHA-256为B565E3395A2C6DE42EF38A04ABE637C8B2DF7570B049D25D93F7C58047D74368
+清理：ADB坐标首次计算在输入前失败，修正为显式整数数组后完整重跑；设备端临时截图已删除；公开截图不含账号、用户ID或资料；私有凭据受.gitignore保护
+计划偏差：原计划等待用户手工输入旧账号；用户授权Codex自行创建账号并完成资料，因而改用合成测试账号解除外部凭据阻塞
+计划调整：P2.1以真实后端合成账号端到端结果验收；后续需要账号或资料时沿用ADR-027，不使用真实个人信息，资料字段到对应业务节点再按契约填充
+决策：采用ADR-027合成测试用户治理；不把账号注册功能加入客户端当前范围
+风险：合成账号存在于内网测试数据库，后续若需清理应先确认没有回归证据依赖；凭据不得移出私有目录
+未完成：P2.2会话持久化、过期、退出和并发请求处理
+下一步：执行P2.2
 提交：见包含本记录的本地Git提交
 ```

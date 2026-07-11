@@ -19,6 +19,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -26,34 +27,53 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import com.yuanyin.children.auth.ui.LoginScreen
+import com.yuanyin.children.auth.ui.LoginViewModel
 import com.yuanyin.children.ui.theme.YuanyinTheme
 
 @Composable
-fun YuanyinApp() {
+fun YuanyinApp(loginViewModel: LoginViewModel) {
+    val loginUiState by loginViewModel.uiState.collectAsState()
+
+    YuanyinTheme {
+        if (loginUiState.isAuthenticated) {
+            YuanyinMainShell()
+        } else {
+            LoginScreen(
+                uiState = loginUiState,
+                onPhoneNumberChange = loginViewModel::updatePhoneNumber,
+                onPasswordChange = loginViewModel::updatePassword,
+                onTogglePasswordVisibility = loginViewModel::togglePasswordVisibility,
+                onSignIn = loginViewModel::signIn,
+            )
+        }
+    }
+}
+
+@Composable
+fun YuanyinMainShell() {
     var selectedDestination by rememberSaveable {
         mutableStateOf(TopLevelDestination.Training)
     }
 
-    YuanyinTheme {
-        NavigationSuiteScaffold(
-            navigationSuiteItems = {
-                TopLevelDestination.entries.forEach { destination ->
-                    item(
-                        selected = selectedDestination == destination,
-                        onClick = { selectedDestination = destination },
-                        icon = {
-                            Icon(
-                                imageVector = destination.icon,
-                                contentDescription = destination.label,
-                            )
-                        },
-                        label = { Text(destination.label) },
-                    )
-                }
-            },
-        ) {
-            DestinationScreen(selectedDestination)
-        }
+    NavigationSuiteScaffold(
+        navigationSuiteItems = {
+            TopLevelDestination.entries.forEach { destination ->
+                item(
+                    selected = selectedDestination == destination,
+                    onClick = { selectedDestination = destination },
+                    icon = {
+                        Icon(
+                            imageVector = destination.icon,
+                            contentDescription = destination.label,
+                        )
+                    },
+                    label = { Text(destination.label) },
+                )
+            }
+        },
+    ) {
+        DestinationScreen(selectedDestination)
     }
 }
 
@@ -124,5 +144,7 @@ private fun EmptyDestination(destination: TopLevelDestination) {
 @Preview(name = "Expanded tablet", widthDp = 1280, heightDp = 800, showBackground = true)
 @Composable
 private fun YuanyinAppPreview() {
-    YuanyinApp()
+    YuanyinTheme {
+        YuanyinMainShell()
+    }
 }

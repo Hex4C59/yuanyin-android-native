@@ -92,4 +92,30 @@ class NetworkModuleTest {
             assertFalse(combinedLogs.contains("health"))
             assertTrue(combinedLogs.contains("POST -> 200"))
         }
+
+    @Test
+    fun passwordSignInUsesTheFrozenWidgetFormContract() =
+        runTest {
+            server.enqueue(
+                MockResponse()
+                    .setHeader("Content-Type", "application/json")
+                    .setHeader("Set-Cookie", "JSESSIONID=auth-session; Path=/")
+                    .setBody("""{"msg":"ok","userID":1001,"nickname":"ignored"}"""),
+            )
+            val api =
+                NetworkModule(
+                    baseUrl = server.url("/lansys/").toString(),
+                    logSink = logs::add,
+                ).authApi
+
+            val response = api.signIn("13800138000", "abc123")
+            val request = server.takeRequest()
+
+            assertEquals("ok", response.msg)
+            assertEquals("1001", response.userId?.toString())
+            assertEquals("/lansys/user/passSignIn", request.path)
+            assertEquals("uid=13800138000&password=abc123", request.body.readUtf8())
+            assertFalse(logs.joinToString().contains("abc123"))
+            assertFalse(logs.joinToString().contains("13800138000"))
+        }
 }

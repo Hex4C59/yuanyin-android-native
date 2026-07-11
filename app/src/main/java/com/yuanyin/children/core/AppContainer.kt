@@ -1,6 +1,8 @@
 package com.yuanyin.children.core
 
 import com.yuanyin.children.BuildConfig
+import com.yuanyin.children.auth.data.AuthRepository
+import com.yuanyin.children.auth.data.DefaultAuthRepository
 import com.yuanyin.children.core.network.AndroidNetworkLogSink
 import com.yuanyin.children.core.network.BackendHealthApi
 import com.yuanyin.children.core.network.NetworkLogSink
@@ -22,4 +24,5 @@ class AppContainer {
         )
 
     val backendHealthApi: BackendHealthApi = networkModule.backendHealthApi
+    val authRepository: AuthRepository = DefaultAuthRepository(networkModule.authApi)
 }

@@ -1,5 +1,6 @@
 package com.yuanyin.children.core.network
 
+import com.yuanyin.children.auth.data.AuthApi
 import kotlinx.serialization.json.Json
 import okhttp3.JavaNetCookieJar
 import okhttp3.MediaType.Companion.toMediaType
@@ -45,4 +46,5 @@ class NetworkModule(
             .build()
 
     val backendHealthApi: BackendHealthApi = retrofit.create(BackendHealthApi::class.java)
+    val authApi: AuthApi = retrofit.create(AuthApi::class.java)
 }

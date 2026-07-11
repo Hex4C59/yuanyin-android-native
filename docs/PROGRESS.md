@@ -8,7 +8,7 @@
 - 当前任务：P2.1 对照当前Widget登录页与资源实现账号密码登录。
 - 总体状态：`IN_PROGRESS`。
 - Android工程：P1.1-P1.6已完成工程、网络、质量、SDK、64位ABI和16 KB底座门禁。
-- 当前阻塞：P2.1无阻塞。完整语音矩阵在P6前关闭；训练上传的安全路径在P7接入前确认。旧签名不阻塞本地Debug并存安装。
+- 当前阻塞：P2.1代码与自动化无阻塞；标记 `VERIFIED` 前需要用户在可见模拟器输入旧客户端真实账号完成一次成功登录。完整语音矩阵在P6前关闭；训练上传的安全路径在P7接入前确认。
 
 ## 已完成
 
@@ -42,10 +42,11 @@
 | 2026-07-12 | P1.4 | 建立Retrofit/OkHttp/serialization网络基础、JSESSIONID Cookie、错误映射和安全日志测试 | `app/src/main/java/com/yuanyin/children/core/`、`app/src/test/java/com/yuanyin/children/core/` |
 | 2026-07-12 | P1.5 | 建立ktlint/Lint/三变体测试/Compose模拟器测试/依赖校验/可复现构建门禁，并复用当前Widget启动图标 | `qualityGate`、`verifyDevice`、`gradle/verification-metadata.xml`、`evidence/p1/p1.5-emulator.png` |
 | 2026-07-12 | P1.6 | 固定64位ABI并建立SDK/ABI/16 KB APK与显式设备验证任务；4 KB和16 KB模拟器安装启动通过 | `verifyAndroidCompatibility`、`verifyDeviceCompatibility`、`tools/android/` |
+| 2026-07-12 | P2.1部分 | 实现Widget风格账号密码登录、`passSignIn`表单契约、校验状态流和认证后主壳分流 | `app/src/main/java/com/yuanyin/children/auth/`、`evidence/p2/p2.1-login.png` |
 
 ## 下一步（严格顺序）
 
-1. P2.1 对照当前Widget登录页与资源实现账号密码登录。
+1. P2.1 在可见模拟器使用旧客户端真实账号完成成功登录验收并补证据。
 2. P2.2 实现会话持久化、过期、退出和并发请求处理。
 
 ## 会话记录模板
@@ -251,5 +252,20 @@
 风险：R-002继续IN_PROGRESS，当前只证明现有AndroidX Native依赖和空壳可在16 KB模拟器运行，不能提前证明未来自研语音库兼容
 未完成：P2.1账号密码登录尚未实现
 下一步：执行P2.1
+提交：见包含本记录的本地Git提交
+```
+
+```text
+日期：2026-07-12
+任务：P2.1实现检查点（IN_PROGRESS）
+修改：新增AuthApi/Repository、passSignIn表单DTO、LoginViewModel、Widget蓝底登录页和认证后主壳分流；MainActivity接入AppContainer；仪器测试覆盖密码登录范围与五入口；不迁移短信、微信、注册、找回密码和明文记住密码
+验证：qualityGate成功；Debug/Staging/Release各15单测、0失败；MockWebServer确认POST /lansys/user/passSignIn及uid/password请求体、msg/userID响应和日志不含手机号/密码；API35手机模拟器2仪器测试、0失败；截图SHA-256为2978812D20955BAAECFED82C7AACB675C73A1088E36C17B12D0DC8750A376AA1
+清理：首次截图因本地目录不存在未拉取，设备端临时文件已删除后重新采集；未保存或输出真实账号密码；未引入短信、微信、注册、找回密码、第三方SDK或新权限
+计划偏差：旧Widget将明文密码写入本地Storage，不能按视觉复刻目标照搬；现有私有证据只有旧客户端截图，没有可用于自动验收的新客户端登录凭据
+计划调整：保留旧页面蓝色、标题、表单、字段文案、按钮和错误文案；删除被排除入口并以Android进度环替代旧GIF；P2.1保持IN_PROGRESS，等待用户在模拟器手工输入真实账号成功后补齐验收
+决策：采用ADR-026，绝不持久化明文密码；账号或会话的安全持久化在P2.2实现
+风险：真实成功响应可能包含当前DTO未使用的字段；ignoreUnknownKeys已覆盖，但真实账号成功路径仍必须验收
+未完成：真实账号新客户端成功登录证据；P2.2会话持久化
+下一步：用户在可见模拟器输入真实账号并点击登录；成功后补证据、标记P2.1 VERIFIED并进入P2.2
 提交：见包含本记录的本地Git提交
 ```

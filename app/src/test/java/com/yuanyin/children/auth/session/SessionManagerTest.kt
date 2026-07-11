@@ -1,5 +1,6 @@
 package com.yuanyin.children.auth.session
 
+import com.yuanyin.children.auth.model.UserMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -23,13 +24,14 @@ class SessionManagerTest {
 
         manager.saveFromResponse(backendUrl, listOf(sessionCookie("first-session")))
         assertNull(storage.session)
-        assertTrue(manager.markAuthenticated("1001"))
+        assertTrue(manager.markAuthenticated("1001", UserMode.Child))
 
         val restored = SessionManager(baseUrl, storage)
         val cookies = restored.loadForRequest("http://10.10.16.135:5000/lansys/user/1001".toHttpUrl())
 
-        assertEquals(PersistedSession("1001", "first-session"), storage.session)
+        assertEquals(PersistedSession("1001", "first-session", "child"), storage.session)
         assertEquals("1001", restored.authenticatedUserId.value)
+        assertEquals(UserMode.Child, restored.authenticatedUserMode.value)
         assertEquals(listOf("first-session"), cookies.map { it.value })
     }
 
@@ -42,13 +44,13 @@ class SessionManagerTest {
             "http://example.com/lansys/user/passSignIn".toHttpUrl(),
             listOf(sessionCookie("foreign-session", domain = "example.com")),
         )
-        assertFalse(manager.markAuthenticated("1001"))
+        assertFalse(manager.markAuthenticated("1001", UserMode.Child))
 
         manager.saveFromResponse(
             "http://10.10.16.135:5000/lansys/user/passSignIn".toHttpUrl(),
             listOf(sessionCookie("backend-session")),
         )
-        assertTrue(manager.markAuthenticated("1001"))
+        assertTrue(manager.markAuthenticated("1001", UserMode.Elder))
         assertTrue(manager.loadForRequest("http://10.10.16.135:5000/other".toHttpUrl()).isEmpty())
         assertTrue(manager.loadForRequest("http://10.10.16.135:5001/lansys/user/1001".toHttpUrl()).isEmpty())
     }

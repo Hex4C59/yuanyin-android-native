@@ -4,6 +4,7 @@ import com.yuanyin.children.auth.data.AuthRepository
 import com.yuanyin.children.auth.data.AuthResult
 import com.yuanyin.children.auth.data.LogoutResult
 import com.yuanyin.children.auth.data.SessionRestoreResult
+import com.yuanyin.children.auth.model.UserMode
 import com.yuanyin.children.core.network.AppError
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -57,7 +58,7 @@ class LoginViewModelTest {
     @Test
     fun authenticatesOnceAndClearsPassword() =
         runTest(dispatcher) {
-            repository.result = AuthResult.Success("1001")
+            repository.result = AuthResult.Success("1001", UserMode.Child)
             viewModel.updatePhoneNumber("13800138000")
             viewModel.updatePassword("abc123")
 
@@ -72,6 +73,7 @@ class LoginViewModelTest {
             assertFalse(viewModel.uiState.value.isSubmitting)
             assertEquals("", viewModel.uiState.value.password)
             assertEquals("1001", viewModel.uiState.value.userId)
+            assertEquals(UserMode.Child, viewModel.uiState.value.userMode)
         }
 
     @Test
@@ -93,8 +95,9 @@ class LoginViewModelTest {
     fun restoresPersistedSessionBeforeShowingAuthenticatedShell() =
         runTest(dispatcher) {
             val restoringRepository = FakeAuthRepository()
-            restoringRepository.restoreResult = SessionRestoreResult.Authenticated("1001")
-            restoringRepository.setAuthenticatedUser("1001")
+            restoringRepository.restoreResult =
+                SessionRestoreResult.Authenticated("1001", UserMode.Elder)
+            restoringRepository.setAuthenticatedUser("1001", UserMode.Elder)
             val restoringViewModel = LoginViewModel(restoringRepository)
 
             assertTrue(restoringViewModel.uiState.value.isRestoringSession)
@@ -103,12 +106,13 @@ class LoginViewModelTest {
             assertFalse(restoringViewModel.uiState.value.isRestoringSession)
             assertTrue(restoringViewModel.uiState.value.isAuthenticated)
             assertEquals("1001", restoringViewModel.uiState.value.userId)
+            assertEquals(UserMode.Elder, restoringViewModel.uiState.value.userMode)
         }
 
     @Test
     fun logoutAndServerExpiryReturnToLoginWithoutRetainingIdentity() =
         runTest(dispatcher) {
-            repository.result = AuthResult.Success("1001")
+            repository.result = AuthResult.Success("1001", UserMode.Child)
             viewModel.updatePhoneNumber("13800138000")
             viewModel.updatePassword("abc123")
             viewModel.signIn()
@@ -121,8 +125,9 @@ class LoginViewModelTest {
             assertEquals(LoginMessage.SessionExpired, viewModel.uiState.value.message)
 
             val logoutRepository = FakeAuthRepository()
-            logoutRepository.restoreResult = SessionRestoreResult.Authenticated("1001")
-            logoutRepository.setAuthenticatedUser("1001")
+            logoutRepository.restoreResult =
+                SessionRestoreResult.Authenticated("1001", UserMode.Child)
+            logoutRepository.setAuthenticatedUser("1001", UserMode.Child)
             val logoutViewModel = LoginViewModel(logoutRepository)
             advanceUntilIdle()
             logoutViewModel.logout()
@@ -169,7 +174,7 @@ class LoginViewModelTest {
             advanceUntilIdle()
             assertEquals(LoginMessage.Offline, viewModel.uiState.value.message)
 
-            repository.result = AuthResult.Success("1001")
+            repository.result = AuthResult.Success("1001", UserMode.Child)
             viewModel.signIn()
             viewModel.signIn()
             advanceUntilIdle()
@@ -182,7 +187,9 @@ class LoginViewModelTest {
 
 private class FakeAuthRepository : AuthRepository {
     private val mutableAuthenticatedUserId = MutableStateFlow<String?>(null)
+    private val mutableAuthenticatedUserMode = MutableStateFlow<UserMode?>(null)
     override val authenticatedUserId: StateFlow<String?> = mutableAuthenticatedUserId
+    override val authenticatedUserMode: StateFlow<UserMode?> = mutableAuthenticatedUserMode
     var result: AuthResult = AuthResult.InvalidResponse
     var restoreResult: SessionRestoreResult = SessionRestoreResult.SignedOut
     var logoutResult: LogoutResult = LogoutResult.Success
@@ -199,7 +206,10 @@ private class FakeAuthRepository : AuthRepository {
         this.phoneNumber = phoneNumber
         this.password = password
         return result.also {
-            if (it is AuthResult.Success) mutableAuthenticatedUserId.value = it.userId
+            if (it is AuthResult.Success) {
+                mutableAuthenticatedUserId.value = it.userId
+                mutableAuthenticatedUserMode.value = it.userMode
+            }
         }
     }
 
@@ -209,13 +219,19 @@ private class FakeAuthRepository : AuthRepository {
         logoutResult.also {
             logoutCallCount += 1
             mutableAuthenticatedUserId.value = null
+            mutableAuthenticatedUserMode.value = null
         }
 
     fun expireSession() {
         mutableAuthenticatedUserId.value = null
+        mutableAuthenticatedUserMode.value = null
     }
 
-    fun setAuthenticatedUser(userId: String) {
+    fun setAuthenticatedUser(
+        userId: String,
+        userMode: UserMode,
+    ) {
         mutableAuthenticatedUserId.value = userId
+        mutableAuthenticatedUserMode.value = userMode
     }
 }

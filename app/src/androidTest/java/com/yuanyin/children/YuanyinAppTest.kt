@@ -9,9 +9,8 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yuanyin.children.auth.model.UserMode
 import com.yuanyin.children.auth.ui.LoginMessage
 import com.yuanyin.children.auth.ui.LoginScreen
 import com.yuanyin.children.auth.ui.LoginUiState
@@ -34,14 +33,42 @@ class YuanyinAppTest {
                 YuanyinMainShell()
             }
         }
-        listOf("训练", "康复", "课程", "资讯", "我的").forEach { label ->
+        mapOf(
+            "训练" to "暂无训练计划",
+            "康复" to "暂无康复项目",
+            "课程" to "暂无课程",
+            "资讯" to "暂无资讯",
+            "我的" to "账户已登录",
+        ).forEach { (label, emptyLabel) ->
             composeRule.onAllNodes(hasText(label) and hasClickAction())[0].performClick()
-            composeRule.onAllNodesWithText(label).assertCountEquals(2)
+            composeRule.onAllNodesWithText(label).assertCountEquals(1)
+            composeRule.onNodeWithText(emptyLabel).assertIsDisplayed()
         }
     }
 
     @Test
+    fun showsBackendAccountModeAsNonInteractiveWidgetHeader() {
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                YuanyinMainShell(userMode = UserMode.Child)
+            }
+        }
+        composeRule.onNodeWithText("儿童版").assertIsDisplayed()
+        composeRule.onAllNodes(hasText("儿童版") and hasClickAction()).assertCountEquals(0)
+
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                YuanyinMainShell(userMode = UserMode.Elder)
+            }
+        }
+        composeRule.onNodeWithText("老人版").assertIsDisplayed()
+        composeRule.onAllNodes(hasText("老人版") and hasClickAction()).assertCountEquals(0)
+    }
+
+    @Test
     fun showsOnlyTheApprovedPasswordLoginScope() {
+        showLoginScreen()
+
         composeRule.onNodeWithText("言语康复专家").assertIsDisplayed()
         composeRule.onNodeWithText("账号密码登录").assertIsDisplayed()
         composeRule.onNodeWithText("请输入手机号码").assertIsDisplayed()
@@ -51,15 +78,11 @@ class YuanyinAppTest {
     }
 
     @Test
-    fun validatesLegacyPhoneAndPasswordRulesBeforeSubmitting() {
-        composeRule.onNodeWithText("请输入手机号码").performTextInput("123")
-        composeRule.onNodeWithText("请输入密码").performTextInput("abc123")
-        composeRule.onNodeWithText("登录").performClick()
+    fun displaysLegacyPhoneAndPasswordValidationMessages() {
+        showLoginScreen(LoginUiState(isRestoringSession = false, message = LoginMessage.InvalidPhoneNumber))
         composeRule.onNodeWithText("请输入正确的手机号码。").assertIsDisplayed()
 
-        composeRule.onNodeWithText("请输入手机号码").performTextReplacement("13800138000")
-        composeRule.onNodeWithText("请输入密码").performTextReplacement("password")
-        composeRule.onNodeWithText("登录").performClick()
+        showLoginScreen(LoginUiState(isRestoringSession = false, message = LoginMessage.InvalidPassword))
         composeRule
             .onNodeWithText("请输入正确的密码。密码应为6-16位数字和字母的组合。")
             .assertIsDisplayed()
@@ -104,6 +127,20 @@ class YuanyinAppTest {
                 }
             }
             composeRule.onNodeWithText(expectedText).assertIsDisplayed()
+        }
+    }
+
+    private fun showLoginScreen(uiState: LoginUiState = LoginUiState(isRestoringSession = false)) {
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                LoginScreen(
+                    uiState = uiState,
+                    onPhoneNumberChange = {},
+                    onPasswordChange = {},
+                    onTogglePasswordVisibility = {},
+                    onSignIn = {},
+                )
+            }
         }
     }
 }

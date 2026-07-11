@@ -7,6 +7,7 @@ import com.yuanyin.children.auth.data.AuthRepository
 import com.yuanyin.children.auth.data.AuthResult
 import com.yuanyin.children.auth.data.LogoutResult
 import com.yuanyin.children.auth.data.SessionRestoreResult
+import com.yuanyin.children.auth.model.UserMode
 import com.yuanyin.children.core.network.AppError
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,6 +24,7 @@ data class LoginUiState(
     val isSigningOut: Boolean = false,
     val isAuthenticated: Boolean = false,
     val userId: String? = null,
+    val userMode: UserMode? = null,
     val message: LoginMessage? = null,
 )
 
@@ -53,6 +55,7 @@ class LoginViewModel(
                             isRestoringSession = false,
                             isAuthenticated = true,
                             userId = result.userId,
+                            userMode = result.userMode,
                         )
                     }
                 SessionRestoreResult.SignedOut ->
@@ -114,6 +117,7 @@ class LoginViewModel(
                             isSubmitting = false,
                             isAuthenticated = true,
                             userId = result.userId,
+                            userMode = result.userMode,
                         )
                     }
                 AuthResult.InvalidCredentials -> finishWith(LoginMessage.InvalidCredentials)

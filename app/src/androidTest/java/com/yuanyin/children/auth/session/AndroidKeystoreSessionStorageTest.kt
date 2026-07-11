@@ -14,7 +14,12 @@ class AndroidKeystoreSessionStorageTest {
     fun encryptsSessionAtRestAndRestoresItAcrossStorageInstances() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val storage = AndroidKeystoreSessionStorage(context)
-        val expected = PersistedSession(userId = "keystore-user", sessionId = "keystore-session")
+        val expected =
+            PersistedSession(
+                userId = "keystore-user",
+                sessionId = "keystore-session",
+                userType = "child",
+            )
 
         storage.clear()
         try {

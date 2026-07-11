@@ -1,5 +1,6 @@
 package com.yuanyin.children.auth.data
 
+import com.yuanyin.children.auth.model.UserMode
 import com.yuanyin.children.auth.session.PersistedSession
 import com.yuanyin.children.auth.session.SessionManager
 import com.yuanyin.children.auth.session.SessionStorage
@@ -20,17 +21,27 @@ class AuthRepositoryTest {
     @Test
     fun mapsSuccessfulAndRejectedCredentials() =
         runTest {
-            val api = FakeAuthApi(SignInResponse(msg = "ok", userId = JsonPrimitive(1001)))
+            val api =
+                FakeAuthApi(
+                    SignInResponse(msg = "ok", userId = JsonPrimitive(1001), userType = "child"),
+                )
             val storage = FakeSessionStorage()
             val sessionManager = SessionManager(BASE_URL, storage)
             api.onSuccessfulSignIn = { sessionManager.receiveSessionCookie("session-value") }
             val repository = DefaultAuthRepository(api, sessionManager)
 
-            assertEquals(AuthResult.Success("1001"), repository.signIn("13800138000", "abc123"))
-            assertEquals(PersistedSession("1001", "session-value"), storage.session)
+            assertEquals(
+                AuthResult.Success("1001", UserMode.Child),
+                repository.signIn("13800138000", "abc123"),
+            )
+            assertEquals(PersistedSession("1001", "session-value", "child"), storage.session)
 
             api.response = SignInResponse(msg = "err_auth_failure")
             assertEquals(AuthResult.InvalidCredentials, repository.signIn("13800138000", "abc123"))
+            assertNull(storage.session)
+
+            api.response = SignInResponse(msg = "ok", userId = JsonPrimitive(1001), userType = "adult")
+            assertEquals(AuthResult.InvalidResponse, repository.signIn("13800138000", "abc123"))
             assertNull(storage.session)
         }
 
@@ -64,7 +75,10 @@ class AuthRepositoryTest {
     @Test
     fun retriesOneServerFailureButNeverRetriesTimeout() =
         runTest {
-            val retryApi = FakeAuthApi(SignInResponse(msg = "ok", userId = JsonPrimitive(1001)))
+            val retryApi =
+                FakeAuthApi(
+                    SignInResponse(msg = "ok", userId = JsonPrimitive(1001), userType = "child"),
+                )
             val retryManager = SessionManager(BASE_URL, FakeSessionStorage())
             retryApi.queuedSignInFailures.add(httpException(500))
             retryApi.onSuccessfulSignIn = { retryManager.receiveSessionCookie("retry-session") }
@@ -75,10 +89,16 @@ class AuthRepositoryTest {
                     retryDelayMillis = 800,
                 )
 
-            assertEquals(AuthResult.Success("1001"), retryRepository.signIn("13800138000", "abc123"))
+            assertEquals(
+                AuthResult.Success("1001", UserMode.Child),
+                retryRepository.signIn("13800138000", "abc123"),
+            )
             assertEquals(2, retryApi.signInCallCount)
 
-            val exhaustedApi = FakeAuthApi(SignInResponse(msg = "ok", userId = JsonPrimitive(1001)))
+            val exhaustedApi =
+                FakeAuthApi(
+                    SignInResponse(msg = "ok", userId = JsonPrimitive(1001), userType = "child"),
+                )
             exhaustedApi.queuedSignInFailures.add(httpException(500))
             exhaustedApi.queuedSignInFailures.add(httpException(503))
             val exhaustedRepository =
@@ -116,12 +136,16 @@ class AuthRepositoryTest {
             val storage = FakeSessionStorage(PersistedSession("1001", "session-value"))
             val manager = SessionManager(BASE_URL, storage)
             val api = FakeAuthApi(SignInResponse())
-            api.userResponse = SessionUserResponse(JsonPrimitive(1001))
+            api.userResponse = SessionUserResponse(JsonPrimitive(1001), userType = "elder")
             val repository = DefaultAuthRepository(api, manager)
 
-            assertEquals(SessionRestoreResult.Authenticated("1001"), repository.restoreSession())
+            assertEquals(
+                SessionRestoreResult.Authenticated("1001", UserMode.Elder),
+                repository.restoreSession(),
+            )
+            assertEquals(PersistedSession("1001", "session-value", "elder"), storage.session)
 
-            api.userResponse = SessionUserResponse(JsonPrimitive(2002))
+            api.userResponse = SessionUserResponse(JsonPrimitive(2002), userType = "elder")
             assertEquals(SessionRestoreResult.SignedOut, repository.restoreSession())
             assertNull(storage.session)
         }

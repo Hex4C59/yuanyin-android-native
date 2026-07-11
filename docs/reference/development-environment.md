@@ -68,6 +68,8 @@ P2.1 使用当前Widget的 `POST user/passSignIn` 契约，表单字段为 `uid`
 
 2026-07-12 P2.2在 `yuanyin_phone_api35` 通过Android Keystore AES-GCM仪器测试，真实内网链路完成登录、强停进程后启动校验恢复、显式退出、密文键清除和再次重启保持退出。公开截图 `evidence/p2/p2.2-logout.png` 不含用户资料；其SHA-256为 `B7CD85BEE241BFE2B28F61BD9989486D25E205D48D4BE69D4952064FDD01455D`。
 
+2026-07-12 P3.1在 `yuanyin_phone_api35` 使用合成child账号完成真实登录、强停恢复、模式标题和五入口横竖屏验收。竖屏截图 `evidence/p3/p3.1-phone.png` 的SHA-256为 `6AD7D83FA830AF1750FC218384DC323CD1100ED1A030D915EA9196720E76AC3E`，横屏截图 `evidence/p3/p3.1-landscape.png` 的SHA-256为 `524B753129CA2D66E8A5518B1D221861C81EB4F423FBD313B233E6E5D4F5F4FE`；两者均不含账号或用户资料。横屏模拟器按实际窗口宽度仍属于紧凑布局，因此保留底部导航而非按方向强制切换导航轨。
+
 ## 已创建模拟器
 
 | AVD | 用途 | 镜像 |

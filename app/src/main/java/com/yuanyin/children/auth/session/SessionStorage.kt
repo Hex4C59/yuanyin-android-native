@@ -6,6 +6,7 @@ import kotlinx.serialization.Serializable
 data class PersistedSession(
     val userId: String,
     val sessionId: String,
+    val userType: String? = null,
 )
 
 interface SessionStorage {

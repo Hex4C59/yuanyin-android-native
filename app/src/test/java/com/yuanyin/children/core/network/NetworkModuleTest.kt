@@ -2,6 +2,7 @@ package com.yuanyin.children.core.network
 
 import com.yuanyin.children.auth.data.AuthResult
 import com.yuanyin.children.auth.data.DefaultAuthRepository
+import com.yuanyin.children.auth.model.UserMode
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import okhttp3.MediaType.Companion.toMediaType
@@ -103,7 +104,7 @@ class NetworkModuleTest {
                 MockResponse()
                     .setHeader("Content-Type", "application/json")
                     .setHeader("Set-Cookie", "JSESSIONID=auth-session; Path=/")
-                    .setBody("""{"msg":"ok","userID":1001,"nickname":"ignored"}"""),
+                    .setBody("""{"msg":"ok","userID":1001,"userType":"child","nickname":"ignored"}"""),
             )
             val api =
                 NetworkModule(
@@ -116,6 +117,7 @@ class NetworkModuleTest {
 
             assertEquals("ok", response.msg)
             assertEquals("1001", response.userId?.toString())
+            assertEquals("child", response.userType)
             assertEquals("/lansys/user/passSignIn", request.path)
             assertEquals("uid=13800138000&password=abc123", request.body.readUtf8())
             assertFalse(logs.joinToString().contains("abc123"))
@@ -154,7 +156,7 @@ class NetworkModuleTest {
                 MockResponse()
                     .setHeader("Content-Type", "application/json")
                     .setHeader("Set-Cookie", "JSESSIONID=retried-session; Path=/lansys; HttpOnly")
-                    .setBody("""{"msg":"ok","userID":1001}"""),
+                    .setBody("""{"msg":"ok","userID":1001,"userType":"elder"}"""),
             )
             val retryModule =
                 NetworkModule(
@@ -169,7 +171,7 @@ class NetworkModuleTest {
                 )
 
             assertEquals(
-                AuthResult.Success("1001"),
+                AuthResult.Success("1001", UserMode.Elder),
                 retryRepository.signIn("13800138000", "abc123"),
             )
             assertEquals(3, server.requestCount)

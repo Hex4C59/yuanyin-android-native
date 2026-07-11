@@ -1,5 +1,6 @@
 package com.yuanyin.children.auth.data
 
+import com.yuanyin.children.auth.model.UserMode
 import com.yuanyin.children.auth.session.SessionManager
 import com.yuanyin.children.core.network.AppError
 import com.yuanyin.children.core.network.NetworkResult
@@ -12,6 +13,7 @@ import kotlinx.serialization.json.jsonPrimitive
 
 interface AuthRepository {
     val authenticatedUserId: StateFlow<String?>
+    val authenticatedUserMode: StateFlow<UserMode?>
 
     suspend fun signIn(
         phoneNumber: String,
@@ -25,7 +27,8 @@ interface AuthRepository {
 
 sealed interface AuthResult {
     data class Success(
-        val userId: String?,
+        val userId: String,
+        val userMode: UserMode,
     ) : AuthResult
 
     data object InvalidCredentials : AuthResult
@@ -40,6 +43,7 @@ sealed interface AuthResult {
 sealed interface SessionRestoreResult {
     data class Authenticated(
         val userId: String,
+        val userMode: UserMode,
     ) : SessionRestoreResult
 
     data object SignedOut : SessionRestoreResult
@@ -64,6 +68,7 @@ class DefaultAuthRepository(
     private val retryDelayMillis: Long = DEFAULT_RETRY_DELAY_MILLIS,
 ) : AuthRepository {
     override val authenticatedUserId: StateFlow<String?> = sessionManager.authenticatedUserId
+    override val authenticatedUserMode: StateFlow<UserMode?> = sessionManager.authenticatedUserMode
 
     override suspend fun signIn(
         phoneNumber: String,
@@ -115,8 +120,16 @@ class DefaultAuthRepository(
                     result.value.userId
                         ?.jsonPrimitive
                         ?.contentOrNull
-                if (responseUserId == userId) {
-                    SessionRestoreResult.Authenticated(userId)
+                val userMode = UserMode.fromApiValue(result.value.userType)
+                if (
+                    responseUserId == userId &&
+                    userMode != null &&
+                    sessionManager.markAuthenticated(
+                        userId = userId,
+                        userMode = userMode,
+                    )
+                ) {
+                    SessionRestoreResult.Authenticated(userId, userMode)
                 } else {
                     sessionManager.clear()
                     SessionRestoreResult.SignedOut
@@ -153,14 +166,23 @@ class DefaultAuthRepository(
         when (msg) {
             "ok" -> {
                 val authenticatedUserId = userId?.jsonPrimitive?.contentOrNull
-                if (authenticatedUserId != null && sessionManager.markAuthenticated(authenticatedUserId)) {
-                    AuthResult.Success(authenticatedUserId)
+                val userMode = UserMode.fromApiValue(userType)
+                if (
+                    authenticatedUserId != null &&
+                    userMode != null &&
+                    sessionManager.markAuthenticated(authenticatedUserId, userMode)
+                ) {
+                    AuthResult.Success(authenticatedUserId, userMode)
                 } else {
+                    sessionManager.clear()
                     AuthResult.InvalidResponse
                 }
             }
             "err_auth_failure" -> AuthResult.InvalidCredentials
-            else -> AuthResult.InvalidResponse
+            else -> {
+                sessionManager.clear()
+                AuthResult.InvalidResponse
+            }
         }
 
     private fun AuthResult.isRetryableServerFailure(): Boolean =

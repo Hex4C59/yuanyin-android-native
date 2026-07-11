@@ -16,11 +16,11 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -33,21 +33,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.yuanyin.children.auth.model.UserMode
 import com.yuanyin.children.auth.ui.LoginScreen
 import com.yuanyin.children.auth.ui.LoginViewModel
 import com.yuanyin.children.ui.theme.YuanyinTheme
 
 private val LegacyLogoutCoral = Color(0xFFF96D73)
+private val LegacyShellBlue = Color(0xFF03A9F4)
 
 @Composable
 fun YuanyinApp(loginViewModel: LoginViewModel) {
     val loginUiState by loginViewModel.uiState.collectAsState()
+    val userMode = loginUiState.userMode
 
     YuanyinTheme {
         when {
             loginUiState.isRestoringSession -> SessionLoadingScreen()
-            loginUiState.isAuthenticated ->
+            loginUiState.isAuthenticated && userMode != null ->
                 YuanyinMainShell(
+                    userMode = userMode,
                     onLogout = loginViewModel::logout,
                     isSigningOut = loginUiState.isSigningOut,
                 )
@@ -65,6 +69,7 @@ fun YuanyinApp(loginViewModel: LoginViewModel) {
 
 @Composable
 fun YuanyinMainShell(
+    userMode: UserMode = UserMode.Elder,
     onLogout: () -> Unit = {},
     isSigningOut: Boolean = false,
 ) {
@@ -91,6 +96,7 @@ fun YuanyinMainShell(
     ) {
         DestinationScreen(
             destination = selectedDestination,
+            userMode = userMode,
             onLogout = onLogout,
             isSigningOut = isSigningOut,
         )
@@ -101,13 +107,19 @@ fun YuanyinMainShell(
 @Composable
 private fun DestinationScreen(
     destination: TopLevelDestination,
+    userMode: UserMode,
     onLogout: () -> Unit,
     isSigningOut: Boolean,
 ) {
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
-                title = { Text("缘音") },
+                title = { Text(userMode.displayLabel) },
+                colors =
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = LegacyShellBlue,
+                        titleContentColor = Color.White,
+                    ),
             )
         },
     ) { contentPadding ->
@@ -125,14 +137,6 @@ private fun DestinationScreen(
                         .widthIn(max = YuanyinLayout.contentMaxWidth)
                         .fillMaxWidth(),
             ) {
-                Spacer(Modifier.height(YuanyinLayout.sectionSpacing))
-                Text(
-                    text = destination.label,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Spacer(Modifier.height(YuanyinLayout.sectionSpacing))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 EmptyDestination(
                     destination = destination,
                     onLogout = onLogout,

@@ -30,11 +30,13 @@ interface AuthApi {
 data class SignInResponse(
     val msg: String? = null,
     @SerialName("userID") val userId: JsonElement? = null,
+    val userType: String? = null,
 )
 
 @Serializable
 data class SessionUserResponse(
     @SerialName("userID") val userId: JsonElement? = null,
+    val userType: String? = null,
 )
 
 @Serializable

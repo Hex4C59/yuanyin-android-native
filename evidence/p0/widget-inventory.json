@@ -1,0 +1,774 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "root": "D:\\Users\\hex4c59\\Projects\\Python\\frontend\\widget",
+    "gitHead": "6caca2894b7574f4847e8fa9ace987efcd4beb9b",
+    "packageName": "com.yuanyin.children",
+    "appId": "A1872262178519646211",
+    "appType": "mx-app",
+    "hashes": {
+      "configXmlSha256": "5546f7ccaef25eb6689533ac67bb669720d2193e7e2dfd390458311c8e7aea44",
+      "projectSha256": "5aafee7c4187430a71be790205a73a2ad1ef304f2a0522e0a9254950a4a266e1",
+      "indexSha256": "b97378cdfddce655861445e958c42fd465b5547b14aa47e243d4ac08dd9e4d49"
+    }
+  },
+  "pages": [
+    "html/auth/agreement.html",
+    "html/auth/login_frm.html",
+    "html/auth/login_win.html",
+    "html/auth/reset_password_frm.html",
+    "html/auth/reset_password_win.html",
+    "html/auth/sign_up_frm.html",
+    "html/auth/sign_up_win.html",
+    "html/course/course_detail_frm.html",
+    "html/course/course_detail_win.html",
+    "html/course/help.html",
+    "html/course/news_detail_frm.html",
+    "html/course/news_detail_win.html",
+    "html/course/payment_frm.html",
+    "html/course/payment_win.html",
+    "html/evaluation/cognitive/cognitive_eval_frm.html",
+    "html/evaluation/cognitive/cognitive_eval_win.html",
+    "html/evaluation/course_eval_frm.html",
+    "html/evaluation/course_eval_win.html",
+    "html/evaluation/elder_eval_frm.html",
+    "html/evaluation/elder_eval_win.html",
+    "html/evaluation/templates/Clear_Eval/frm.html",
+    "html/evaluation/templates/Clear_Eval/help.html",
+    "html/evaluation/templates/Clear_Eval/win.html",
+    "html/evaluation/templates/Duration_Eval/frm.html",
+    "html/evaluation/templates/Duration_Eval/help.html",
+    "html/evaluation/templates/Duration_Eval/win.html",
+    "html/evaluation/templates/Eval_Current_Result/frm.html",
+    "html/evaluation/templates/Eval_Current_Result/help.html",
+    "html/evaluation/templates/Eval_Current_Result/win.html",
+    "html/evaluation/templates/Eval_Result/course_evalchart_frm.html",
+    "html/evaluation/templates/Eval_Result/win.html",
+    "html/evaluation/templates/Fluency_Eval/frm.html",
+    "html/evaluation/templates/Fluency_Eval/help.html",
+    "html/evaluation/templates/Fluency_Eval/win.html",
+    "html/evaluation/templates/Pitch_Eval/frm.html",
+    "html/evaluation/templates/Pitch_Eval/help.html",
+    "html/evaluation/templates/Pitch_Eval/win.html",
+    "html/evaluation/templates/Quality_Eval_down/frm.html",
+    "html/evaluation/templates/Quality_Eval_down/help.html",
+    "html/evaluation/templates/Quality_Eval_down/win.html",
+    "html/evaluation/templates/Quality_Eval_up/frm.html",
+    "html/evaluation/templates/Quality_Eval_up/help.html",
+    "html/evaluation/templates/Quality_Eval_up/win.html",
+    "html/evaluation/templates/Sound_Eval/frm.html",
+    "html/evaluation/templates/Sound_Eval/help.html",
+    "html/evaluation/templates/Sound_Eval/win.html",
+    "html/onboarding/intro_lansys.html",
+    "html/onboarding/intro_page_1.html",
+    "html/onboarding/intro_page_2.html",
+    "html/onboarding/intro_page_3.html",
+    "html/onboarding/intro_page_4.html",
+    "html/profile/completion/avatar.html",
+    "html/profile/completion/birthday.html",
+    "html/profile/completion/burden_type.html",
+    "html/profile/completion/city.html",
+    "html/profile/completion/gender.html",
+    "html/profile/completion/nickname.html",
+    "html/profile/records/evaluation_history_frm.html",
+    "html/profile/records/evaluation_history_win.html",
+    "html/profile/records/learning_history_frm.html",
+    "html/profile/records/learning_history_win.html",
+    "html/profile/settings/about_frm.html",
+    "html/profile/settings/about_win.html",
+    "html/profile/settings/account_frm.html",
+    "html/profile/settings/account_win.html",
+    "html/profile/settings/app_settings_frm.html",
+    "html/profile/settings/app_settings_win.html",
+    "html/profile/settings/contact_info.html",
+    "html/profile/settings/edit_avatar.html",
+    "html/profile/settings/edit_burden_type.html",
+    "html/profile/settings/edit_gender.html",
+    "html/profile/settings/edit_nickname.html",
+    "html/profile/settings/edit_password.html",
+    "html/profile/settings/edit_phone.html",
+    "html/profile/settings/profile_info_frm.html",
+    "html/profile/settings/profile_info_win.html",
+    "html/profile/settings/use_guide.html",
+    "html/shell/main_win.html",
+    "html/shell/tabs/account_frm.html",
+    "html/shell/tabs/course_frm.html",
+    "html/shell/tabs/news_frm.html",
+    "html/shell/tabs/rehab_frm.html",
+    "html/shell/tabs/train_frm.html",
+    "html/training/course_train_frm.html",
+    "html/training/course_train_primary_frm.html",
+    "html/training/course_train_primary_win.html",
+    "html/training/course_train_win.html",
+    "html/training/templates/Auditory_discrimination/frm.html",
+    "html/training/templates/Auditory_discrimination/help.html",
+    "html/training/templates/Auditory_discrimination/win.html",
+    "html/training/templates/Auditory_identification/frm.html",
+    "html/training/templates/Auditory_identification/help.html",
+    "html/training/templates/Auditory_identification/win.html",
+    "html/training/templates/Breath_training/frm.html",
+    "html/training/templates/Breath_training/help.html",
+    "html/training/templates/Breath_training/win.html",
+    "html/training/templates/Duration_training/frm.html",
+    "html/training/templates/Duration_training/help.html",
+    "html/training/templates/Duration_training/win.html",
+    "html/training/templates/NewBreathOne_training/frm.html",
+    "html/training/templates/NewBreathOne_training/help.html",
+    "html/training/templates/NewBreathOne_training/win.html",
+    "html/training/templates/NewBreathTwo_training/frm.html",
+    "html/training/templates/NewBreathTwo_training/help.html",
+    "html/training/templates/NewBreathTwo_training/win.html",
+    "html/training/templates/Pitch_control/frm.html",
+    "html/training/templates/Pitch_control/help.html",
+    "html/training/templates/Pitch_control/win.html",
+    "html/training/templates/Pronounce_training/frm.html",
+    "html/training/templates/Pronounce_training/help.html",
+    "html/training/templates/Pronounce_training/win.html",
+    "html/training/templates/Syllable_pronunciation/frm.html",
+    "html/training/templates/Syllable_pronunciation/help.html",
+    "html/training/templates/Syllable_pronunciation/win.html",
+    "html/training/templates/Tone_training/frm.html",
+    "html/training/templates/Tone_training/help.html",
+    "html/training/templates/Tone_training/win.html",
+    "html/training/templates/Word_learning/frm.html",
+    "html/training/templates/Word_learning/help.html",
+    "html/training/templates/Word_learning/win.html"
+  ],
+  "scripts": [
+    "script/asset_manifest.js",
+    "script/custom.js",
+    "script/frame_shell.js",
+    "script/log.js",
+    "script/perf_runtime.js",
+    "script/rehab_vowel_training.js",
+    "script/template_part_loader.js",
+    "script/vendor/api.js",
+    "script/vendor/aui-actionsheet.js",
+    "script/vendor/aui-collapse.js",
+    "script/vendor/aui-dialog.js",
+    "script/vendor/aui-lazyload.js",
+    "script/vendor/aui-list-swipe-backup.js",
+    "script/vendor/aui-list-swipe.js",
+    "script/vendor/aui-popup-new.js",
+    "script/vendor/aui-popup.js",
+    "script/vendor/aui-pull-refresh.js",
+    "script/vendor/aui-range.js",
+    "script/vendor/aui-scroll.js",
+    "script/vendor/aui-sharebox.js",
+    "script/vendor/aui-skin.js",
+    "script/vendor/aui-slide.js",
+    "script/vendor/aui-tab.js",
+    "script/vendor/aui-toast.js",
+    "script/vendor/bootstrap.min.js",
+    "script/vendor/jquery.js",
+    "script/widget_runtime.js"
+  ],
+  "trainingTemplates": [
+    "Auditory_discrimination",
+    "Auditory_identification",
+    "Breath_training",
+    "Duration_training",
+    "NewBreathOne_training",
+    "NewBreathTwo_training",
+    "Pitch_control",
+    "Pronounce_training",
+    "Syllable_pronunciation",
+    "Tone_training",
+    "Word_learning"
+  ],
+  "evaluationTemplates": [
+    "Clear_Eval",
+    "Duration_Eval",
+    "Eval_Current_Result",
+    "Eval_Result",
+    "Fluency_Eval",
+    "Pitch_Eval",
+    "Quality_Eval_down",
+    "Quality_Eval_up",
+    "Sound_Eval"
+  ],
+  "stageRoutingFiles": [
+    "html/evaluation/course_eval_frm.html",
+    "html/evaluation/elder_eval_frm.html",
+    "html/training/course_train_frm.html",
+    "html/training/course_train_primary_frm.html"
+  ],
+  "navigationReferences": [
+    {
+      "source": "html/auth/login_frm.html",
+      "target": "../shell/main_win.html"
+    },
+    {
+      "source": "html/auth/login_frm.html",
+      "target": "./reset_password_win.html"
+    },
+    {
+      "source": "html/auth/login_frm.html",
+      "target": "./sign_up_win.html"
+    },
+    {
+      "source": "html/auth/reset_password_frm.html",
+      "target": "./login_win.html"
+    },
+    {
+      "source": "html/auth/reset_password_win.html",
+      "target": "./reset_password_frm.html"
+    },
+    {
+      "source": "html/auth/sign_up_frm.html",
+      "target": "../profile/completion/avatar.html"
+    },
+    {
+      "source": "html/auth/sign_up_frm.html",
+      "target": "./completeInfo/profile_pic.html"
+    },
+    {
+      "source": "html/auth/sign_up_win.html",
+      "target": "./sign_up_frm.html"
+    },
+    {
+      "source": "html/course/course_detail_frm.html",
+      "target": "./payment_win.html"
+    },
+    {
+      "source": "html/course/course_detail_win.html",
+      "target": "./course_detail_frm.html"
+    },
+    {
+      "source": "html/course/news_detail_win.html",
+      "target": "./news_detail_frm.html"
+    },
+    {
+      "source": "html/course/payment_win.html",
+      "target": "./payment_frm.html"
+    },
+    {
+      "source": "html/evaluation/elder_eval_frm.html",
+      "target": "./cognitive/cognitive_eval_win.html"
+    },
+    {
+      "source": "html/evaluation/templates/Clear_Eval/win.html",
+      "target": "frm.html"
+    },
+    {
+      "source": "html/evaluation/templates/Duration_Eval/win.html",
+      "target": "frm.html"
+    },
+    {
+      "source": "html/evaluation/templates/Eval_Current_Result/win.html",
+      "target": "frm.html"
+    },
+    {
+      "source": "html/evaluation/templates/Eval_Result/win.html",
+      "target": "./course_evalchart_frm.html"
+    },
+    {
+      "source": "html/evaluation/templates/Fluency_Eval/win.html",
+      "target": "frm.html"
+    },
+    {
+      "source": "html/evaluation/templates/Pitch_Eval/win.html",
+      "target": "frm.html"
+    },
+    {
+      "source": "html/evaluation/templates/Quality_Eval_down/win.html",
+      "target": "frm.html"
+    },
+    {
+      "source": "html/evaluation/templates/Quality_Eval_up/win.html",
+      "target": "frm.html"
+    },
+    {
+      "source": "html/evaluation/templates/Sound_Eval/win.html",
+      "target": "frm.html"
+    },
+    {
+      "source": "html/onboarding/intro_lansys.html",
+      "target": "../auth/login_win.html"
+    },
+    {
+      "source": "html/onboarding/intro_page_4.html",
+      "target": "../auth/login_win.html"
+    },
+    {
+      "source": "html/profile/completion/avatar.html",
+      "target": "./nickname.html"
+    },
+    {
+      "source": "html/profile/completion/birthday.html",
+      "target": "./burden_type.html"
+    },
+    {
+      "source": "html/profile/completion/burden_type.html",
+      "target": "./city.html"
+    },
+    {
+      "source": "html/profile/completion/city.html",
+      "target": "../../login_win.html"
+    },
+    {
+      "source": "html/profile/completion/city.html",
+      "target": "../../shell/main_win.html"
+    },
+    {
+      "source": "html/profile/completion/gender.html",
+      "target": "./birthday.html"
+    },
+    {
+      "source": "html/profile/completion/nickname.html",
+      "target": "./gender.html"
+    },
+    {
+      "source": "html/profile/records/evaluation_history_frm.html",
+      "target": "../../evaluation/templates/Eval_Result/win.html"
+    },
+    {
+      "source": "html/profile/records/evaluation_history_win.html",
+      "target": "./evaluation_history_frm.html"
+    },
+    {
+      "source": "html/profile/records/learning_history_frm.html",
+      "target": "../../training/course_train_win.html"
+    },
+    {
+      "source": "html/profile/records/learning_history_win.html",
+      "target": "./learning_history_frm.html"
+    },
+    {
+      "source": "html/profile/settings/about_frm.html",
+      "target": "./contact_info.html"
+    },
+    {
+      "source": "html/profile/settings/about_frm.html",
+      "target": "./use_guide.html"
+    },
+    {
+      "source": "html/profile/settings/about_win.html",
+      "target": "about_frm.html"
+    },
+    {
+      "source": "html/profile/settings/account_frm.html",
+      "target": "./edit_nickname.html"
+    },
+    {
+      "source": "html/profile/settings/account_frm.html",
+      "target": "./edit_password.html"
+    },
+    {
+      "source": "html/profile/settings/account_frm.html",
+      "target": "./edit_phone.html"
+    },
+    {
+      "source": "html/profile/settings/account_win.html",
+      "target": "./account_frm.html"
+    },
+    {
+      "source": "html/profile/settings/app_settings_frm.html",
+      "target": "./about_win.html"
+    },
+    {
+      "source": "html/profile/settings/app_settings_win.html",
+      "target": "./app_settings_frm.html"
+    },
+    {
+      "source": "html/profile/settings/profile_info_frm.html",
+      "target": "./edit_avatar.html"
+    },
+    {
+      "source": "html/profile/settings/profile_info_frm.html",
+      "target": "./edit_burden_type.html"
+    },
+    {
+      "source": "html/profile/settings/profile_info_frm.html",
+      "target": "./edit_gender.html"
+    },
+    {
+      "source": "html/profile/settings/profile_info_frm.html",
+      "target": "./edit_nickname.html"
+    },
+    {
+      "source": "html/profile/settings/profile_info_win.html",
+      "target": "./profile_info_frm.html"
+    },
+    {
+      "source": "html/shell/tabs/account_frm.html",
+      "target": "../../profile/records/evaluation_history_win.html"
+    },
+    {
+      "source": "html/shell/tabs/account_frm.html",
+      "target": "../../profile/records/learning_history_win.html"
+    },
+    {
+      "source": "html/shell/tabs/account_frm.html",
+      "target": "../../profile/settings/account_win.html"
+    },
+    {
+      "source": "html/shell/tabs/account_frm.html",
+      "target": "../../profile/settings/app_settings_win.html"
+    },
+    {
+      "source": "html/shell/tabs/account_frm.html",
+      "target": "../../profile/settings/profile_info_win.html"
+    },
+    {
+      "source": "html/shell/tabs/course_frm.html",
+      "target": "../../course/course_detail_win.html"
+    },
+    {
+      "source": "html/shell/tabs/course_frm.html",
+      "target": "../../course/payment_win.html"
+    },
+    {
+      "source": "html/shell/tabs/news_frm.html",
+      "target": "../../course/news_detail_win.html"
+    },
+    {
+      "source": "html/shell/tabs/train_frm.html",
+      "target": "../../evaluation/cognitive/cognitive_eval_win.html"
+    },
+    {
+      "source": "html/shell/tabs/train_frm.html",
+      "target": "../../evaluation/course_eval_win.html"
+    },
+    {
+      "source": "html/shell/tabs/train_frm.html",
+      "target": "../../evaluation/elder_eval_win.html"
+    },
+    {
+      "source": "html/shell/tabs/train_frm.html",
+      "target": "../../evaluation/templates/Eval_Result/win.html"
+    },
+    {
+      "source": "html/shell/tabs/train_frm.html",
+      "target": "../../training/course_train_primary_win.html"
+    },
+    {
+      "source": "html/shell/tabs/train_frm.html",
+      "target": "../../training/course_train_win.html"
+    },
+    {
+      "source": "html/training/course_train_primary_win.html",
+      "target": "../course/course_detail_win.html"
+    },
+    {
+      "source": "html/training/course_train_win.html",
+      "target": "../course/course_detail_win.html"
+    },
+    {
+      "source": "html/training/templates/Auditory_discrimination/win.html",
+      "target": "frm.html"
+    },
+    {
+      "source": "html/training/templates/Auditory_identification/win.html",
+      "target": "frm.html"
+    },
+    {
+      "source": "html/training/templates/Breath_training/win.html",
+      "target": "frm.html"
+    },
+    {
+      "source": "html/training/templates/Duration_training/win.html",
+      "target": "frm.html"
+    },
+    {
+      "source": "html/training/templates/NewBreathOne_training/win.html",
+      "target": "frm.html"
+    },
+    {
+      "source": "html/training/templates/NewBreathTwo_training/win.html",
+      "target": "frm.html"
+    },
+    {
+      "source": "html/training/templates/Pitch_control/win.html",
+      "target": "frm.html"
+    },
+    {
+      "source": "html/training/templates/Pronounce_training/win.html",
+      "target": "frm.html"
+    },
+    {
+      "source": "html/training/templates/Syllable_pronunciation/win.html",
+      "target": "frm.html"
+    },
+    {
+      "source": "html/training/templates/Tone_training/win.html",
+      "target": "frm.html"
+    },
+    {
+      "source": "html/training/templates/Word_learning/win.html",
+      "target": "frm.html"
+    },
+    {
+      "source": "index.html",
+      "target": "./html/onboarding/intro_lansys.html"
+    },
+    {
+      "source": "script/log.js",
+      "target": "widget://html/auth/login_win.html"
+    }
+  ],
+  "ajaxFiles": [
+    "html/auth/login_frm.html",
+    "html/auth/reset_password_frm.html",
+    "html/auth/sign_up_frm.html",
+    "html/course/course_detail_frm.html",
+    "html/course/news_detail_frm.html",
+    "html/course/payment_frm.html",
+    "html/evaluation/cognitive/cognitive_eval_frm.html",
+    "html/evaluation/course_eval_frm.html",
+    "html/evaluation/elder_eval_frm.html",
+    "html/evaluation/templates/Clear_Eval/frm.html",
+    "html/evaluation/templates/Duration_Eval/frm.html",
+    "html/evaluation/templates/Eval_Current_Result/frm.html",
+    "html/evaluation/templates/Eval_Result/course_evalchart_frm.html",
+    "html/evaluation/templates/Fluency_Eval/frm.html",
+    "html/evaluation/templates/Pitch_Eval/frm.html",
+    "html/evaluation/templates/Quality_Eval_down/frm.html",
+    "html/evaluation/templates/Quality_Eval_up/frm.html",
+    "html/evaluation/templates/Sound_Eval/frm.html",
+    "html/profile/completion/avatar.html",
+    "html/profile/completion/birthday.html",
+    "html/profile/completion/burden_type.html",
+    "html/profile/completion/city.html",
+    "html/profile/completion/gender.html",
+    "html/profile/completion/nickname.html",
+    "html/profile/records/evaluation_history_frm.html",
+    "html/profile/records/learning_history_frm.html",
+    "html/profile/settings/edit_avatar.html",
+    "html/profile/settings/edit_burden_type.html",
+    "html/profile/settings/edit_gender.html",
+    "html/profile/settings/edit_nickname.html",
+    "html/profile/settings/edit_password.html",
+    "html/profile/settings/edit_phone.html",
+    "html/profile/settings/profile_info_frm.html",
+    "html/shell/tabs/account_frm.html",
+    "html/shell/tabs/course_frm.html",
+    "html/shell/tabs/news_frm.html",
+    "html/shell/tabs/rehab_frm.html",
+    "html/shell/tabs/train_frm.html",
+    "html/training/course_train_frm.html",
+    "html/training/course_train_primary_frm.html",
+    "html/training/templates/Auditory_discrimination/frm.html",
+    "html/training/templates/Auditory_discrimination/win.html",
+    "html/training/templates/Auditory_identification/frm.html",
+    "html/training/templates/Auditory_identification/win.html",
+    "html/training/templates/Breath_training/frm.html",
+    "html/training/templates/Breath_training/win.html",
+    "html/training/templates/Duration_training/frm.html",
+    "html/training/templates/Duration_training/win.html",
+    "html/training/templates/NewBreathOne_training/frm.html",
+    "html/training/templates/NewBreathOne_training/win.html",
+    "html/training/templates/NewBreathTwo_training/frm.html",
+    "html/training/templates/NewBreathTwo_training/win.html",
+    "html/training/templates/Pitch_control/frm.html",
+    "html/training/templates/Pitch_control/win.html",
+    "html/training/templates/Pronounce_training/win.html",
+    "html/training/templates/Syllable_pronunciation/frm.html",
+    "html/training/templates/Syllable_pronunciation/win.html",
+    "html/training/templates/Tone_training/frm.html",
+    "html/training/templates/Tone_training/win.html",
+    "html/training/templates/Word_learning/frm.html",
+    "html/training/templates/Word_learning/win.html",
+    "script/rehab_vowel_training.js",
+    "script/template_part_loader.js",
+    "script/vendor/api.js"
+  ],
+  "nativeApiMethods": [
+    "actionSheet",
+    "addEventListener",
+    "ajax",
+    "alert",
+    "clearCache",
+    "closeFrame",
+    "closeToWin",
+    "closeWidget",
+    "closeWin",
+    "confirm",
+    "connectionType",
+    "css",
+    "download",
+    "execScript",
+    "frameHeight",
+    "frameName",
+    "frameWidth",
+    "fsDir",
+    "getCacheSize",
+    "getPicture",
+    "hideProgress",
+    "installApp",
+    "js",
+    "openFrame",
+    "openPicker",
+    "openWin",
+    "pageParam",
+    "parseTapmode",
+    "readFile",
+    "requestPermission",
+    "require",
+    "safeArea",
+    "sendEvent",
+    "setFrameAttr",
+    "setFrameGroupAttr",
+    "setScreenOrientation",
+    "setTimeout",
+    "showProgress",
+    "systemType",
+    "toast",
+    "version",
+    "winHeight",
+    "winWidth",
+    "writeFile"
+  ],
+  "requiredModules": [
+    "ajpush",
+    "audioRecorder",
+    "audioStreamer",
+    "dialogBox",
+    "downloadManager",
+    "fs",
+    "hcopyCustom",
+    "imageCrop",
+    "ipAddress",
+    "libdetecttone",
+    "mam",
+    "NVTabBar",
+    "phoneInfo",
+    "qiniuUpfile",
+    "smsVerification",
+    "UIActionSelector",
+    "UIBarChart",
+    "wxPayPlus",
+    "wxPlus"
+  ],
+  "configuredFeatures": [
+    {
+      "name": "hcopyCustom",
+      "parameterNames": [
+        ""
+      ]
+    },
+    {
+      "name": "qiniuUpfile",
+      "parameterNames": [
+        "bucket",
+        "SecretKey",
+        "AccessKey"
+      ]
+    },
+    {
+      "name": "ajpush",
+      "parameterNames": [
+        "app_key",
+        "channel"
+      ]
+    },
+    {
+      "name": "smsVerification",
+      "parameterNames": [
+        "android_app_key",
+        "android_app_secret"
+      ]
+    },
+    {
+      "name": "wxPayPlus",
+      "parameterNames": [
+        "urlScheme",
+        "apiKey",
+        "apiSecret"
+      ]
+    },
+    {
+      "name": "wxPlus",
+      "parameterNames": [
+        "urlScheme",
+        "apiKey",
+        "apiSecret"
+      ]
+    },
+    {
+      "name": "audioStreamer",
+      "parameterNames": [
+        ""
+      ]
+    },
+    {
+      "name": "audioRecorder",
+      "parameterNames": [
+        ""
+      ]
+    },
+    {
+      "name": "libdetecttone",
+      "parameterNames": [
+        ""
+      ]
+    }
+  ],
+  "permissions": [
+    "readPhoneState",
+    "call",
+    "sms",
+    "camera",
+    "record",
+    "location",
+    "fileSystem",
+    "internet",
+    "bootCompleted",
+    "hardware",
+    "contact"
+  ],
+  "preferences": [
+    {
+      "name": "pageBounce",
+      "value": "false"
+    },
+    {
+      "name": "appBackground",
+      "value": "rgba(0,0,0,0.0)"
+    },
+    {
+      "name": "windowBackground",
+      "value": "rgba(0,0,0,0.0)"
+    },
+    {
+      "name": "frameBackgroundColor",
+      "value": "rgba(0,0,0,0.0)"
+    },
+    {
+      "name": "hScrollBarEnabled",
+      "value": "true"
+    },
+    {
+      "name": "vScrollBarEnabled",
+      "value": "true"
+    },
+    {
+      "name": "autoLaunch",
+      "value": "true"
+    },
+    {
+      "name": "fullScreen",
+      "value": "false"
+    },
+    {
+      "name": "autoUpdate",
+      "value": "false"
+    },
+    {
+      "name": "smartUpdate",
+      "value": "false"
+    },
+    {
+      "name": "debug",
+      "value": "true"
+    },
+    {
+      "name": "statusBarAppearance",
+      "value": "true"
+    },
+    {
+      "name": "backgroundMode",
+      "value": "audioStreamer"
+    }
+  ]
+}

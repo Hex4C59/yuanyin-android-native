@@ -1,0 +1,26 @@
+# Android and Gradle
+.gradle/
+build/
+**/build/
+local.properties
+*.iml
+.idea/
+.kotlin/
+
+# Signing and credentials
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+keystore.properties
+
+# Local evidence that may contain user data
+evidence/private/
+*.hprof
+
+# OS and tools
+.DS_Store
+Thumbs.db
+*.log

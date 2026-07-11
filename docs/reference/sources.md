@@ -1,0 +1,82 @@
+# 官方资料与落实项
+
+查询日期：2026-07-11。发布前必须重新核对易变化要求。
+
+## Android架构
+
+- Android Developers: https://developer.android.com/topic/architecture
+- 结论：关注点分离、单一事实来源、单向数据流；至少UI层和Data层，Domain层按需要添加。
+- 落实：见 `../PROJECT.md`，UI不得直接调用网络、文件、SDK或JNI。
+
+## 最低Android版本
+
+- Android Developers: https://developer.android.com/about/versions/12/setup-sdk
+- 结论：Android 12对应API 31；产品要求按2026年向前约5年的Android版本范围，因此最低系统定为Android 12/API 31。
+- 落实：P1使用`minSdk=31`，并在Android 12真机验证最低版本路径。
+
+## 自适应布局
+
+- Android Developers: https://developer.android.com/develop/ui/compose/layouts/adaptive
+- 结论：按应用窗口的Compact/Medium/Expanded尺寸类别决策；大屏使用多窗格和自适应导航；需测试多窗口和输入方式。
+- 落实：所有新页面必须有手机与平板验收，不按设备型号硬编码。
+
+## 16 KB页大小
+
+- Android Developers: https://developer.android.com/guide/practices/page-sizes
+- 结论：自2025-11-01起，提交到Google Play且面向Android 15+的64位新应用和更新必须支持16 KB页大小；预编译共享库也必须重编译/重新导入；NDK r28+默认16 KB对齐。
+- 落实：`libdetecttone`优先用NDK r28+重建；`hcopyCustom`保持阻塞，旧 `.so`不得未经验证发布。
+
+## Google Play目标API
+
+- Play Console Help: https://support.google.com/googleplay/android-developer/answer/11926878
+- 结论：官方当前页面要求自2025-08-31起，新应用和更新至少target Android 15/API 35；现有应用可见性另有最低要求。
+- 落实：P1创建工程时至少满足API 35，并在每次发布前重新核对最新要求。
+
+## 运行时权限
+
+- Android Developers: https://developer.android.com/training/permissions/requesting
+- 结论：先评估是否需要权限；在用户触发相关功能时上下文请求；允许取消；每次敏感操作前检查状态。
+- 落实：麦克风按录音动作请求，头像优先Photo Picker，不照搬旧Widget的批量权限。
+
+## 应用签名
+
+- Android Developers: https://developer.android.com/studio/publish/app-signing
+- 结论：APK/AAB必须签名；Play App Signing区分app signing key与upload key；丢失既有签名密钥会影响原包升级。
+- 落实：P0已记录既有证书指纹且未找到私钥；P8确定发布渠道，并在沿用 `com.yuanyin.children` 或启用新包名前完成决策。
+
+## 麦克风前台服务
+
+- Android Developers: https://developer.android.com/develop/background-work/services/fgs/service-types#microphone
+- 结论：Android 14+前台服务需要准确类型；麦克风类型需要对应前台服务权限和已授予的 `RECORD_AUDIO`。该权限受使用时限制，普通后台状态和开机广播不能任意启动麦克风前台服务。
+- 落实：录音默认只从用户可见操作启动；任何后台录音需求必须单独形成ADR和权限/通知测试。
+
+## Media3
+
+- Android Developers: https://developer.android.com/media/media3
+- 结论：Media3提供统一Player、ExoPlayer、MediaSession、后台播放、下载和Compose UI能力。
+- 落实：示范音视频和网络播放统一经媒体层封装，不由页面各自管理播放器生命周期。
+
+## Photo Picker
+
+- Android Developers: https://developer.android.com/training/data-storage/shared/photopicker
+- 结论：系统选择器用于让用户选择指定媒体，减少广泛媒体/存储访问。
+- 落实：头像流程优先Photo Picker，只对用户选择的内容取得访问权。
+
+## Baseline Profile
+
+- Android Developers: https://developer.android.com/topic/performance/baselineprofiles/overview
+- 结论：Baseline Profile可从首次启动改善已覆盖代码的执行、启动和卡顿；应结合Macrobenchmark测量。
+- 落实：P1先建立基线，核心路径稳定后生成Profile，不以Profile掩盖架构或网络问题。
+
+## Native符号
+
+- Android Developers: https://developer.android.com/build/include-native-symbols
+- 结论：剥离native库可减小体积，但缺少调试符号会让Play Console无法还原函数名和调用栈；应生成并上传符号文件。
+- 落实：P6/P8为JNI库配置符号归档、上传和版本对应关系。
+
+## 发布前继续复核
+
+- Data Safety、隐私政策、通知权限和目标API最新变化。
+- NDK/CMake、原生符号上传和Crash/ANR监控。
+
+只引用官方文档、SDK发布说明或仓库；二手文章可用于发现线索，不能单独形成迁移决策。

@@ -1,0 +1,70 @@
+# 原生音频与语音算法迁移
+
+## 已有材料
+
+固定来源：`D:\Users\hex4c59\Projects\Python\frontend\widget\native-migration\legacy-audio-modules`。
+
+- `libdetecttone`：Java包装、JNI/C++源码、FFT、Pitch、Sound、SVM、模型、测试PCM和多ABI成品。
+- `hcopyCustom`：旧Java包装、PCM/WAV转换、`config-plp`和预编译 `libhello-jni.so`；未找到HCopy/HTK底层源码。
+- ARM64参考哈希记录在归档README中。
+
+## 首要原则
+
+- 先冻结输入格式和输出契约，再写新封装。
+- 算法运行在线程池/受控Dispatcher，不阻塞主线程。
+- JNI只传递路径、明确的音频元数据和结构化结果，不持有Activity/ViewModel。
+- JNI异常转换为受控错误，不允许native crash直接终止流程。
+- 临时PCM/WAV/PLP文件有生命周期、容量上限和清理策略。
+
+## P0黄金样本
+
+至少覆盖：静音、环境噪声、低/正常/高音高、短/正常/长音、不同音强、每个声调、六个元音、异常或截断文件。每个样本记录：
+
+- 原始文件SHA-256、采样率、声道、位深、帧数和时长。
+- 旧Loader插件方法、参数、返回值、耗时和设备。
+- 生成WAV/PLP文件SHA-256与关键头信息。
+- 后端最终评分和错误响应。
+
+黄金样本只能使用已授权的测试录音，并从生产用户数据隔离。
+
+## 录音格式
+
+迁移前必须确认旧 `audioRecorder`输出的真实字节序和编码，不相信扩展名。目标接口至少显式声明：sample rate、channel count、PCM encoding、endianness、buffer size和输出容器。
+
+## `libdetecttone`方案
+
+1. 将纯C++算法与JNI入口分离。
+2. 用CMake和受支持NDK构建arm64-v8a。
+3. 建立静音、音高、音长、音强和声调的独立API。
+4. 固定SVM模型版本和哈希。
+5. 与旧Loader逐样本比较，再批准误差阈值。
+
+## `hcopyCustom`决策门禁
+
+可选方案：
+
+1. 找到合法、可构建的HCopy/HTK源码并重建。
+2. 在确认许可和16 KB兼容后临时封装现有Android `.so`。
+3. 使用可验证的新实现生成等价PLP。
+4. 把PLP提取移到后端，客户端只上传规范WAV。
+
+在许可、等价性、16 KB和维护成本未确认前保持 `BLOCKED`，不得默认选择现有 `.so`。
+
+## 16 KB页大小
+
+历史 `.so`不能因“arm64可加载”就视为可发布。官方要求预编译共享库也要16 KB ELF对齐；NDK r28+默认生成16 KB对齐库。P6必须：
+
+- 用NDK r28+重建有源码的库。
+- 检查APK/AAB内每个 `.so` 的ELF对齐和打包对齐。
+- 在Android 15+ 16 KB环境安装并运行所有算法路径。
+- 对无源码库取得兼容版本或替换，不能跳过检查。
+
+## 音频场景测试
+
+- 麦克风权限首次拒绝、永久拒绝、设置中撤销。
+- 录音时切后台、锁屏、来电、音频焦点变化和进程终止。
+- 需要持续后台录音时，单独评审麦克风前台服务、通知、启动时机和Android 14+限制；默认训练流程只允许用户可见状态下启动录音。
+- 蓝牙/有线耳机插拔与输入设备变化。
+- 磁盘不足、文件损坏、零字节、超长录音和并发点击。
+- 播放完成、暂停、seek、网络中断和缓存失效。
+- Release构建的native crash必须能用上传的符号文件还原到函数和源码位置。

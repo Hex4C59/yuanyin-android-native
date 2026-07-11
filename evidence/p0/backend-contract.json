@@ -1,0 +1,477 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "remotePath": "docs/api-reference.md",
+    "sha256": "61a93b517a019a132dca11cf84cf24b6fa003baeaf42acb268dc4be361033fe6",
+    "documentedUpdate": "2026-05-18"
+  },
+  "basePath": "/lansys",
+  "authentication": {
+    "mechanism": "HttpSession",
+    "cookie": "JSESSIONID",
+    "unauthenticatedStatus": 401,
+    "forbiddenStatus": 403
+  },
+  "commonResultValues": [
+    "success",
+    "fail"
+  ],
+  "endpoints": [
+    {
+      "method": "POST",
+      "path": "/user/passSignIn",
+      "auth": "公开",
+      "parameters": "uid`、`password",
+      "response": "UserInfoResponse",
+      "description": "密码登录，成功后写入 Session"
+    },
+    {
+      "method": "POST",
+      "path": "/eval/getFluencyScore",
+      "auth": "需要",
+      "parameters": "userID",
+      "response": "number",
+      "description": "当前固定返回 `7"
+    },
+    {
+      "method": "POST",
+      "path": "/eval/getDurationScore",
+      "auth": "需要",
+      "parameters": "userID",
+      "response": "number",
+      "description": "当前固定返回 `5"
+    },
+    {
+      "method": "POST",
+      "path": "/eval/getSoundScore",
+      "auth": "需要",
+      "parameters": "userID",
+      "response": "number",
+      "description": "当前固定返回 `8"
+    },
+    {
+      "method": "POST",
+      "path": "/evaluation/getEvaluations",
+      "auth": "需要",
+      "parameters": "userID`、`roletype",
+      "response": "EvaluationTemplatesResponse",
+      "description": "查询评测模板列表"
+    },
+    {
+      "method": "POST",
+      "path": "/evaluation/getEvaLists",
+      "auth": "需要",
+      "parameters": "userID`、`templateID",
+      "response": "EvaluationStageListResponse",
+      "description": "查询模板下的评测阶段列表"
+    },
+    {
+      "method": "POST",
+      "path": "/evaluation/getPartInfo",
+      "auth": "需要",
+      "parameters": "userID`、`stageID`、`curpage`、`sample?",
+      "response": "EvaluationPartInfoResponse",
+      "description": "查询单题评测资源"
+    },
+    {
+      "method": "POST",
+      "path": "/evaluation/uploadVoice",
+      "auth": "需要",
+      "parameters": "userID`、`partID`、`turn`、`file",
+      "response": "EvaluationVoiceUploadResponse",
+      "description": "上传评测录音或特征文件到本地媒体目录"
+    },
+    {
+      "method": "POST",
+      "path": "/evaluation/recordEval",
+      "auth": "需要",
+      "parameters": "userID`、`partID`、`voiceURL`、`res?`、`turn`、`status",
+      "response": "SimpleResponse",
+      "description": "上传单题评测结果"
+    },
+    {
+      "method": "POST",
+      "path": "/evaluation/getEvalating",
+      "auth": "需要",
+      "parameters": "userID`、`stageID`、`turn",
+      "response": "EvaluationResultsResponse",
+      "description": "查询某阶段的题目得分"
+    },
+    {
+      "method": "POST",
+      "path": "/evaluation/getAllEvalating",
+      "auth": "需要",
+      "parameters": "userID`、`templateID`、`turn",
+      "response": "EvaluationSummaryResponse",
+      "description": "查询某轮评测的阶段汇总"
+    },
+    {
+      "method": "POST",
+      "path": "/cognitive/groups",
+      "auth": "需要",
+      "parameters": "userID",
+      "response": "CognitiveGroupsResponse",
+      "description": "获取老人认知评估题组入口"
+    },
+    {
+      "method": "POST",
+      "path": "/cognitive/questions",
+      "auth": "需要",
+      "parameters": "userID`、`groupID",
+      "response": "CognitiveQuestionsResponse",
+      "description": "按题组获取老人认知评估题目"
+    },
+    {
+      "method": "POST",
+      "path": "/order/buySingleCourse",
+      "auth": "需要",
+      "parameters": "userID`、`courseID",
+      "response": "OrderSingleCourseResponse",
+      "description": "直接创建单课订单，不走微信支付"
+    },
+    {
+      "method": "POST",
+      "path": "/order/buyCourse",
+      "auth": "需要",
+      "parameters": "userID`、`courseID`、`spbill_create_ip`、`device_info`、`type",
+      "response": "OrderPayResponse",
+      "description": "APP 课程支付"
+    },
+    {
+      "method": "POST",
+      "path": "/order/buyHDCourse",
+      "auth": "需要",
+      "parameters": "userID`、`courseID`、`spbill_create_ip`、`device_info`、`type",
+      "response": "OrderPayResponse",
+      "description": "HD 课程支付"
+    },
+    {
+      "method": "POST",
+      "path": "/order/buyHDCourseFree",
+      "auth": "需要",
+      "parameters": "userID`、`courseID`、`spbill_create_ip`、`device_info`、`type",
+      "response": "SimpleResponse",
+      "description": "免费发课，只补齐缺失订单"
+    },
+    {
+      "method": "POST",
+      "path": "/order/validateOrder",
+      "auth": "公开",
+      "parameters": "微信 APP 支付回调 XML",
+      "response": "XML",
+      "description": "APP 支付回调"
+    },
+    {
+      "method": "POST",
+      "path": "/order/validateOrderHD",
+      "auth": "公开",
+      "parameters": "微信 NATIVE 支付回调 XML",
+      "response": "XML",
+      "description": "HD 支付回调"
+    },
+    {
+      "method": "POST",
+      "path": "/news/getNews",
+      "auth": "需要",
+      "parameters": "无",
+      "response": "NewsListResponse",
+      "description": "查询资讯列表"
+    },
+    {
+      "method": "POST",
+      "path": "/news/getNewsInfo",
+      "auth": "需要",
+      "parameters": "newsID",
+      "response": "NewsInfoResponse",
+      "description": "查询资讯详情"
+    },
+    {
+      "method": "POST",
+      "path": "/ai/render/audio",
+      "auth": "需要",
+      "parameters": "file`、`outputFormat?",
+      "response": "AiProxyResponse",
+      "description": "前端主入口；上传 wav，服务内部自动执行 `UTI -> Point -> BlendShape -> Face`，输出口面视频"
+    },
+    {
+      "method": "POST",
+      "path": "/ai/face/render/blendshapes",
+      "auth": "需要",
+      "parameters": "file`、`outputFormat?",
+      "response": "AiProxyResponse",
+      "description": "上传 BlendShape CSV 到 Face 渲染服务"
+    },
+    {
+      "method": "GET",
+      "path": "/actuator/health",
+      "auth": "公开",
+      "parameters": "",
+      "response": "Actuator JSON",
+      "description": "健康检查"
+    },
+    {
+      "method": "GET",
+      "path": "/actuator/health/liveness",
+      "auth": "公开",
+      "parameters": "",
+      "response": "Actuator JSON",
+      "description": "存活探针"
+    },
+    {
+      "method": "GET",
+      "path": "/actuator/health/readiness",
+      "auth": "公开",
+      "parameters": "",
+      "response": "Actuator JSON",
+      "description": "就绪探针"
+    },
+    {
+      "method": "POST",
+      "path": "/eval/get",
+      "auth": "需要",
+      "parameters": "userID`、`templateID`、`hacks",
+      "response": "EvaluationStageScoresResponse",
+      "description": "查询某次评测的分阶段得分"
+    },
+    {
+      "method": "GET",
+      "path": "/actuator/info",
+      "auth": "公开",
+      "parameters": "",
+      "response": "Actuator JSON",
+      "description": "基础信息"
+    },
+    {
+      "method": "POST",
+      "path": "/eval/getAll",
+      "auth": "需要",
+      "parameters": "userID`、`templateID",
+      "response": "EvaluationHistoryResponse",
+      "description": "查询模板下所有评测历史"
+    },
+    {
+      "method": "POST",
+      "path": "/training/recordTraining",
+      "auth": "需要",
+      "parameters": "userID`、`courseID`、`partID`、`voiceURL`、`turn`、`status",
+      "response": "SimpleResponse",
+      "description": "上传训练结果"
+    },
+    {
+      "method": "POST",
+      "path": "/user/logout",
+      "auth": "需要",
+      "parameters": "无",
+      "response": "SimpleResponse",
+      "description": "退出登录，销毁当前 `JSESSIONID` 对应的服务端 Session"
+    },
+    {
+      "method": "POST",
+      "path": "/user/sendMobileCode",
+      "auth": "公开",
+      "parameters": "phoneNum",
+      "response": "SimpleResponse",
+      "description": "非生产开发内置验证码发送占位，不发送真实短信，不返回验证码"
+    },
+    {
+      "method": "POST",
+      "path": "/user/mobileSignIn",
+      "auth": "公开",
+      "parameters": "uid`、`code",
+      "response": "UserInfoResponse",
+      "description": "手机号验证码登录，成功后写入 Session；生产默认禁用"
+    },
+    {
+      "method": "POST",
+      "path": "/user/wxSignIn",
+      "auth": "公开",
+      "parameters": "uid",
+      "response": "UserInfoResponse",
+      "description": "当前已封禁，固定失败"
+    },
+    {
+      "method": "POST",
+      "path": "/user/passSignUp",
+      "auth": "公开",
+      "parameters": "uid`、`password`、`type",
+      "response": "UserSignUpResponse",
+      "description": "密码注册，`uid` 必须是合法手机号，成功后不自动登录"
+    },
+    {
+      "method": "POST",
+      "path": "/user/mobileSignUp",
+      "auth": "公开",
+      "parameters": "phoneNum`、`code`、`password`、`type",
+      "response": "UserSignUpResponse",
+      "description": "手机号验证码注册，`phoneNum` 必须是合法手机号，成功后不自动登录；生产默认禁用"
+    },
+    {
+      "method": "POST",
+      "path": "/user/wxSignUp",
+      "auth": "公开",
+      "parameters": "uid`、`type",
+      "response": "UserSignUpResponse",
+      "description": "当前微信验证流程未配置，固定失败且不创建账号"
+    },
+    {
+      "method": "POST",
+      "path": "/user/forgetPassword",
+      "auth": "公开",
+      "parameters": "phoneNum`、`code`、`newPassword",
+      "response": "SimpleResponse",
+      "description": "手机号验证码通过后重置密码；生产默认禁用"
+    },
+    {
+      "method": "POST",
+      "path": "/user/getUserInfo",
+      "auth": "需要",
+      "parameters": "userID",
+      "response": "UserInfoResponse",
+      "description": "按参数查询用户资料"
+    },
+    {
+      "method": "POST",
+      "path": "/user/findUserInfo",
+      "auth": "需要",
+      "parameters": "uid`、`avatar`、`url",
+      "response": "SimpleResponse",
+      "description": "兼容老接口，实际用于保存头像 URL；推荐新客户端使用 `/user/{id}"
+    },
+    {
+      "method": "POST",
+      "path": "/user/saveUserInfo",
+      "auth": "需要",
+      "parameters": "uid/userID`、`key`、`value",
+      "response": "SimpleResponse",
+      "description": "兼容老接口，实际也用于保存头像 URL；推荐新客户端使用 `/user/{id}"
+    },
+    {
+      "method": "POST",
+      "path": "/user/saveBirthday",
+      "auth": "需要",
+      "parameters": "uid`、`value",
+      "response": "SimpleResponse",
+      "description": "保存生日"
+    },
+    {
+      "method": "POST",
+      "path": "/user/saveBurdenType",
+      "auth": "需要",
+      "parameters": "uid`、`value",
+      "response": "SimpleResponse",
+      "description": "保存负担类型"
+    },
+    {
+      "method": "POST",
+      "path": "/user/saveProvince",
+      "auth": "需要",
+      "parameters": "uid`、`value",
+      "response": "SimpleResponse",
+      "description": "保存省份"
+    },
+    {
+      "method": "POST",
+      "path": "/user/saveSex",
+      "auth": "需要",
+      "parameters": "uid`、`value",
+      "response": "SimpleResponse",
+      "description": "保存性别"
+    },
+    {
+      "method": "POST",
+      "path": "/user/saveNickname",
+      "auth": "需要",
+      "parameters": "uid`、`value",
+      "response": "SimpleResponse",
+      "description": "保存昵称"
+    },
+    {
+      "method": "GET",
+      "path": "/user/{id}",
+      "auth": "需要",
+      "parameters": "路径参数 `id",
+      "response": "UserInfoResponse",
+      "description": "查询用户资料"
+    },
+    {
+      "method": "POST",
+      "path": "/user/{id}",
+      "auth": "需要",
+      "parameters": "表单字段 `sex`、`avatar`、`nickname`、`mobile`、`birthday`、`province`、`burdenType",
+      "response": "SimpleResponse",
+      "description": "局部更新用户资料"
+    },
+    {
+      "method": "PUT",
+      "path": "/user/{id}",
+      "auth": "需要",
+      "parameters": "表单字段 `sex`、`avatar`、`nickname`、`mobile`、`birthday`、`province`、`burdenType",
+      "response": "SimpleResponse",
+      "description": "与 POST 等价"
+    },
+    {
+      "method": "DELETE",
+      "path": "/user/{id}",
+      "auth": "需要",
+      "parameters": "路径参数 `id",
+      "response": "SimpleResponse",
+      "description": "删除用户"
+    },
+    {
+      "method": "POST",
+      "path": "/user/trainingHistory",
+      "auth": "需要",
+      "parameters": "userID",
+      "response": "TrainingHistoryListResponse",
+      "description": "查询训练历史"
+    },
+    {
+      "method": "POST",
+      "path": "/course/getCourses",
+      "auth": "需要",
+      "parameters": "userID`、`roletype`、`type?`、`curpage",
+      "response": "CourseListResponse",
+      "description": "查询课程列表"
+    },
+    {
+      "method": "POST",
+      "path": "/course/getCourseStage",
+      "auth": "需要",
+      "parameters": "userID`、`courseID`、`templateID",
+      "response": "CourseStageResponse",
+      "description": "查询课程阶段目录"
+    },
+    {
+      "method": "POST",
+      "path": "/course/getCoursesInfo",
+      "auth": "需要",
+      "parameters": "userID`、`courseID",
+      "response": "CourseInfoResponse",
+      "description": "查询课程详情"
+    },
+    {
+      "method": "POST",
+      "path": "/resource/getPartInfo",
+      "auth": "需要",
+      "parameters": "userID`、`courseID`、`stageID`、`curpage",
+      "response": "TrainingPartResponse",
+      "description": "查询训练题目资源"
+    },
+    {
+      "method": "POST",
+      "path": "/user/getMycourses",
+      "auth": "需要",
+      "parameters": "userID`、`roletype`、`date?`、`courseStatus?",
+      "response": "MyCoursesResponse",
+      "description": "查询用户已购课程"
+    },
+    {
+      "method": "GET",
+      "path": "/local-media/**",
+      "auth": "需要",
+      "parameters": "",
+      "response": "二进制文件",
+      "description": "本地媒体资源目录映射"
+    }
+  ]
+}

@@ -1,0 +1,112 @@
+# Android 开发环境
+
+最后核验：2026-07-12。
+
+## 固定路径
+
+所有大型 Android 开发组件和缓存必须放在 D 盘：
+
+```text
+Android Studio:   D:\APP\code\Android Studio
+Android SDK:      D:\APP\code\Android\Sdk
+AVD 数据:         D:\APP\code\Android\Avd
+Android 用户数据: D:\APP\code\Android\UserHome
+Gradle 缓存:      D:\APP\code\Android\Gradle
+```
+
+不要另行安装到默认的 `C:\Users\<user>\AppData\Local\Android\Sdk`。脚本必须优先使用 `$env:ANDROID_HOME` 下的 `adb`，不能依赖 scrcpy 或 YonStudio附带的 ADB。
+
+## 已安装工具
+
+| 工具 | 已验证版本/包 |
+|---|---|
+| Android Studio | 2025.3，安装在 D 盘 |
+| Command-line Tools | 20.0 |
+| Platform Tools / ADB | 37.0.0 |
+| Android Emulator | 36.6.11 |
+| Android平台 | API 35、API 36 |
+| Build Tools | 35.0.1、36.1.0 |
+| NDK | 28.2.13676358 |
+| CMake | 3.22.1 |
+| Java | Temurin 17.0.19 |
+
+已设置当前用户环境变量：
+
+```text
+ANDROID_HOME=D:\APP\code\Android\Sdk
+ANDROID_SDK_ROOT=D:\APP\code\Android\Sdk
+ANDROID_AVD_HOME=D:\APP\code\Android\Avd
+ANDROID_USER_HOME=D:\APP\code\Android\UserHome
+GRADLE_USER_HOME=D:\APP\code\Android\Gradle
+```
+
+SDK 的 `platform-tools`、`emulator` 和 `cmdline-tools\latest\bin` 位于用户 PATH 最前面。修改环境变量后，已打开的终端和 Android Studio需要重启才能继承新值。
+
+## 已创建模拟器
+
+| AVD | 用途 | 镜像 |
+|---|---|---|
+| `yuanyin_phone_api35` | Compact手机开发与UI测试 | API 35 Google APIs x86_64 |
+| `yuanyin_tablet_api35` | Expanded平板与横屏测试 | API 35 Google APIs x86_64 |
+| `yuanyin_16k_api35` | 原生库16 KB page size验证 | API 35 Google APIs 16 KB x86_64 |
+
+三个 AVD均已完成无窗口首次启动验证。`yuanyin_16k_api35`实测：API 35、x86_64、`PAGE_SIZE=16384`、`1080x2400`。
+
+## 当前真机
+
+2026-07-11 通过标准 SDK ADB核验：
+
+```text
+Serial: 3KQYD25913200387
+Model: MRO-W00
+Android: 12 / API 31
+ABI: arm64-v8a, armeabi-v7a, armeabi
+Physical size: 2800x1840
+Physical density: 360
+```
+
+该设备用于平板布局、厂商权限、ARM64、录音、播放和JNI真机验证。模拟器结果不能替代音频真机证据。
+
+## 产品支持基线
+
+- 最低系统：Android 12/API 31，按2026年向前约5年的Android版本范围。
+- 发布ABI：`arm64-v8a`必须覆盖；x86_64仅用于模拟器开发验证。
+- 已覆盖真机：华为 `MRO-W00`平板，Android 12/API 31、ARM64。
+- 待补真机：Android 12最低版本手机和当前主流Android版本手机各一台。
+- 发布渠道暂未确定；目标API和商店门禁在P1及发布前按官方要求复核。
+
+## 开发后端
+
+- 原生 Android 客户端复用现有 Java 后端，不在本仓库重写后端。
+- 默认开发地址：`http://10.10.16.135:5000/lansys/`。
+- 2026-07-12 已验证 `:5000` 代理入口和 `:8080` Java 服务健康检查均为 `UP`，旧客户端真实账号可登录并加载五个主入口。
+- P1 通过 Network Security Config 只放行 `10.10.16.135` 的 HTTP，不使用全局明文开关。
+- 内网不可达时应报告环境问题，不回退到已停用公网域名。
+
+## 核验命令
+
+在新终端中运行：
+
+```powershell
+adb version
+emulator -list-avds
+sdkmanager --version
+adb devices -l
+```
+
+检查16 KB环境：
+
+```powershell
+emulator -avd yuanyin_16k_api35
+adb -s emulator-5554 shell getconf PAGE_SIZE
+```
+
+预期返回 `16384`。有多个设备时，所有 ADB脚本必须显式传入 `-s <serial>`，禁止默认操作列表中的第一个设备。
+
+## 后续工程要求
+
+- Android工程创建后生成并提交 Gradle Wrapper，不依赖全局 Gradle。
+- `local.properties` 的 `sdk.dir` 指向 D 盘 SDK且不得作为跨机器事实提交。
+- P1脚本必须先检查上述工具、目录和设备，不满足时快速失败。
+- 自动化测试使用 Gradle Managed Devices；持久 AVD用于 Codex视觉调试；音频和JNI最终使用真机。
+- 工程锁定的 AGP、Kotlin、NDK和CMake版本必须记录在版本目录和决策文档中，不以本机已安装版本隐式决定。

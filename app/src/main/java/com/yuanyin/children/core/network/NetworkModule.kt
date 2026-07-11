@@ -6,6 +6,7 @@ import com.yuanyin.children.auth.session.SessionExpiryInterceptor
 import com.yuanyin.children.auth.session.SessionManager
 import com.yuanyin.children.course.data.CourseApi
 import com.yuanyin.children.news.data.NewsApi
+import com.yuanyin.children.profile.data.ProfileApi
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -48,4 +49,5 @@ class NetworkModule(
     val authApi: AuthApi = retrofit.create(AuthApi::class.java)
     val courseApi: CourseApi = retrofit.create(CourseApi::class.java)
     val newsApi: NewsApi = retrofit.create(NewsApi::class.java)
+    val profileApi: ProfileApi = retrofit.create(ProfileApi::class.java)
 }

@@ -8,6 +8,7 @@ import androidx.activity.viewModels
 import com.yuanyin.children.auth.ui.LoginViewModel
 import com.yuanyin.children.course.ui.CourseViewModel
 import com.yuanyin.children.news.ui.NewsViewModel
+import com.yuanyin.children.profile.ui.ProfileViewModel
 import com.yuanyin.children.ui.YuanyinApp
 
 class MainActivity : ComponentActivity() {
@@ -20,12 +21,15 @@ class MainActivity : ComponentActivity() {
     private val newsViewModel: NewsViewModel by viewModels {
         NewsViewModel.factory((application as YuanyinApplication).appContainer.newsRepository)
     }
+    private val profileViewModel: ProfileViewModel by viewModels {
+        ProfileViewModel.factory((application as YuanyinApplication).appContainer.profileRepository)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            YuanyinApp(loginViewModel, courseViewModel, newsViewModel)
+            YuanyinApp(loginViewModel, courseViewModel, newsViewModel, profileViewModel)
         }
     }
 }

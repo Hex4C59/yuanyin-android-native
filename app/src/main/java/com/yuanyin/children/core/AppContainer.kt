@@ -15,6 +15,8 @@ import com.yuanyin.children.course.data.CourseRepository
 import com.yuanyin.children.course.data.DefaultCourseRepository
 import com.yuanyin.children.news.data.DefaultNewsRepository
 import com.yuanyin.children.news.data.NewsRepository
+import com.yuanyin.children.profile.data.DefaultProfileRepository
+import com.yuanyin.children.profile.data.ProfileRepository
 
 class AppContainer(
     context: Context,
@@ -43,4 +45,5 @@ class AppContainer(
     val authRepository: AuthRepository = DefaultAuthRepository(networkModule.authApi, sessionManager)
     val courseRepository: CourseRepository = DefaultCourseRepository(networkModule.courseApi)
     val newsRepository: NewsRepository = DefaultNewsRepository(networkModule.newsApi)
+    val profileRepository: ProfileRepository = DefaultProfileRepository(networkModule.profileApi)
 }

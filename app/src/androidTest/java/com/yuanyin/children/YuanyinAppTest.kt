@@ -30,6 +30,10 @@ import com.yuanyin.children.news.ui.NewsDetailUiState
 import com.yuanyin.children.news.ui.NewsListScreen
 import com.yuanyin.children.news.ui.NewsListUiState
 import com.yuanyin.children.news.ui.NewsMessage
+import com.yuanyin.children.profile.model.UserProfile
+import com.yuanyin.children.profile.ui.ProfileDetailScreen
+import com.yuanyin.children.profile.ui.ProfileHomeScreen
+import com.yuanyin.children.profile.ui.ProfileUiState
 import com.yuanyin.children.ui.YuanyinMainShell
 import com.yuanyin.children.ui.theme.YuanyinTheme
 import org.junit.Assert.assertEquals
@@ -306,6 +310,63 @@ class YuanyinAppTest {
         assertEquals(1, retryClicks)
     }
 
+    @Test
+    fun showsWidgetStyleProfileAndReadOnlyEntries() {
+        var profileClicks = 0
+        var learningClicks = 0
+        var evaluationClicks = 0
+        var logoutClicks = 0
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                ProfileHomeScreen(
+                    uiState = ProfileUiState(userId = "1001", profile = sampleProfile()),
+                    onRetry = {},
+                    onProfileClick = { profileClicks += 1 },
+                    onLearningHistoryClick = { learningClicks += 1 },
+                    onEvaluationHistoryClick = { evaluationClicks += 1 },
+                    onLogout = { logoutClicks += 1 },
+                    isSigningOut = false,
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("测试儿童").assertIsDisplayed()
+        composeRule.onNodeWithText("广东-深圳  2018-06-01  男").assertIsDisplayed()
+        composeRule.onNodeWithText("个人资料").performClick()
+        composeRule.onNodeWithText("学习记录").performClick()
+        composeRule.onNodeWithText("评估记录").performClick()
+        composeRule.onNodeWithText("退出登录").performClick()
+        composeRule.onNodeWithText("账户管理").assertDoesNotExist()
+        composeRule.onNodeWithText("修改密码").assertDoesNotExist()
+        assertEquals(1, profileClicks)
+        assertEquals(1, learningClicks)
+        assertEquals(1, evaluationClicks)
+        assertEquals(1, logoutClicks)
+    }
+
+    @Test
+    fun showsReadOnlyProfileDetailAndBack() {
+        var backClicks = 0
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                ProfileDetailScreen(
+                    uiState = ProfileUiState(userId = "1001", profile = sampleProfile()),
+                    onBack = { backClicks += 1 },
+                    onRetry = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("个人资料").assertIsDisplayed()
+        composeRule.onNodeWithText("昵称").assertIsDisplayed()
+        composeRule.onNodeWithText("测试儿童").assertIsDisplayed()
+        composeRule.onNodeWithText("病种").assertIsDisplayed()
+        composeRule.onNodeWithText("发音障碍").assertIsDisplayed()
+        composeRule.onNodeWithText("保存").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("返回").performClick()
+        assertEquals(1, backClicks)
+    }
+
     private fun showLoginScreen(uiState: LoginUiState = LoginUiState(isRestoringSession = false)) {
         composeRule.activity.setContent {
             YuanyinTheme {
@@ -319,4 +380,16 @@ class YuanyinAppTest {
             }
         }
     }
+
+    private fun sampleProfile() =
+        UserProfile(
+            id = 1001,
+            name = "测试儿童",
+            phoneNumber = "13000000000",
+            avatarUrl = "",
+            sex = "男",
+            province = "广东-深圳",
+            birthday = "2018-06-01",
+            burdenType = "发音障碍",
+        )
 }

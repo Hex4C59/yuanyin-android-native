@@ -51,6 +51,10 @@ import com.yuanyin.children.news.ui.NewsDetailScreen
 import com.yuanyin.children.news.ui.NewsListScreen
 import com.yuanyin.children.news.ui.NewsListUiState
 import com.yuanyin.children.news.ui.NewsViewModel
+import com.yuanyin.children.profile.ui.ProfileDetailScreen
+import com.yuanyin.children.profile.ui.ProfileHomeScreen
+import com.yuanyin.children.profile.ui.ProfileUiState
+import com.yuanyin.children.profile.ui.ProfileViewModel
 import com.yuanyin.children.ui.theme.YuanyinTheme
 import kotlinx.serialization.Serializable
 
@@ -70,11 +74,15 @@ private data class NewsDetailRoute(
     val newsId: Int,
 )
 
+@Serializable
+private data object ProfileDetailRoute
+
 @Composable
 fun YuanyinApp(
     loginViewModel: LoginViewModel,
     courseViewModel: CourseViewModel,
     newsViewModel: NewsViewModel,
+    profileViewModel: ProfileViewModel,
 ) {
     val loginUiState by loginViewModel.uiState.collectAsState()
     val userId = loginUiState.userId
@@ -89,6 +97,7 @@ fun YuanyinApp(
                     userMode = userMode,
                     courseViewModel = courseViewModel,
                     newsViewModel = newsViewModel,
+                    profileViewModel = profileViewModel,
                     onLogout = loginViewModel::logout,
                     isSigningOut = loginUiState.isSigningOut,
                 )
@@ -110,6 +119,7 @@ private fun AuthenticatedApp(
     userMode: UserMode,
     courseViewModel: CourseViewModel,
     newsViewModel: NewsViewModel,
+    profileViewModel: ProfileViewModel,
     onLogout: () -> Unit,
     isSigningOut: Boolean,
     navController: NavHostController = rememberNavController(),
@@ -118,6 +128,7 @@ private fun AuthenticatedApp(
     val courseDetailUiState by courseViewModel.detailUiState.collectAsState()
     val newsListUiState by newsViewModel.listUiState.collectAsState()
     val newsDetailUiState by newsViewModel.detailUiState.collectAsState()
+    val profileUiState by profileViewModel.uiState.collectAsState()
 
     NavHost(navController = navController, startDestination = MainShellRoute) {
         composable<MainShellRoute> {
@@ -129,6 +140,10 @@ private fun AuthenticatedApp(
                 newsListUiState = newsListUiState,
                 onNewsVisible = { newsViewModel.loadNews(userId) },
                 onNewsClick = { newsId -> navController.navigate(NewsDetailRoute(newsId)) },
+                profileUiState = profileUiState,
+                onProfileVisible = { profileViewModel.loadProfile(userId) },
+                onProfileRetry = { profileViewModel.loadProfile(userId, force = true) },
+                onProfileClick = { navController.navigate(ProfileDetailRoute) },
                 onLogout = onLogout,
                 isSigningOut = isSigningOut,
             )
@@ -155,6 +170,13 @@ private fun AuthenticatedApp(
                 onRetry = { newsViewModel.loadNewsDetail(route.newsId, force = true) },
             )
         }
+        composable<ProfileDetailRoute> {
+            ProfileDetailScreen(
+                uiState = profileUiState,
+                onBack = { navController.popBackStack() },
+                onRetry = { profileViewModel.loadProfile(userId, force = true) },
+            )
+        }
     }
 }
 
@@ -167,6 +189,10 @@ fun YuanyinMainShell(
     newsListUiState: NewsListUiState? = null,
     onNewsVisible: () -> Unit = {},
     onNewsClick: (Int) -> Unit = {},
+    profileUiState: ProfileUiState? = null,
+    onProfileVisible: () -> Unit = {},
+    onProfileRetry: () -> Unit = {},
+    onProfileClick: () -> Unit = {},
     onLogout: () -> Unit = {},
     isSigningOut: Boolean = false,
 ) {
@@ -200,6 +226,10 @@ fun YuanyinMainShell(
             newsListUiState = newsListUiState,
             onNewsVisible = onNewsVisible,
             onNewsClick = onNewsClick,
+            profileUiState = profileUiState,
+            onProfileVisible = onProfileVisible,
+            onProfileRetry = onProfileRetry,
+            onProfileClick = onProfileClick,
             onLogout = onLogout,
             isSigningOut = isSigningOut,
         )
@@ -217,6 +247,10 @@ private fun DestinationScreen(
     newsListUiState: NewsListUiState?,
     onNewsVisible: () -> Unit,
     onNewsClick: (Int) -> Unit,
+    profileUiState: ProfileUiState?,
+    onProfileVisible: () -> Unit,
+    onProfileRetry: () -> Unit,
+    onProfileClick: () -> Unit,
     onLogout: () -> Unit,
     isSigningOut: Boolean,
 ) {
@@ -237,7 +271,14 @@ private fun DestinationScreen(
                 Modifier
                     .fillMaxSize()
                     .padding(contentPadding)
-                    .padding(horizontal = YuanyinLayout.pageHorizontalPadding),
+                    .padding(
+                        horizontal =
+                            if (destination == TopLevelDestination.Profile) {
+                                0.dp
+                            } else {
+                                YuanyinLayout.pageHorizontalPadding
+                            },
+                    ),
             contentAlignment = Alignment.TopCenter,
         ) {
             Box(
@@ -265,6 +306,20 @@ private fun DestinationScreen(
                             uiState = newsListUiState,
                             onRetry = onNewsVisible,
                             onNewsClick = onNewsClick,
+                        )
+                    }
+                    destination == TopLevelDestination.Profile && profileUiState != null -> {
+                        LaunchedEffect(Unit) {
+                            onProfileVisible()
+                        }
+                        ProfileHomeScreen(
+                            uiState = profileUiState,
+                            onRetry = onProfileRetry,
+                            onProfileClick = onProfileClick,
+                            onLearningHistoryClick = {},
+                            onEvaluationHistoryClick = {},
+                            onLogout = onLogout,
+                            isSigningOut = isSigningOut,
                         )
                     }
                     else ->

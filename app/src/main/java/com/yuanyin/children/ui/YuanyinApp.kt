@@ -47,6 +47,9 @@ import com.yuanyin.children.course.ui.CourseDetailScreen
 import com.yuanyin.children.course.ui.CourseListScreen
 import com.yuanyin.children.course.ui.CourseListUiState
 import com.yuanyin.children.course.ui.CourseViewModel
+import com.yuanyin.children.history.ui.EvaluationHistoryScreen
+import com.yuanyin.children.history.ui.HistoryViewModel
+import com.yuanyin.children.history.ui.LearningHistoryScreen
 import com.yuanyin.children.news.ui.NewsDetailScreen
 import com.yuanyin.children.news.ui.NewsListScreen
 import com.yuanyin.children.news.ui.NewsListUiState
@@ -77,12 +80,19 @@ private data class NewsDetailRoute(
 @Serializable
 private data object ProfileDetailRoute
 
+@Serializable
+private data object LearningHistoryRoute
+
+@Serializable
+private data object EvaluationHistoryRoute
+
 @Composable
 fun YuanyinApp(
     loginViewModel: LoginViewModel,
     courseViewModel: CourseViewModel,
     newsViewModel: NewsViewModel,
     profileViewModel: ProfileViewModel,
+    historyViewModel: HistoryViewModel,
 ) {
     val loginUiState by loginViewModel.uiState.collectAsState()
     val userId = loginUiState.userId
@@ -98,6 +108,7 @@ fun YuanyinApp(
                     courseViewModel = courseViewModel,
                     newsViewModel = newsViewModel,
                     profileViewModel = profileViewModel,
+                    historyViewModel = historyViewModel,
                     onLogout = loginViewModel::logout,
                     isSigningOut = loginUiState.isSigningOut,
                 )
@@ -120,6 +131,7 @@ private fun AuthenticatedApp(
     courseViewModel: CourseViewModel,
     newsViewModel: NewsViewModel,
     profileViewModel: ProfileViewModel,
+    historyViewModel: HistoryViewModel,
     onLogout: () -> Unit,
     isSigningOut: Boolean,
     navController: NavHostController = rememberNavController(),
@@ -129,6 +141,8 @@ private fun AuthenticatedApp(
     val newsListUiState by newsViewModel.listUiState.collectAsState()
     val newsDetailUiState by newsViewModel.detailUiState.collectAsState()
     val profileUiState by profileViewModel.uiState.collectAsState()
+    val learningHistoryUiState by historyViewModel.learningState.collectAsState()
+    val evaluationHistoryUiState by historyViewModel.evaluationState.collectAsState()
 
     NavHost(navController = navController, startDestination = MainShellRoute) {
         composable<MainShellRoute> {
@@ -144,6 +158,8 @@ private fun AuthenticatedApp(
                 onProfileVisible = { profileViewModel.loadProfile(userId) },
                 onProfileRetry = { profileViewModel.loadProfile(userId, force = true) },
                 onProfileClick = { navController.navigate(ProfileDetailRoute) },
+                onLearningHistoryClick = { navController.navigate(LearningHistoryRoute) },
+                onEvaluationHistoryClick = { navController.navigate(EvaluationHistoryRoute) },
                 onLogout = onLogout,
                 isSigningOut = isSigningOut,
             )
@@ -177,6 +193,26 @@ private fun AuthenticatedApp(
                 onRetry = { profileViewModel.loadProfile(userId, force = true) },
             )
         }
+        composable<LearningHistoryRoute> {
+            LaunchedEffect(userId) {
+                historyViewModel.loadLearning(userId)
+            }
+            LearningHistoryScreen(
+                uiState = learningHistoryUiState,
+                onBack = { navController.popBackStack() },
+                onRetry = { historyViewModel.loadLearning(userId, force = true) },
+            )
+        }
+        composable<EvaluationHistoryRoute> {
+            LaunchedEffect(userId) {
+                historyViewModel.loadEvaluation(userId)
+            }
+            EvaluationHistoryScreen(
+                uiState = evaluationHistoryUiState,
+                onBack = { navController.popBackStack() },
+                onRetry = { historyViewModel.loadEvaluation(userId, force = true) },
+            )
+        }
     }
 }
 
@@ -193,6 +229,8 @@ fun YuanyinMainShell(
     onProfileVisible: () -> Unit = {},
     onProfileRetry: () -> Unit = {},
     onProfileClick: () -> Unit = {},
+    onLearningHistoryClick: () -> Unit = {},
+    onEvaluationHistoryClick: () -> Unit = {},
     onLogout: () -> Unit = {},
     isSigningOut: Boolean = false,
 ) {
@@ -230,6 +268,8 @@ fun YuanyinMainShell(
             onProfileVisible = onProfileVisible,
             onProfileRetry = onProfileRetry,
             onProfileClick = onProfileClick,
+            onLearningHistoryClick = onLearningHistoryClick,
+            onEvaluationHistoryClick = onEvaluationHistoryClick,
             onLogout = onLogout,
             isSigningOut = isSigningOut,
         )
@@ -251,6 +291,8 @@ private fun DestinationScreen(
     onProfileVisible: () -> Unit,
     onProfileRetry: () -> Unit,
     onProfileClick: () -> Unit,
+    onLearningHistoryClick: () -> Unit,
+    onEvaluationHistoryClick: () -> Unit,
     onLogout: () -> Unit,
     isSigningOut: Boolean,
 ) {
@@ -316,8 +358,8 @@ private fun DestinationScreen(
                             uiState = profileUiState,
                             onRetry = onProfileRetry,
                             onProfileClick = onProfileClick,
-                            onLearningHistoryClick = {},
-                            onEvaluationHistoryClick = {},
+                            onLearningHistoryClick = onLearningHistoryClick,
+                            onEvaluationHistoryClick = onEvaluationHistoryClick,
                             onLogout = onLogout,
                             isSigningOut = isSigningOut,
                         )

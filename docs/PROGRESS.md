@@ -5,10 +5,10 @@
 ## 当前状态
 
 - 当前阶段：P3 原生主壳与只读业务。
-- 当前任务：P3.3b 实现学习记录和评估记录只读列表。
+- 当前任务：P3.4 完成手机/平板自适应导航和列表-详情布局阶段验收。
 - 总体状态：`IN_PROGRESS`。
 - Android工程：P1工程底座、P2认证与用户会话、P3.1账户模式主壳和P3.2课程/资讯浏览已完成。
-- 当前阻塞：P3.3b无阻塞。完整语音矩阵在P6前关闭；训练上传的安全路径在P7接入前确认。
+- 当前阻塞：P3.4无阻塞。完整语音矩阵在P6前关闭；训练上传的安全路径在P7接入前确认。
 
 ## 已完成
 
@@ -49,11 +49,11 @@
 | 2026-07-12 | P3.2a | 实现真实课程列表、内网封面、只读价格/专题数、课程详情和类型安全返回导航；移除购买与支付交互 | `CourseRepositoryTest`、`CourseViewModelTest`、`NetworkModuleTest`、`YuanyinAppTest`、`evidence/p3/` |
 | 2026-07-12 | P3.2b | 实现真实资讯列表、非负资讯ID、结构化7图详情、帮助和Widget二维码复用 | `NewsRepositoryTest`、`NewsViewModelTest`、`NetworkModuleTest`、`YuanyinAppTest`、`evidence/p3/` |
 | 2026-07-12 | P3.3a | 实现真实个人中心、Widget默认头像和只读资料详情；用虚构资料补齐合成测试账号 | `ProfileRepositoryTest`、`ProfileViewModelTest`、`YuanyinAppTest`、`evidence/p3/` |
+| 2026-07-12 | P3.3b | 实现学习记录和固定模板4评估记录只读列表，精确统一两种后端空态 | `HistoryRepositoryTest`、`HistoryViewModelTest`、`YuanyinAppTest`、`evidence/p3/` |
 
 ## 下一步（严格顺序）
 
-1. P3.3b 实现学习记录和评估记录只读列表。
-2. P3.4 完成手机/平板自适应导航和列表-详情布局阶段验收。
+1. P3.4 完成手机/平板自适应导航和列表-详情布局阶段验收。
 
 ## 会话记录模板
 
@@ -393,5 +393,20 @@
 风险：无新增风险；合成账号资料为测试数据，凭据继续只保存在Git忽略目录
 未完成：P3.3b学习记录和评估记录只读列表
 下一步：执行P3.3b
+提交：见包含本记录的本地Git提交
+```
+
+```text
+日期：2026-07-12
+任务：P3.3b
+修改：新增History DTO/Repository/ViewModel和学习、评估两个只读页面；接入个人中心类型安全路由；学习历史使用标准/user/trainingHistory，评估历史固定templateID=4；成功样本显示课程/次数或模板/分数/时间，记录行无训练、结果或点击动作
+验证：qualityGate与connectedDebugAndroidTest联合194任务通过；Debug/Staging/Release各63个JVM测试、0失败；yuanyin_phone_api35执行17个仪器测试、0失败；真实合成账号学习接口HTTP 200/success/0项，评估接口HTTP 400/fail/err_empty_eval_result，两个原生页面均显示“没有记录项”且无P7动作；评估页横屏重建保留路由和空态；学习/评估截图SHA-256分别为88F76A7683AAFA10A37B1267133F46C8ABC64946E70ECDBEB3F1EBB9FC10F7F8和1E0869F720ACF3EAFB6085CD6E628848430A7D422ED9C49A22BC0D18A7DAA5A1
+清理：覆盖两次误点个人资料页生成的同名临时截图，仅保留最终真实空态证据；设备层级XML留在Git忽略目录；未制造训练/评估记录，未调用写接口，未新增权限、依赖或P7页面
+计划偏差：学习历史空态是200成功空数组，评估历史空态是400业务失败；若按统一HTTP错误处理，评估页会错误显示失败而非Widget的“没有记录项”
+计划调整：结构化读取评估错误体，只将400且msg=err_empty_eval_result映射为空态；其他400/500继续进入可重试错误；成功数据使用受控契约样本验收，真实合成账号保持无业务记录
+决策：采用ADR-032；P3历史页面只读，记录动作和评估图表留P7
+风险：无新增风险；真实账号当前只有空态证据，非空字段映射与布局由Repository和Compose设备测试覆盖
+未完成：P3.4手机/平板自适应阶段验收
+下一步：执行P3.4
 提交：见包含本记录的本地Git提交
 ```

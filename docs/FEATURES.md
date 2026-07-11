@@ -12,8 +12,8 @@
 | 资讯 | 列表/详情/帮助 | 原生列表-详情 | VERIFIED | 真实 `newsID=0` 资讯、7张内网图、图注、长正文、帮助和Widget二维码通过；加载/空/错/超时/重试、结构化图片JSON和非负ID契约有测试；`evidence/p3/p3.2b-news-list.png`、`p3.2b-news-detail.png`、`p3.2b-news-help.png`、`p3.2b-news-footer.png` |
 | 个人资料查看 | 查看头像、昵称、病种、性别、生日、地域 | 原生只读资料 | VERIFIED | 真实合成child账号资料GET成功；默认头像原样复用；加载/错误/超时/重试、严格内网头像和只读返回导航有测试；`evidence/p3/p3.3a-profile-home.png`、`p3.3a-profile-detail.png` |
 | 个人资料编辑 | 头像、昵称、病种、性别、生日、地域修改 | 原生资料编辑 | NOT_STARTED | 属于P4.1/P4.2，P3.3a不暴露保存或编辑入口 |
-| 学习记录 | 列表与训练入口 | 原生记录 | NOT_STARTED |  |
-| 评估记录 | 列表与结果 | 原生记录与图表 | NOT_STARTED |  |
+| 学习记录 | 列表与训练入口 | 原生只读记录 | VERIFIED | 真实合成账号 `POST /user/trainingHistory` 返回200空数组并显示“没有记录项”；成功/空/错/超时/重试和字段映射有测试；记录不进入P7训练；`evidence/p3/p3.3b-learning-empty.png` |
+| 评估记录 | 列表与结果 | 原生只读记录 | VERIFIED | 真实合成账号固定模板4返回400 `err_empty_eval_result`并精确映射“没有记录项”；其他400不吞掉，成功字段、分数、旋转恢复有测试；结果图表留P7；`evidence/p3/p3.3b-evaluation-empty.png` |
 | 设置 | 网络/缓存/升级/关于/退出 | 内网、缓存、关于和退出 | IN_PROGRESS | P2.2已在“我的”提供显式退出，真实 `POST /user/logout` 和重启保持退出通过；其余设置属于P4.3，不迁移在线升级 |
 | 音频播放 | `audioStreamer` | Media3/音频焦点 | NOT_STARTED |  |
 | PCM录音 | `audioRecorder` | AudioRecord | NOT_STARTED | 旧包装器按16kHz/单声道/16位处理，仍需真实录音核验 |

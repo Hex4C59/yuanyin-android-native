@@ -13,6 +13,8 @@ import com.yuanyin.children.core.network.NetworkModule
 import com.yuanyin.children.core.network.NoOpNetworkLogSink
 import com.yuanyin.children.course.data.CourseRepository
 import com.yuanyin.children.course.data.DefaultCourseRepository
+import com.yuanyin.children.history.data.DefaultHistoryRepository
+import com.yuanyin.children.history.data.HistoryRepository
 import com.yuanyin.children.news.data.DefaultNewsRepository
 import com.yuanyin.children.news.data.NewsRepository
 import com.yuanyin.children.profile.data.DefaultProfileRepository
@@ -46,4 +48,5 @@ class AppContainer(
     val courseRepository: CourseRepository = DefaultCourseRepository(networkModule.courseApi)
     val newsRepository: NewsRepository = DefaultNewsRepository(networkModule.newsApi)
     val profileRepository: ProfileRepository = DefaultProfileRepository(networkModule.profileApi)
+    val historyRepository: HistoryRepository = DefaultHistoryRepository(networkModule.historyApi)
 }

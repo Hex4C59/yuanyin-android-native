@@ -22,6 +22,13 @@ import com.yuanyin.children.course.ui.CourseDetailUiState
 import com.yuanyin.children.course.ui.CourseListScreen
 import com.yuanyin.children.course.ui.CourseListUiState
 import com.yuanyin.children.course.ui.CourseMessage
+import com.yuanyin.children.history.model.EvaluationHistoryItem
+import com.yuanyin.children.history.model.LearningHistoryItem
+import com.yuanyin.children.history.ui.EvaluationHistoryScreen
+import com.yuanyin.children.history.ui.EvaluationHistoryUiState
+import com.yuanyin.children.history.ui.HistoryMessage
+import com.yuanyin.children.history.ui.LearningHistoryScreen
+import com.yuanyin.children.history.ui.LearningHistoryUiState
 import com.yuanyin.children.news.model.NewsDetail
 import com.yuanyin.children.news.model.NewsImage
 import com.yuanyin.children.news.model.NewsSummary
@@ -365,6 +372,81 @@ class YuanyinAppTest {
         composeRule.onNodeWithText("保存").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("返回").performClick()
         assertEquals(1, backClicks)
+    }
+
+    @Test
+    fun showsReadOnlyLearningAndEvaluationRowsWithoutP7Actions() {
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                LearningHistoryScreen(
+                    uiState =
+                        LearningHistoryUiState(
+                            "1001",
+                            hasLoaded = true,
+                            items = listOf(LearningHistoryItem(2001, "发音课程", 4, "2024-01-01", 3)),
+                        ),
+                    onBack = {},
+                    onRetry = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("学习记录").assertIsDisplayed()
+        composeRule.onNodeWithText("发音课程").assertIsDisplayed()
+        composeRule.onNodeWithText("已学习3次").assertIsDisplayed()
+        composeRule.onAllNodes(hasText("发音课程") and hasClickAction()).assertCountEquals(0)
+
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                EvaluationHistoryScreen(
+                    uiState =
+                        EvaluationHistoryUiState(
+                            "1001",
+                            hasLoaded = true,
+                            items = listOf(EvaluationHistoryItem("eval-1", 4, "发音评估", "2024-01-02", 92.5)),
+                        ),
+                    onBack = {},
+                    onRetry = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("评估记录").assertIsDisplayed()
+        composeRule.onNodeWithText("发音评估").assertIsDisplayed()
+        composeRule.onNodeWithText("92.5分").assertIsDisplayed()
+        composeRule.onAllNodes(hasText("发音评估") and hasClickAction()).assertCountEquals(0)
+        composeRule.onNodeWithText("查看结果").assertDoesNotExist()
+    }
+
+    @Test
+    fun showsUnifiedHistoryEmptyAndRetryStates() {
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                LearningHistoryScreen(
+                    uiState = LearningHistoryUiState("1001", hasLoaded = true),
+                    onBack = {},
+                    onRetry = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("没有记录项").assertIsDisplayed()
+
+        var retryClicks = 0
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                EvaluationHistoryScreen(
+                    uiState =
+                        EvaluationHistoryUiState(
+                            "1001",
+                            hasLoaded = true,
+                            message = HistoryMessage.Offline,
+                        ),
+                    onBack = {},
+                    onRetry = { retryClicks += 1 },
+                )
+            }
+        }
+        composeRule.onNodeWithText("网络不可用，请确认设备已连接缘音内网。").assertIsDisplayed()
+        composeRule.onNodeWithText("重试").performClick()
+        assertEquals(1, retryClicks)
     }
 
     private fun showLoginScreen(uiState: LoginUiState = LoginUiState(isRestoringSession = false)) {

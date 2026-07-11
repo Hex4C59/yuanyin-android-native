@@ -214,4 +214,40 @@ class NetworkModuleTest {
             assertEquals("/lansys/course/getCoursesInfo", detailRequest.path)
             assertEquals("userID=1001&courseID=2001", detailRequest.body.readUtf8())
         }
+
+    @Test
+    fun newsListAndDetailUseTheCurrentBackendContracts() =
+        runTest {
+            server.enqueue(
+                MockResponse()
+                    .setHeader("Content-Type", "application/json")
+                    .setBody(
+                        """{"result":"success","news":[{"newsID":7,"title":"资讯","content":"摘要","images":"{\"pictures\":[{\"picture_url\":\"http://10.10.16.135/news.png\"}]}","time":"2024"}]}""",
+                    ),
+            )
+            server.enqueue(
+                MockResponse()
+                    .setHeader("Content-Type", "application/json")
+                    .setBody(
+                        """{"result":"success","title":"资讯","content":"正文","images":"{\"pictures\":[]}","time":"2024"}""",
+                    ),
+            )
+            val api =
+                NetworkModule(
+                    baseUrl = server.url("/lansys/").toString(),
+                    logSink = logs::add,
+                ).newsApi
+
+            val list = api.getNews()
+            val detail = api.getNewsDetail(7)
+            val listRequest = server.takeRequest()
+            val detailRequest = server.takeRequest()
+
+            assertEquals(7, list.news?.single()?.id)
+            assertEquals("正文", detail.content)
+            assertEquals("/lansys/news/getNews", listRequest.path)
+            assertEquals(0L, listRequest.bodySize)
+            assertEquals("/lansys/news/getNewsInfo", detailRequest.path)
+            assertEquals("newsID=7", detailRequest.body.readUtf8())
+        }
 }

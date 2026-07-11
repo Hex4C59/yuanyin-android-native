@@ -5,10 +5,10 @@
 ## 当前状态
 
 - 当前阶段：P3 原生主壳与只读业务。
-- 当前任务：P3.2b 对照当前Widget和真实Java后端实现资讯列表、资讯详情与帮助信息。
+- 当前任务：P3.3 对照当前Widget实现个人中心、学习记录和评估记录只读展示。
 - 总体状态：`IN_PROGRESS`。
-- Android工程：P1工程底座、P2认证与用户会话、P3.1账户模式主壳和P3.2a课程浏览已完成。
-- 当前阻塞：P3.2b无阻塞。完整语音矩阵在P6前关闭；训练上传的安全路径在P7接入前确认。
+- Android工程：P1工程底座、P2认证与用户会话、P3.1账户模式主壳和P3.2课程/资讯浏览已完成。
+- 当前阻塞：P3.3无阻塞。完整语音矩阵在P6前关闭；训练上传的安全路径在P7接入前确认。
 
 ## 已完成
 
@@ -47,11 +47,12 @@
 | 2026-07-12 | P2.3 | 完成HTTP 401凭据失败、5秒超时、离线、未知响应、单次5xx重试和手工重试验收 | `AuthRepositoryTest`、`NetworkModuleTest`、`LoginViewModelTest`、`YuanyinAppTest` |
 | 2026-07-12 | P3.1 | 实现child/elder会话模式单一状态源、Widget蓝色模式标题和五入口最终主壳；真实child账号恢复与横竖屏通过 | `UserModeTest`、`SessionManagerTest`、`YuanyinAppTest`、`evidence/p3/` |
 | 2026-07-12 | P3.2a | 实现真实课程列表、内网封面、只读价格/专题数、课程详情和类型安全返回导航；移除购买与支付交互 | `CourseRepositoryTest`、`CourseViewModelTest`、`NetworkModuleTest`、`YuanyinAppTest`、`evidence/p3/` |
+| 2026-07-12 | P3.2b | 实现真实资讯列表、非负资讯ID、结构化7图详情、帮助和Widget二维码复用 | `NewsRepositoryTest`、`NewsViewModelTest`、`NetworkModuleTest`、`YuanyinAppTest`、`evidence/p3/` |
 
 ## 下一步（严格顺序）
 
-1. P3.2b 实现资讯列表、资讯详情与帮助信息。
-2. P3.3 实现个人中心、学习记录和评估记录只读展示。
+1. P3.3 实现个人中心、学习记录和评估记录只读展示。
+2. P3.4 完成手机/平板自适应导航和列表-详情布局阶段验收。
 
 ## 会话记录模板
 
@@ -361,5 +362,20 @@
 风险：无新增风险；R-014内网HTTP传输风险仍未关闭
 未完成：P3.2b资讯列表、详情和帮助
 下一步：执行P3.2b
+提交：见包含本记录的本地Git提交
+```
+
+```text
+日期：2026-07-12
+任务：P3.2b
+修改：新增News DTO/Repository/ViewModel与加载、空、错、超时、手工重试状态；结构化解析images内嵌JSON并限制内网图片；实现Widget大图资讯卡、长正文、7图/图注、红色帮助入口和联系人对话框；原样复用news_qr_code.jpeg；抽取课程/资讯共享内网图片占位组件和URL校验
+验证：qualityGate 164任务通过；Debug/Staging/Release各51个JVM测试、0失败；qualityGate与connectedDebugAndroidTest联合执行194任务成功，yuanyin_phone_api35执行13个仪器测试、0失败；真实合成child账号加载1条newsID=0资讯、详情和7张内网图，帮助联系人与底部缘音种声二维码可见；账号和密码Logcat均0命中；列表/详情/帮助/底部截图SHA-256依次为191ED5588EF2B42D613A45FA4A3E29289DCAF14CB7B6E08EEA02AF92814C3DFE、4DC9960EBE755BC02449A0F63165D4F8E9ED0F072766797AC50965D5D6A001C6、3623FD3B0EFF402368558CED65D1B8C4B648A18AF2904DB3F12CF8EFC179B4BA和9FDE81A6C4DBC3953184122A6670AC3BDFB6DB72E25C43B04F832F01B92CAFCE；二维码源/目标哈希同为F7E1C0F30B42F559F429E042C585F6AFD90B58690C06C05E4E8C0945CDF0995B
+清理：首次真实资讯截图正确暴露InvalidResponse但不作为证据，修正契约后覆盖同名文件；设备XML均已删除；二维码仅保留Android资源副本与Widget源事实引用；未新增依赖、权限、公网地址、WebView或一次性文档
+计划偏差：受控样本按常规假设资讯ID必须大于0，真实后端唯一资讯的newsID实际为0且详情接口接受该值；Widget传入分页字段但当前news/getNews接口无参数并一次返回全部资讯；正文含字面<br>且Widget使用文本赋值而非HTML渲染
+计划调整：资讯ID契约改为非负整数并加入newsID=0回归样本；列表只请求一次，不虚构分页；保留正文原始文本结果，不引入HTML/WebView解释；P3.2a/b均VERIFIED后推进P3.3
+决策：无新增长期决策；沿用ADR-024 Widget行为基线和ADR-031内网媒体限制
+风险：无新增风险；R-014内网HTTP传输风险仍未关闭
+未完成：P3.3个人中心、学习记录和评估记录只读展示
+下一步：执行P3.3
 提交：见包含本记录的本地Git提交
 ```

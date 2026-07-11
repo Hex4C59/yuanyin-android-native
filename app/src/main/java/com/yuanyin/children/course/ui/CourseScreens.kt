@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.BrokenImage
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -40,13 +39,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil3.compose.SubcomposeAsyncImage
 import com.yuanyin.children.course.model.CourseDetail
 import com.yuanyin.children.course.model.CourseSummary
+import com.yuanyin.children.ui.InternalMediaImage
 import com.yuanyin.children.ui.YuanyinLayout
 import java.math.BigDecimal
 
@@ -146,7 +144,7 @@ private fun CourseCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
     ) {
         Box {
-            CourseImage(
+            InternalMediaImage(
                 imageUrl = course.imageUrl,
                 contentDescription = course.title,
                 modifier =
@@ -248,7 +246,7 @@ private fun CourseDetailContent(
                         .fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),
             ) {
-                CourseImage(
+                InternalMediaImage(
                     imageUrl = course.imageUrl,
                     contentDescription = course.title,
                     modifier =
@@ -289,34 +287,6 @@ private fun CourseSection(
             text = body.ifBlank { "暂无内容" },
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyLarge,
-        )
-    }
-}
-
-@Composable
-private fun CourseImage(
-    imageUrl: String,
-    contentDescription: String,
-    modifier: Modifier,
-) {
-    SubcomposeAsyncImage(
-        model = imageUrl.takeIf(String::isNotBlank),
-        contentDescription = contentDescription,
-        modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant),
-        contentScale = ContentScale.Crop,
-        loading = { ImagePlaceholder() },
-        error = { ImagePlaceholder() },
-    )
-}
-
-@Composable
-private fun ImagePlaceholder() {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Icon(
-            imageVector = Icons.Default.BrokenImage,
-            contentDescription = null,
-            modifier = Modifier.size(36.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

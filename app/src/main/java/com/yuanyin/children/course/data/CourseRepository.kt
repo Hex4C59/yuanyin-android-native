@@ -3,11 +3,11 @@ package com.yuanyin.children.course.data
 import com.yuanyin.children.auth.model.UserMode
 import com.yuanyin.children.core.network.AppError
 import com.yuanyin.children.core.network.NetworkResult
+import com.yuanyin.children.core.network.approvedInternalMediaUrlOrNull
 import com.yuanyin.children.core.network.networkCall
 import com.yuanyin.children.course.model.CourseDetail
 import com.yuanyin.children.course.model.CourseSummary
 import kotlinx.coroutines.withTimeoutOrNull
-import java.net.URI
 
 interface CourseRepository {
     suspend fun getCourses(
@@ -116,7 +116,7 @@ class DefaultCourseRepository(
         val coursePrice = price ?: return null
         val stages = stageCount ?: return null
         if (courseId <= 0 || coursePrice < 0.0 || stages < 0) return null
-        val approvedImageUrl = imageUrl.orEmpty().approvedImageUrlOrNull() ?: return null
+        val approvedImageUrl = imageUrl.orEmpty().approvedInternalMediaUrlOrNull() ?: return null
         return CourseSummary(
             id = courseId,
             title = courseTitle,
@@ -132,7 +132,9 @@ class DefaultCourseRepository(
         val courseTitle = title?.takeIf(String::isNotBlank) ?: return CourseDetailResult.InvalidResponse
         val coursePrice = price ?: return CourseDetailResult.InvalidResponse
         if (courseId != expectedCourseId || coursePrice < 0.0) return CourseDetailResult.InvalidResponse
-        val approvedImageUrl = imageUrl.orEmpty().approvedImageUrlOrNull() ?: return CourseDetailResult.InvalidResponse
+        val approvedImageUrl =
+            imageUrl.orEmpty().approvedInternalMediaUrlOrNull()
+                ?: return CourseDetailResult.InvalidResponse
         return CourseDetailResult.Success(
             CourseDetail(
                 id = courseId,
@@ -148,15 +150,5 @@ class DefaultCourseRepository(
 
     private companion object {
         const val DEFAULT_TIMEOUT_MILLIS = 5_000L
-    }
-}
-
-private fun String.approvedImageUrlOrNull(): String? {
-    if (isBlank()) return ""
-    val uri = runCatching { URI(this) }.getOrNull() ?: return null
-    return takeIf {
-        uri.scheme == "http" &&
-            uri.host == "10.10.16.135" &&
-            uri.userInfo == null
     }
 }

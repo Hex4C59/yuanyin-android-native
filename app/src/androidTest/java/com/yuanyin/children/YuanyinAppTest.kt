@@ -22,6 +22,14 @@ import com.yuanyin.children.course.ui.CourseDetailUiState
 import com.yuanyin.children.course.ui.CourseListScreen
 import com.yuanyin.children.course.ui.CourseListUiState
 import com.yuanyin.children.course.ui.CourseMessage
+import com.yuanyin.children.news.model.NewsDetail
+import com.yuanyin.children.news.model.NewsImage
+import com.yuanyin.children.news.model.NewsSummary
+import com.yuanyin.children.news.ui.NewsDetailScreen
+import com.yuanyin.children.news.ui.NewsDetailUiState
+import com.yuanyin.children.news.ui.NewsListScreen
+import com.yuanyin.children.news.ui.NewsListUiState
+import com.yuanyin.children.news.ui.NewsMessage
 import com.yuanyin.children.ui.YuanyinMainShell
 import com.yuanyin.children.ui.theme.YuanyinTheme
 import org.junit.Assert.assertEquals
@@ -219,6 +227,81 @@ class YuanyinAppTest {
         }
 
         composeRule.onNodeWithText("网络不可用，请确认设备已连接缘音内网。").assertIsDisplayed()
+        composeRule.onNodeWithText("重试").performClick()
+        assertEquals(1, retryClicks)
+    }
+
+    @Test
+    fun showsWidgetStyleNewsCardAndOpensIt() {
+        var selectedNewsId: Int? = null
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                NewsListScreen(
+                    uiState =
+                        NewsListUiState(
+                            hasLoaded = true,
+                            news = listOf(NewsSummary(7, "测试资讯", "资讯摘要", "2024-01-01", "")),
+                        ),
+                    onRetry = {},
+                    onNewsClick = { selectedNewsId = it },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("测试资讯", substring = true).assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("资讯摘要").assertIsDisplayed()
+        assertEquals(7, selectedNewsId)
+    }
+
+    @Test
+    fun showsNewsDetailImagesQrCodeAndHelp() {
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                NewsDetailScreen(
+                    uiState =
+                        NewsDetailUiState(
+                            newsId = 7,
+                            news =
+                                NewsDetail(
+                                    id = 7,
+                                    title = "测试资讯",
+                                    content = "资讯正文",
+                                    time = "2024-01-01",
+                                    images = listOf(NewsImage("", "图片说明")),
+                                ),
+                        ),
+                    onBack = {},
+                    onRetry = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("资讯详情").assertIsDisplayed()
+        composeRule.onNodeWithText("测试资讯").assertIsDisplayed()
+        composeRule.onNodeWithText("资讯正文").assertIsDisplayed()
+        composeRule.onNodeWithText("图片说明").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("缘音种声二维码").assertExists()
+        composeRule.onNodeWithContentDescription("帮助").performClick()
+        composeRule.onNodeWithText("联系人：张嘉玲").assertIsDisplayed()
+        composeRule.onNodeWithText("联系电话：0755-86392177").assertIsDisplayed()
+        composeRule.onNodeWithText("关闭").performClick()
+        composeRule.onNodeWithText("联系人：张嘉玲").assertDoesNotExist()
+    }
+
+    @Test
+    fun showsNewsFailureWithExplicitRetry() {
+        var retryClicks = 0
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                NewsListScreen(
+                    uiState = NewsListUiState(hasLoaded = true, message = NewsMessage.InvalidResponse),
+                    onRetry = { retryClicks += 1 },
+                    onNewsClick = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("服务器返回了无法识别的资讯数据。").assertIsDisplayed()
         composeRule.onNodeWithText("重试").performClick()
         assertEquals(1, retryClicks)
     }

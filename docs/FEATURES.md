@@ -9,7 +9,7 @@
 | 主壳 | 训练/康复/课程/资讯/我的 | 自适应主导航 | VERIFIED | Widget蓝色模式标题、五入口和紧凑窗口底部导航通过；`evidence/p3/p3.1-phone.png`、`p3.1-landscape.png`；Expanded窗口仍沿用P1.3导航轨证据 |
 | 版本模式 | `child`/儿童版、`elder`/老人版 | 会话用户类型单一状态源驱动 | VERIFIED | 真实合成child账号登录与强停恢复均显示儿童版；旧会话可从受保护用户响应补齐模式；拒绝adult/old等无效值；Widget无可见切换入口，原生不新增切换 |
 | 课程 | 列表/详情/购买 | 课程列表与详情 | VERIFIED | 真实child账号加载56门课程、内网封面和详情成功；加载/空/错/超时/重试、类型安全导航和旋转恢复通过；只读展示价格，不迁移全选、购物车、购买或支付；`evidence/p3/p3.2a-course-list.png`、`p3.2a-course-detail.png` |
-| 资讯 | 列表/详情/帮助 | 原生列表-详情 | NOT_STARTED |  |
+| 资讯 | 列表/详情/帮助 | 原生列表-详情 | VERIFIED | 真实 `newsID=0` 资讯、7张内网图、图注、长正文、帮助和Widget二维码通过；加载/空/错/超时/重试、结构化图片JSON和非负ID契约有测试；`evidence/p3/p3.2b-news-list.png`、`p3.2b-news-detail.png`、`p3.2b-news-help.png`、`p3.2b-news-footer.png` |
 | 个人资料 | 查看与编辑 | 原生资料编辑 | NOT_STARTED |  |
 | 学习记录 | 列表与训练入口 | 原生记录 | NOT_STARTED |  |
 | 评估记录 | 列表与结果 | 原生记录与图表 | NOT_STARTED |  |

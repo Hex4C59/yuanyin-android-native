@@ -47,6 +47,10 @@ import com.yuanyin.children.course.ui.CourseDetailScreen
 import com.yuanyin.children.course.ui.CourseListScreen
 import com.yuanyin.children.course.ui.CourseListUiState
 import com.yuanyin.children.course.ui.CourseViewModel
+import com.yuanyin.children.news.ui.NewsDetailScreen
+import com.yuanyin.children.news.ui.NewsListScreen
+import com.yuanyin.children.news.ui.NewsListUiState
+import com.yuanyin.children.news.ui.NewsViewModel
 import com.yuanyin.children.ui.theme.YuanyinTheme
 import kotlinx.serialization.Serializable
 
@@ -61,10 +65,16 @@ private data class CourseDetailRoute(
     val courseId: Int,
 )
 
+@Serializable
+private data class NewsDetailRoute(
+    val newsId: Int,
+)
+
 @Composable
 fun YuanyinApp(
     loginViewModel: LoginViewModel,
     courseViewModel: CourseViewModel,
+    newsViewModel: NewsViewModel,
 ) {
     val loginUiState by loginViewModel.uiState.collectAsState()
     val userId = loginUiState.userId
@@ -78,6 +88,7 @@ fun YuanyinApp(
                     userId = userId,
                     userMode = userMode,
                     courseViewModel = courseViewModel,
+                    newsViewModel = newsViewModel,
                     onLogout = loginViewModel::logout,
                     isSigningOut = loginUiState.isSigningOut,
                 )
@@ -98,12 +109,15 @@ private fun AuthenticatedApp(
     userId: String,
     userMode: UserMode,
     courseViewModel: CourseViewModel,
+    newsViewModel: NewsViewModel,
     onLogout: () -> Unit,
     isSigningOut: Boolean,
     navController: NavHostController = rememberNavController(),
 ) {
     val courseListUiState by courseViewModel.listUiState.collectAsState()
     val courseDetailUiState by courseViewModel.detailUiState.collectAsState()
+    val newsListUiState by newsViewModel.listUiState.collectAsState()
+    val newsDetailUiState by newsViewModel.detailUiState.collectAsState()
 
     NavHost(navController = navController, startDestination = MainShellRoute) {
         composable<MainShellRoute> {
@@ -112,6 +126,9 @@ private fun AuthenticatedApp(
                 courseListUiState = courseListUiState,
                 onCoursesVisible = { courseViewModel.loadCourses(userId, userMode) },
                 onCourseClick = { courseId -> navController.navigate(CourseDetailRoute(courseId)) },
+                newsListUiState = newsListUiState,
+                onNewsVisible = { newsViewModel.loadNews(userId) },
+                onNewsClick = { newsId -> navController.navigate(NewsDetailRoute(newsId)) },
                 onLogout = onLogout,
                 isSigningOut = isSigningOut,
             )
@@ -127,6 +144,17 @@ private fun AuthenticatedApp(
                 onRetry = { courseViewModel.loadCourseDetail(userId, route.courseId, force = true) },
             )
         }
+        composable<NewsDetailRoute> { backStackEntry ->
+            val route = backStackEntry.toRoute<NewsDetailRoute>()
+            LaunchedEffect(route.newsId) {
+                newsViewModel.loadNewsDetail(route.newsId)
+            }
+            NewsDetailScreen(
+                uiState = newsDetailUiState,
+                onBack = { navController.popBackStack() },
+                onRetry = { newsViewModel.loadNewsDetail(route.newsId, force = true) },
+            )
+        }
     }
 }
 
@@ -136,6 +164,9 @@ fun YuanyinMainShell(
     courseListUiState: CourseListUiState? = null,
     onCoursesVisible: () -> Unit = {},
     onCourseClick: (Int) -> Unit = {},
+    newsListUiState: NewsListUiState? = null,
+    onNewsVisible: () -> Unit = {},
+    onNewsClick: (Int) -> Unit = {},
     onLogout: () -> Unit = {},
     isSigningOut: Boolean = false,
 ) {
@@ -166,6 +197,9 @@ fun YuanyinMainShell(
             courseListUiState = courseListUiState,
             onCoursesVisible = onCoursesVisible,
             onCourseClick = onCourseClick,
+            newsListUiState = newsListUiState,
+            onNewsVisible = onNewsVisible,
+            onNewsClick = onNewsClick,
             onLogout = onLogout,
             isSigningOut = isSigningOut,
         )
@@ -180,6 +214,9 @@ private fun DestinationScreen(
     courseListUiState: CourseListUiState?,
     onCoursesVisible: () -> Unit,
     onCourseClick: (Int) -> Unit,
+    newsListUiState: NewsListUiState?,
+    onNewsVisible: () -> Unit,
+    onNewsClick: (Int) -> Unit,
     onLogout: () -> Unit,
     isSigningOut: Boolean,
 ) {
@@ -209,21 +246,33 @@ private fun DestinationScreen(
                         .widthIn(max = YuanyinLayout.contentMaxWidth)
                         .fillMaxSize(),
             ) {
-                if (destination == TopLevelDestination.Courses && courseListUiState != null) {
-                    LaunchedEffect(Unit) {
-                        onCoursesVisible()
+                when {
+                    destination == TopLevelDestination.Courses && courseListUiState != null -> {
+                        LaunchedEffect(Unit) {
+                            onCoursesVisible()
+                        }
+                        CourseListScreen(
+                            uiState = courseListUiState,
+                            onRetry = onCoursesVisible,
+                            onCourseClick = onCourseClick,
+                        )
                     }
-                    CourseListScreen(
-                        uiState = courseListUiState,
-                        onRetry = onCoursesVisible,
-                        onCourseClick = onCourseClick,
-                    )
-                } else {
-                    EmptyDestination(
-                        destination = destination,
-                        onLogout = onLogout,
-                        isSigningOut = isSigningOut,
-                    )
+                    destination == TopLevelDestination.News && newsListUiState != null -> {
+                        LaunchedEffect(Unit) {
+                            onNewsVisible()
+                        }
+                        NewsListScreen(
+                            uiState = newsListUiState,
+                            onRetry = onNewsVisible,
+                            onNewsClick = onNewsClick,
+                        )
+                    }
+                    else ->
+                        EmptyDestination(
+                            destination = destination,
+                            onLogout = onLogout,
+                            isSigningOut = isSigningOut,
+                        )
                 }
             }
         }

@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.yuanyin.children.auth.data.AuthRepository
 import com.yuanyin.children.auth.data.AuthResult
+import com.yuanyin.children.auth.data.LogoutResult
+import com.yuanyin.children.auth.data.SessionRestoreResult
 import com.yuanyin.children.core.network.AppError
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -16,7 +18,9 @@ data class LoginUiState(
     val phoneNumber: String = "",
     val password: String = "",
     val isPasswordVisible: Boolean = false,
+    val isRestoringSession: Boolean = true,
     val isSubmitting: Boolean = false,
+    val isSigningOut: Boolean = false,
     val isAuthenticated: Boolean = false,
     val userId: String? = null,
     val message: LoginMessage? = null,
@@ -26,10 +30,12 @@ enum class LoginMessage {
     InvalidPhoneNumber,
     InvalidPassword,
     InvalidCredentials,
+    SessionExpired,
     Offline,
     Timeout,
     InvalidResponse,
     Unexpected,
+    LogoutNotConfirmed,
 }
 
 class LoginViewModel(
@@ -37,6 +43,42 @@ class LoginViewModel(
 ) : ViewModel() {
     private val mutableUiState = MutableStateFlow(LoginUiState())
     val uiState: StateFlow<LoginUiState> = mutableUiState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            when (val result = authRepository.restoreSession()) {
+                is SessionRestoreResult.Authenticated ->
+                    mutableUiState.update {
+                        it.copy(
+                            isRestoringSession = false,
+                            isAuthenticated = true,
+                            userId = result.userId,
+                        )
+                    }
+                SessionRestoreResult.SignedOut ->
+                    mutableUiState.update { it.copy(isRestoringSession = false) }
+                is SessionRestoreResult.Unavailable ->
+                    mutableUiState.update {
+                        it.copy(
+                            isRestoringSession = false,
+                            message = result.error.toLoginMessage(),
+                        )
+                    }
+            }
+        }
+        viewModelScope.launch {
+            authRepository.authenticatedUserId.collect { userId ->
+                val state = mutableUiState.value
+                if (!state.isRestoringSession && state.isAuthenticated && userId == null) {
+                    mutableUiState.value =
+                        LoginUiState(
+                            isRestoringSession = false,
+                            message = LoginMessage.SessionExpired,
+                        )
+                }
+            }
+        }
+    }
 
     fun updatePhoneNumber(value: String) {
         mutableUiState.update { it.copy(phoneNumber = value.filter(Char::isDigit), message = null) }
@@ -78,6 +120,25 @@ class LoginViewModel(
                 AuthResult.InvalidResponse -> finishWith(LoginMessage.InvalidResponse)
                 is AuthResult.Failure -> finishWith(result.error.toLoginMessage())
             }
+        }
+    }
+
+    fun logout() {
+        val state = mutableUiState.value
+        if (!state.isAuthenticated || state.isSigningOut) return
+        mutableUiState.update { it.copy(isSigningOut = true, message = null) }
+        viewModelScope.launch {
+            val result = authRepository.logout()
+            mutableUiState.value =
+                LoginUiState(
+                    isRestoringSession = false,
+                    message =
+                        if (result is LogoutResult.Failure) {
+                            LoginMessage.LogoutNotConfirmed
+                        } else {
+                            null
+                        },
+                )
         }
     }
 

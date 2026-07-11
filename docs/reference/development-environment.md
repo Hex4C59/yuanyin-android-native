@@ -66,6 +66,8 @@ P2.1 使用当前Widget的 `POST user/passSignIn` 契约，表单字段为 `uid`
 
 2026-07-12 根据用户授权创建了合成 `child` 测试账号，凭据只位于 `evidence/private/p2-generated-account/`。该账号已通过真实 `passSignUp`、`passSignIn`、JSESSIONID和原生客户端五入口分流验收；公开认证后截图为 `evidence/p2/p2.1-authenticated.png`，不含账号或用户资料。后续测试复用该私有账号，不在命令输出、日志、源码或Git提交中写入凭据。
 
+2026-07-12 P2.2在 `yuanyin_phone_api35` 通过Android Keystore AES-GCM仪器测试，真实内网链路完成登录、强停进程后启动校验恢复、显式退出、密文键清除和再次重启保持退出。公开截图 `evidence/p2/p2.2-logout.png` 不含用户资料；其SHA-256为 `B7CD85BEE241BFE2B28F61BD9989486D25E205D48D4BE69D4952064FDD01455D`。
+
 ## 已创建模拟器
 
 | AVD | 用途 | 镜像 |

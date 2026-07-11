@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yuanyin.children.ui.YuanyinMainShell
 import com.yuanyin.children.ui.theme.YuanyinTheme
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -59,5 +60,21 @@ class YuanyinAppTest {
         composeRule
             .onNodeWithText("请输入正确的密码。密码应为6-16位数字和字母的组合。")
             .assertIsDisplayed()
+    }
+
+    @Test
+    fun exposesExplicitLogoutFromProfileDestination() {
+        var logoutClicks = 0
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                YuanyinMainShell(onLogout = { logoutClicks += 1 })
+            }
+        }
+
+        composeRule.onAllNodes(hasText("我的") and hasClickAction())[0].performClick()
+        composeRule.onNodeWithText("账户已登录").assertIsDisplayed()
+        composeRule.onNodeWithText("退出登录").assertIsDisplayed().performClick()
+
+        assertEquals(1, logoutClicks)
     }
 }

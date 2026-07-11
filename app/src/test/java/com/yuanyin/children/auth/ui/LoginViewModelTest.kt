@@ -2,8 +2,12 @@ package com.yuanyin.children.auth.ui
 
 import com.yuanyin.children.auth.data.AuthRepository
 import com.yuanyin.children.auth.data.AuthResult
+import com.yuanyin.children.auth.data.LogoutResult
+import com.yuanyin.children.auth.data.SessionRestoreResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -12,6 +16,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -82,11 +87,61 @@ class LoginViewModelTest {
             assertFalse(viewModel.uiState.value.isAuthenticated)
             assertFalse(viewModel.uiState.value.isSubmitting)
         }
+
+    @Test
+    fun restoresPersistedSessionBeforeShowingAuthenticatedShell() =
+        runTest(dispatcher) {
+            val restoringRepository = FakeAuthRepository()
+            restoringRepository.restoreResult = SessionRestoreResult.Authenticated("1001")
+            restoringRepository.setAuthenticatedUser("1001")
+            val restoringViewModel = LoginViewModel(restoringRepository)
+
+            assertTrue(restoringViewModel.uiState.value.isRestoringSession)
+            advanceUntilIdle()
+
+            assertFalse(restoringViewModel.uiState.value.isRestoringSession)
+            assertTrue(restoringViewModel.uiState.value.isAuthenticated)
+            assertEquals("1001", restoringViewModel.uiState.value.userId)
+        }
+
+    @Test
+    fun logoutAndServerExpiryReturnToLoginWithoutRetainingIdentity() =
+        runTest(dispatcher) {
+            repository.result = AuthResult.Success("1001")
+            viewModel.updatePhoneNumber("13800138000")
+            viewModel.updatePassword("abc123")
+            viewModel.signIn()
+            advanceUntilIdle()
+            assertTrue(viewModel.uiState.value.isAuthenticated)
+
+            repository.expireSession()
+            advanceUntilIdle()
+            assertFalse(viewModel.uiState.value.isAuthenticated)
+            assertEquals(LoginMessage.SessionExpired, viewModel.uiState.value.message)
+
+            val logoutRepository = FakeAuthRepository()
+            logoutRepository.restoreResult = SessionRestoreResult.Authenticated("1001")
+            logoutRepository.setAuthenticatedUser("1001")
+            val logoutViewModel = LoginViewModel(logoutRepository)
+            advanceUntilIdle()
+            logoutViewModel.logout()
+            logoutViewModel.logout()
+            advanceUntilIdle()
+
+            assertEquals(1, logoutRepository.logoutCallCount)
+            assertFalse(logoutViewModel.uiState.value.isAuthenticated)
+            assertNull(logoutViewModel.uiState.value.userId)
+        }
 }
 
 private class FakeAuthRepository : AuthRepository {
+    private val mutableAuthenticatedUserId = MutableStateFlow<String?>(null)
+    override val authenticatedUserId: StateFlow<String?> = mutableAuthenticatedUserId
     var result: AuthResult = AuthResult.InvalidResponse
+    var restoreResult: SessionRestoreResult = SessionRestoreResult.SignedOut
+    var logoutResult: LogoutResult = LogoutResult.Success
     var callCount = 0
+    var logoutCallCount = 0
     var phoneNumber: String? = null
     var password: String? = null
 
@@ -97,6 +152,24 @@ private class FakeAuthRepository : AuthRepository {
         callCount += 1
         this.phoneNumber = phoneNumber
         this.password = password
-        return result
+        return result.also {
+            if (it is AuthResult.Success) mutableAuthenticatedUserId.value = it.userId
+        }
+    }
+
+    override suspend fun restoreSession(): SessionRestoreResult = restoreResult
+
+    override suspend fun logout(): LogoutResult =
+        logoutResult.also {
+            logoutCallCount += 1
+            mutableAuthenticatedUserId.value = null
+        }
+
+    fun expireSession() {
+        mutableAuthenticatedUserId.value = null
+    }
+
+    fun setAuthenticatedUser(userId: String) {
+        mutableAuthenticatedUserId.value = userId
     }
 }

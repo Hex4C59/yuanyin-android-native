@@ -4,7 +4,7 @@
 
 | 领域 | Widget基线 | 原生目标 | 状态 | 证据/备注 |
 |---|---|---|---|---|
-| 启动 | onboarding -> login | 原生启动与会话分流 | IN_PROGRESS | Debug默认进入账号密码登录，Mock成功后进入主壳；会话恢复属于P2.2 |
+| 启动 | onboarding -> login | 原生启动与会话分流 | VERIFIED | 无会话进入登录；有密文会话先经真实 `GET /user/{id}` 校验再进入主壳；进程强停恢复已通过 |
 | 登录 | 密码/短信/微信 | 仅账号密码认证与会话 | VERIFIED | 表单契约、校验、错误映射、Compose UI通过；Git忽略的合成账号经真实内网后端注册，并在新客户端成功进入五入口主壳；短信和微信不在当前范围 |
 | 主壳 | 训练/康复/课程/资讯/我的 | 自适应主导航 | VERIFIED | 手机底部导航、平板导航轨；`evidence/p1/p1.3-phone.png`、`p1.3-tablet.png` |
 | 版本模式 | 儿童/老人等 | 单一状态源驱动 | NOT_STARTED | 确认成人版规则 |
@@ -13,7 +13,7 @@
 | 个人资料 | 查看与编辑 | 原生资料编辑 | NOT_STARTED |  |
 | 学习记录 | 列表与训练入口 | 原生记录 | NOT_STARTED |  |
 | 评估记录 | 列表与结果 | 原生记录与图表 | NOT_STARTED |  |
-| 设置 | 网络/缓存/升级/关于/退出 | 内网、缓存、关于和退出 | NOT_STARTED | 不迁移在线升级 |
+| 设置 | 网络/缓存/升级/关于/退出 | 内网、缓存、关于和退出 | IN_PROGRESS | P2.2已在“我的”提供显式退出，真实 `POST /user/logout` 和重启保持退出通过；其余设置属于P4.3，不迁移在线升级 |
 | 音频播放 | `audioStreamer` | Media3/音频焦点 | NOT_STARTED |  |
 | PCM录音 | `audioRecorder` | AudioRecord | NOT_STARTED | 旧包装器按16kHz/单声道/16位处理，仍需真实录音核验 |
 | 静音检测 | `libdetecttone.isSilence` | NDK实现 | NOT_STARTED | 单一样本已固定，完整黄金矩阵缺失 |

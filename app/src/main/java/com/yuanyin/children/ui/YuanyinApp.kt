@@ -10,7 +10,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -26,32 +30,44 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import com.yuanyin.children.auth.ui.LoginScreen
 import com.yuanyin.children.auth.ui.LoginViewModel
 import com.yuanyin.children.ui.theme.YuanyinTheme
+
+private val LegacyLogoutCoral = Color(0xFFF96D73)
 
 @Composable
 fun YuanyinApp(loginViewModel: LoginViewModel) {
     val loginUiState by loginViewModel.uiState.collectAsState()
 
     YuanyinTheme {
-        if (loginUiState.isAuthenticated) {
-            YuanyinMainShell()
-        } else {
-            LoginScreen(
-                uiState = loginUiState,
-                onPhoneNumberChange = loginViewModel::updatePhoneNumber,
-                onPasswordChange = loginViewModel::updatePassword,
-                onTogglePasswordVisibility = loginViewModel::togglePasswordVisibility,
-                onSignIn = loginViewModel::signIn,
-            )
+        when {
+            loginUiState.isRestoringSession -> SessionLoadingScreen()
+            loginUiState.isAuthenticated ->
+                YuanyinMainShell(
+                    onLogout = loginViewModel::logout,
+                    isSigningOut = loginUiState.isSigningOut,
+                )
+            else ->
+                LoginScreen(
+                    uiState = loginUiState,
+                    onPhoneNumberChange = loginViewModel::updatePhoneNumber,
+                    onPasswordChange = loginViewModel::updatePassword,
+                    onTogglePasswordVisibility = loginViewModel::togglePasswordVisibility,
+                    onSignIn = loginViewModel::signIn,
+                )
         }
     }
 }
 
 @Composable
-fun YuanyinMainShell() {
+fun YuanyinMainShell(
+    onLogout: () -> Unit = {},
+    isSigningOut: Boolean = false,
+) {
     var selectedDestination by rememberSaveable {
         mutableStateOf(TopLevelDestination.Training)
     }
@@ -73,13 +89,21 @@ fun YuanyinMainShell() {
             }
         },
     ) {
-        DestinationScreen(selectedDestination)
+        DestinationScreen(
+            destination = selectedDestination,
+            onLogout = onLogout,
+            isSigningOut = isSigningOut,
+        )
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DestinationScreen(destination: TopLevelDestination) {
+private fun DestinationScreen(
+    destination: TopLevelDestination,
+    onLogout: () -> Unit,
+    isSigningOut: Boolean,
+) {
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
@@ -109,34 +133,77 @@ private fun DestinationScreen(destination: TopLevelDestination) {
                 )
                 Spacer(Modifier.height(YuanyinLayout.sectionSpacing))
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                EmptyDestination(destination)
+                EmptyDestination(
+                    destination = destination,
+                    onLogout = onLogout,
+                    isSigningOut = isSigningOut,
+                )
             }
         }
     }
 }
 
 @Composable
-private fun EmptyDestination(destination: TopLevelDestination) {
-    Row(
+private fun EmptyDestination(
+    destination: TopLevelDestination,
+    onLogout: () -> Unit,
+    isSigningOut: Boolean,
+) {
+    Column(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .height(YuanyinLayout.emptyStateHeight),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
-        Icon(
-            imageVector = destination.icon,
-            contentDescription = null,
-            modifier = Modifier.size(YuanyinLayout.emptyStateIconSize),
-            tint = MaterialTheme.colorScheme.secondary,
-        )
-        Text(
-            text = destination.emptyLabel,
-            modifier = Modifier.padding(start = YuanyinLayout.inlineSpacing),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = destination.icon,
+                contentDescription = null,
+                modifier = Modifier.size(YuanyinLayout.emptyStateIconSize),
+                tint = MaterialTheme.colorScheme.secondary,
+            )
+            Text(
+                text = destination.emptyLabel,
+                modifier = Modifier.padding(start = YuanyinLayout.inlineSpacing),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (destination == TopLevelDestination.Profile) {
+            Spacer(Modifier.height(YuanyinLayout.sectionSpacing))
+            Button(
+                onClick = onLogout,
+                modifier =
+                    Modifier
+                        .fillMaxWidth(0.8f)
+                        .widthIn(max = 480.dp),
+                enabled = !isSigningOut,
+                colors = ButtonDefaults.buttonColors(containerColor = LegacyLogoutCoral),
+                shape = RoundedCornerShape(4.dp),
+            ) {
+                if (isSigningOut) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(YuanyinLayout.inlineSpacing),
+                        strokeWidth = 2.dp,
+                    )
+                } else {
+                    Text("退出登录")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SessionLoadingScreen() {
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        CircularProgressIndicator()
     }
 }
 

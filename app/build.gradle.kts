@@ -120,7 +120,6 @@ dependencies {
     implementation(libs.jvm.kotlinx.coroutines.android)
     implementation(libs.jvm.kotlinx.serialization.json)
     implementation(libs.jvm.okhttp)
-    implementation(libs.jvm.okhttp.urlconnection)
     implementation(libs.jvm.retrofit)
     implementation(libs.jvm.retrofit.kotlinx.serialization)
 

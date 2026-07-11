@@ -206,8 +206,10 @@ private fun LoginMessage.displayText(): String =
         LoginMessage.InvalidPhoneNumber -> "请输入正确的手机号码。"
         LoginMessage.InvalidPassword -> "请输入正确的密码。密码应为6-16位数字和字母的组合。"
         LoginMessage.InvalidCredentials -> "用户未注册或提供的登录信息不正确。"
+        LoginMessage.SessionExpired -> "登录状态已过期，请重新登录。"
         LoginMessage.Offline -> "网络不可用，请确认设备已连接缘音内网。"
         LoginMessage.Timeout -> "服务器连接超时，请稍后重试。"
         LoginMessage.InvalidResponse -> "服务器返回了无法识别的数据。"
         LoginMessage.Unexpected -> "登录失败，请稍后重试。"
+        LoginMessage.LogoutNotConfirmed -> "已清除本机会话，但服务器退出状态未能确认。"
     }

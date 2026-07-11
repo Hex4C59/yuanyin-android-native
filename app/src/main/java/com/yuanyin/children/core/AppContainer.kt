@@ -1,15 +1,20 @@
 package com.yuanyin.children.core
 
+import android.content.Context
 import com.yuanyin.children.BuildConfig
 import com.yuanyin.children.auth.data.AuthRepository
 import com.yuanyin.children.auth.data.DefaultAuthRepository
+import com.yuanyin.children.auth.session.AndroidKeystoreSessionStorage
+import com.yuanyin.children.auth.session.SessionManager
 import com.yuanyin.children.core.network.AndroidNetworkLogSink
 import com.yuanyin.children.core.network.BackendHealthApi
 import com.yuanyin.children.core.network.NetworkLogSink
 import com.yuanyin.children.core.network.NetworkModule
 import com.yuanyin.children.core.network.NoOpNetworkLogSink
 
-class AppContainer {
+class AppContainer(
+    context: Context,
+) {
     private val logSink: NetworkLogSink =
         if (BuildConfig.DEBUG) {
             AndroidNetworkLogSink
@@ -17,12 +22,19 @@ class AppContainer {
             NoOpNetworkLogSink
         }
 
+    private val sessionManager =
+        SessionManager(
+            baseUrl = BuildConfig.API_BASE_URL,
+            storage = AndroidKeystoreSessionStorage(context),
+        )
+
     private val networkModule =
         NetworkModule(
             baseUrl = BuildConfig.API_BASE_URL,
             logSink = logSink,
+            sessionManager = sessionManager,
         )
 
     val backendHealthApi: BackendHealthApi = networkModule.backendHealthApi
-    val authRepository: AuthRepository = DefaultAuthRepository(networkModule.authApi)
+    val authRepository: AuthRepository = DefaultAuthRepository(networkModule.authApi, sessionManager)
 }

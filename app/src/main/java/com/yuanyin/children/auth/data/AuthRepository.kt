@@ -1,16 +1,24 @@
 package com.yuanyin.children.auth.data
 
+import com.yuanyin.children.auth.session.SessionManager
 import com.yuanyin.children.core.network.AppError
 import com.yuanyin.children.core.network.NetworkResult
 import com.yuanyin.children.core.network.networkCall
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 
 interface AuthRepository {
+    val authenticatedUserId: StateFlow<String?>
+
     suspend fun signIn(
         phoneNumber: String,
         password: String,
     ): AuthResult
+
+    suspend fun restoreSession(): SessionRestoreResult
+
+    suspend fun logout(): LogoutResult
 }
 
 sealed interface AuthResult {
@@ -27,21 +35,100 @@ sealed interface AuthResult {
     data object InvalidResponse : AuthResult
 }
 
+sealed interface SessionRestoreResult {
+    data class Authenticated(
+        val userId: String,
+    ) : SessionRestoreResult
+
+    data object SignedOut : SessionRestoreResult
+
+    data class Unavailable(
+        val error: AppError,
+    ) : SessionRestoreResult
+}
+
+sealed interface LogoutResult {
+    data object Success : LogoutResult
+
+    data class Failure(
+        val error: AppError,
+    ) : LogoutResult
+}
+
 class DefaultAuthRepository(
     private val authApi: AuthApi,
+    private val sessionManager: SessionManager,
 ) : AuthRepository {
+    override val authenticatedUserId: StateFlow<String?> = sessionManager.authenticatedUserId
+
     override suspend fun signIn(
         phoneNumber: String,
         password: String,
-    ): AuthResult =
-        when (val result = networkCall { authApi.signIn(phoneNumber, password) }) {
+    ): AuthResult {
+        sessionManager.beginSignIn()
+        return when (val result = networkCall { authApi.signIn(phoneNumber, password) }) {
             is NetworkResult.Failure -> AuthResult.Failure(result.error)
             is NetworkResult.Success -> result.value.toAuthResult()
+        }
+    }
+
+    override suspend fun restoreSession(): SessionRestoreResult {
+        val userId = authenticatedUserId.value
+        if (userId == null || !sessionManager.hasCompleteSession()) {
+            sessionManager.clear()
+            return SessionRestoreResult.SignedOut
+        }
+
+        return when (val result = networkCall { authApi.getUser(userId) }) {
+            is NetworkResult.Success -> {
+                val responseUserId =
+                    result.value.userId
+                        ?.jsonPrimitive
+                        ?.contentOrNull
+                if (responseUserId == userId) {
+                    SessionRestoreResult.Authenticated(userId)
+                } else {
+                    sessionManager.clear()
+                    SessionRestoreResult.SignedOut
+                }
+            }
+            is NetworkResult.Failure -> {
+                val error = result.error
+                if (error is AppError.Http && (error.statusCode == 401 || error.statusCode == 403)) {
+                    sessionManager.clear()
+                    SessionRestoreResult.SignedOut
+                } else {
+                    SessionRestoreResult.Unavailable(error)
+                }
+            }
+        }
+    }
+
+    override suspend fun logout(): LogoutResult =
+        try {
+            when (val result = networkCall { authApi.logout() }) {
+                is NetworkResult.Success ->
+                    if (result.value.msg == "ok") {
+                        LogoutResult.Success
+                    } else {
+                        LogoutResult.Failure(AppError.InvalidResponse)
+                    }
+                is NetworkResult.Failure -> LogoutResult.Failure(result.error)
+            }
+        } finally {
+            sessionManager.clear()
         }
 
     private fun SignInResponse.toAuthResult(): AuthResult =
         when (msg) {
-            "ok" -> AuthResult.Success(userId?.jsonPrimitive?.contentOrNull)
+            "ok" -> {
+                val authenticatedUserId = userId?.jsonPrimitive?.contentOrNull
+                if (authenticatedUserId != null && sessionManager.markAuthenticated(authenticatedUserId)) {
+                    AuthResult.Success(authenticatedUserId)
+                } else {
+                    AuthResult.InvalidResponse
+                }
+            }
             "err_auth_failure" -> AuthResult.InvalidCredentials
             else -> AuthResult.InvalidResponse
         }

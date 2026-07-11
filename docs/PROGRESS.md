@@ -5,10 +5,10 @@
 ## 当前状态
 
 - 当前阶段：P2 认证与用户会话。
-- 当前任务：P2.2 实现会话持久化、过期、刷新、退出和并发请求处理。
+- 当前任务：P2.3 完成认证错误、超时和离线路径。
 - 总体状态：`IN_PROGRESS`。
 - Android工程：P1.1-P1.6已完成工程、网络、质量、SDK、64位ABI和16 KB底座门禁。
-- 当前阻塞：P2.2无阻塞。完整语音矩阵在P6前关闭；训练上传的安全路径在P7接入前确认。
+- 当前阻塞：P2.3无阻塞。完整语音矩阵在P6前关闭；训练上传的安全路径在P7接入前确认。
 
 ## 已完成
 
@@ -43,11 +43,12 @@
 | 2026-07-12 | P1.5 | 建立ktlint/Lint/三变体测试/Compose模拟器测试/依赖校验/可复现构建门禁，并复用当前Widget启动图标 | `qualityGate`、`verifyDevice`、`gradle/verification-metadata.xml`、`evidence/p1/p1.5-emulator.png` |
 | 2026-07-12 | P1.6 | 固定64位ABI并建立SDK/ABI/16 KB APK与显式设备验证任务；4 KB和16 KB模拟器安装启动通过 | `verifyAndroidCompatibility`、`verifyDeviceCompatibility`、`tools/android/` |
 | 2026-07-12 | P2.1 | 实现Widget风格账号密码登录、`passSignIn`表单契约、校验状态流和认证后主壳分流；合成账号真实内网登录通过 | `app/src/main/java/com/yuanyin/children/auth/`、`evidence/p2/`、`evidence/private/p2-generated-account/`（Git忽略） |
+| 2026-07-12 | P2.2 | 实现Keystore会话密文、启动校验、过期清理、并发一致性与真实后端退出；进程恢复和退出重启通过 | `app/src/main/java/com/yuanyin/children/auth/session/`、`evidence/p2/p2.2-logout.png` |
 
 ## 下一步（严格顺序）
 
-1. P2.2 实现会话持久化、过期、退出和并发请求处理。
-2. P2.3 完成认证错误、超时和离线路径。
+1. P2.3 完成认证错误、超时和离线路径。
+2. P3.1 对照当前Widget页面、真机截图和资源实现成人/儿童/老人模式与最终主导航。
 
 ## 会话记录模板
 
@@ -297,5 +298,20 @@
 风险：合成账号存在于内网测试数据库，后续若需清理应先确认没有回归证据依赖；凭据不得移出私有目录
 未完成：P2.2会话持久化、过期、退出和并发请求处理
 下一步：执行P2.2
+提交：见包含本记录的本地Git提交
+```
+
+```text
+日期：2026-07-12
+任务：P2.2
+修改：新增固定内网源SessionManager、Android Keystore AES-GCM加密SessionStorage、401/403过期拦截、启动GET /user/{id}校验、POST /user/logout、退出/过期UI状态和“我的”退出入口；只持久化userId与JSESSIONID，不持久化密码
+验证：qualityGate 164任务通过；Debug/Staging/Release各25个JVM测试、0失败；yuanyin_phone_api35执行5个仪器测试、0失败，包含真实Keystore密文与跨实例解密；合成账号真实登录POST 200，强停后GET 200并自动恢复，退出POST 200、密文键清除且再次重启仍在登录页；账号和密码Logcat均0命中；截图SHA-256为B7CD85BEE241BFE2B28F61BD9989486D25E205D48D4BE69D4952064FDD01455D
+清理：删除已无使用的okhttp-urlconnection依赖、Version Catalog别名和SHA-256元数据；覆盖了错误显示“尚未登录”的旧截图；设备端临时截图已删除，应用最终保持退出状态；公开证据无用户资料
+计划偏差：原路线图使用“刷新”泛称，但真实Java后端仅有HttpSession而无刷新令牌或端点；旧Widget退出只清wxInfo并返回登录页，未销毁服务端Session；SharedPreferences清除最后一个键后可保留空XML文件
+计划调整：路线图改为启动受保护接口校验与HttpSession活动续活，不虚构token刷新；原生客户端修复Widget退出缺陷，始终调用真实logout并在结果后清本地会话；退出验收检查密文键而非空文件是否存在
+决策：采用ADR-028；密码继续只存活跃UI state，登录成功立即清除
+风险：R-014仍为IN_PROGRESS；Keystore保护静态密文，不能消除内网HTTP传输被监听的既有风险
+未完成：P2.3认证错误、超时和离线路径的完整验收
+下一步：执行P2.3
 提交：见包含本记录的本地Git提交
 ```

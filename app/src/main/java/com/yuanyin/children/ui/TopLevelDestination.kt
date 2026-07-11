@@ -17,5 +17,5 @@ enum class TopLevelDestination(
     Rehabilitation("康复", "暂无康复项目", Icons.Outlined.FavoriteBorder),
     Courses("课程", "暂无课程", Icons.Outlined.School),
     News("资讯", "暂无资讯", Icons.AutoMirrored.Outlined.Article),
-    Profile("我的", "尚未登录", Icons.Outlined.PersonOutline),
+    Profile("我的", "账户已登录", Icons.Outlined.PersonOutline),
 }

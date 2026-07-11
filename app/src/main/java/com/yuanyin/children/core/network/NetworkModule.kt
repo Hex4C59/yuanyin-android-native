@@ -1,19 +1,20 @@
 package com.yuanyin.children.core.network
 
 import com.yuanyin.children.auth.data.AuthApi
+import com.yuanyin.children.auth.session.InMemorySessionStorage
+import com.yuanyin.children.auth.session.SessionExpiryInterceptor
+import com.yuanyin.children.auth.session.SessionManager
 import kotlinx.serialization.json.Json
-import okhttp3.JavaNetCookieJar
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
-import java.net.CookieManager
-import java.net.CookiePolicy
 import java.util.concurrent.TimeUnit
 
 class NetworkModule(
     baseUrl: String,
     logSink: NetworkLogSink = NoOpNetworkLogSink,
+    val sessionManager: SessionManager = SessionManager(baseUrl, InMemorySessionStorage()),
 ) {
     private val json =
         Json {
@@ -21,15 +22,11 @@ class NetworkModule(
             isLenient = false
         }
 
-    private val cookieManager =
-        CookieManager().apply {
-            setCookiePolicy(CookiePolicy.ACCEPT_ALL)
-        }
-
     private val okHttpClient =
         OkHttpClient
             .Builder()
-            .cookieJar(JavaNetCookieJar(cookieManager))
+            .cookieJar(sessionManager)
+            .addInterceptor(SessionExpiryInterceptor(sessionManager))
             .addInterceptor(SafeNetworkLoggingInterceptor(logSink))
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)

@@ -1,5 +1,8 @@
 package com.yuanyin.children.core.network
 
+import com.yuanyin.children.auth.data.AuthResult
+import com.yuanyin.children.auth.data.DefaultAuthRepository
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -117,5 +120,59 @@ class NetworkModuleTest {
             assertEquals("uid=13800138000&password=abc123", request.body.readUtf8())
             assertFalse(logs.joinToString().contains("abc123"))
             assertFalse(logs.joinToString().contains("13800138000"))
+        }
+
+    @Test
+    fun passwordSignInMapsRealUnauthorizedShapeAndRetriesOneServerFailure() =
+        runBlocking {
+            server.enqueue(
+                MockResponse()
+                    .setResponseCode(401)
+                    .setHeader("Content-Type", "application/json")
+                    .setBody("""{"result":"fail","msg":"err_auth_failure"}"""),
+            )
+            val unauthorizedModule =
+                NetworkModule(
+                    baseUrl = server.url("/lansys/").toString(),
+                    logSink = logs::add,
+                )
+            val unauthorizedRepository =
+                DefaultAuthRepository(
+                    authApi = unauthorizedModule.authApi,
+                    sessionManager = unauthorizedModule.sessionManager,
+                    retryDelayMillis = 0,
+                )
+
+            assertEquals(
+                AuthResult.InvalidCredentials,
+                unauthorizedRepository.signIn("13800138000", "abc123"),
+            )
+            assertEquals(1, server.requestCount)
+
+            server.enqueue(MockResponse().setResponseCode(500))
+            server.enqueue(
+                MockResponse()
+                    .setHeader("Content-Type", "application/json")
+                    .setHeader("Set-Cookie", "JSESSIONID=retried-session; Path=/lansys; HttpOnly")
+                    .setBody("""{"msg":"ok","userID":1001}"""),
+            )
+            val retryModule =
+                NetworkModule(
+                    baseUrl = server.url("/lansys/").toString(),
+                    logSink = logs::add,
+                )
+            val retryRepository =
+                DefaultAuthRepository(
+                    authApi = retryModule.authApi,
+                    sessionManager = retryModule.sessionManager,
+                    retryDelayMillis = 0,
+                )
+
+            assertEquals(
+                AuthResult.Success("1001"),
+                retryRepository.signIn("13800138000", "abc123"),
+            )
+            assertEquals(3, server.requestCount)
+            assertFalse(logs.joinToString().contains("retried-session"))
         }
 }

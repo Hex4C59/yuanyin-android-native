@@ -4,6 +4,7 @@ import com.yuanyin.children.auth.session.PersistedSession
 import com.yuanyin.children.auth.session.SessionManager
 import com.yuanyin.children.auth.session.SessionStorage
 import com.yuanyin.children.core.network.AppError
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.Cookie
@@ -46,6 +47,67 @@ class AuthRepositoryTest {
                 AuthResult.Failure(AppError.Offline),
                 repository.signIn("13800138000", "abc123"),
             )
+            assertEquals(2, api.signInCallCount)
+        }
+
+    @Test
+    fun mapsRealBackendUnauthorizedContractToInvalidCredentials() =
+        runTest {
+            val api = FakeAuthApi(SignInResponse())
+            api.queuedSignInFailures.add(httpException(401))
+            val repository = DefaultAuthRepository(api, SessionManager(BASE_URL, FakeSessionStorage()))
+
+            assertEquals(AuthResult.InvalidCredentials, repository.signIn("13800138000", "abc123"))
+            assertEquals(1, api.signInCallCount)
+        }
+
+    @Test
+    fun retriesOneServerFailureButNeverRetriesTimeout() =
+        runTest {
+            val retryApi = FakeAuthApi(SignInResponse(msg = "ok", userId = JsonPrimitive(1001)))
+            val retryManager = SessionManager(BASE_URL, FakeSessionStorage())
+            retryApi.queuedSignInFailures.add(httpException(500))
+            retryApi.onSuccessfulSignIn = { retryManager.receiveSessionCookie("retry-session") }
+            val retryRepository =
+                DefaultAuthRepository(
+                    authApi = retryApi,
+                    sessionManager = retryManager,
+                    retryDelayMillis = 800,
+                )
+
+            assertEquals(AuthResult.Success("1001"), retryRepository.signIn("13800138000", "abc123"))
+            assertEquals(2, retryApi.signInCallCount)
+
+            val exhaustedApi = FakeAuthApi(SignInResponse(msg = "ok", userId = JsonPrimitive(1001)))
+            exhaustedApi.queuedSignInFailures.add(httpException(500))
+            exhaustedApi.queuedSignInFailures.add(httpException(503))
+            val exhaustedRepository =
+                DefaultAuthRepository(
+                    authApi = exhaustedApi,
+                    sessionManager = SessionManager(BASE_URL, FakeSessionStorage()),
+                    retryDelayMillis = 0,
+                )
+
+            assertEquals(
+                AuthResult.Failure(AppError.Http(503)),
+                exhaustedRepository.signIn("13800138000", "abc123"),
+            )
+            assertEquals(2, exhaustedApi.signInCallCount)
+
+            val timeoutApi = FakeAuthApi(SignInResponse())
+            timeoutApi.signInDelayMillis = 5_001
+            val timeoutRepository =
+                DefaultAuthRepository(
+                    authApi = timeoutApi,
+                    sessionManager = SessionManager(BASE_URL, FakeSessionStorage()),
+                    signInTimeoutMillis = 5_000,
+                )
+
+            assertEquals(
+                AuthResult.Failure(AppError.Timeout),
+                timeoutRepository.signIn("13800138000", "abc123"),
+            )
+            assertEquals(1, timeoutApi.signInCallCount)
         }
 
     @Test
@@ -114,6 +176,9 @@ class AuthRepositoryTest {
         )
     }
 
+    private fun httpException(statusCode: Int): retrofit2.HttpException =
+        retrofit2.HttpException(retrofit2.Response.error<Any>(statusCode, "".toResponseBody()))
+
     private companion object {
         const val BASE_URL = "http://10.10.16.135:5000/lansys/"
     }
@@ -123,6 +188,9 @@ private class FakeAuthApi(
     var response: SignInResponse,
 ) : AuthApi {
     var failure: Exception? = null
+    val queuedSignInFailures = ArrayDeque<Exception>()
+    var signInDelayMillis = 0L
+    var signInCallCount = 0
     var userResponse = SessionUserResponse()
     var userFailure: Exception? = null
     var logoutResponse = SimpleResponse("ok")
@@ -133,6 +201,9 @@ private class FakeAuthApi(
         phoneNumber: String,
         password: String,
     ): SignInResponse {
+        signInCallCount += 1
+        delay(signInDelayMillis)
+        if (queuedSignInFailures.isNotEmpty()) throw queuedSignInFailures.removeFirst()
         failure?.let { throw it }
         if (response.msg == "ok") onSuccessfulSignIn?.invoke()
         return response

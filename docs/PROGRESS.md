@@ -4,11 +4,11 @@
 
 ## 当前状态
 
-- 当前阶段：P2 认证与用户会话。
-- 当前任务：P2.3 完成认证错误、超时和离线路径。
+- 当前阶段：P3 原生主壳与只读业务。
+- 当前任务：P3.1 对照当前Widget页面、真机截图和资源实现成人/儿童/老人模式与最终主导航。
 - 总体状态：`IN_PROGRESS`。
-- Android工程：P1.1-P1.6已完成工程、网络、质量、SDK、64位ABI和16 KB底座门禁。
-- 当前阻塞：P2.3无阻塞。完整语音矩阵在P6前关闭；训练上传的安全路径在P7接入前确认。
+- Android工程：P1工程底座和P2认证与用户会话已完成。
+- 当前阻塞：P3.1无阻塞。完整语音矩阵在P6前关闭；训练上传的安全路径在P7接入前确认。
 
 ## 已完成
 
@@ -44,11 +44,12 @@
 | 2026-07-12 | P1.6 | 固定64位ABI并建立SDK/ABI/16 KB APK与显式设备验证任务；4 KB和16 KB模拟器安装启动通过 | `verifyAndroidCompatibility`、`verifyDeviceCompatibility`、`tools/android/` |
 | 2026-07-12 | P2.1 | 实现Widget风格账号密码登录、`passSignIn`表单契约、校验状态流和认证后主壳分流；合成账号真实内网登录通过 | `app/src/main/java/com/yuanyin/children/auth/`、`evidence/p2/`、`evidence/private/p2-generated-account/`（Git忽略） |
 | 2026-07-12 | P2.2 | 实现Keystore会话密文、启动校验、过期清理、并发一致性与真实后端退出；进程恢复和退出重启通过 | `app/src/main/java/com/yuanyin/children/auth/session/`、`evidence/p2/p2.2-logout.png` |
+| 2026-07-12 | P2.3 | 完成HTTP 401凭据失败、5秒超时、离线、未知响应、单次5xx重试和手工重试验收 | `AuthRepositoryTest`、`NetworkModuleTest`、`LoginViewModelTest`、`YuanyinAppTest` |
 
 ## 下一步（严格顺序）
 
-1. P2.3 完成认证错误、超时和离线路径。
-2. P3.1 对照当前Widget页面、真机截图和资源实现成人/儿童/老人模式与最终主导航。
+1. P3.1 对照当前Widget页面、真机截图和资源实现成人/儿童/老人模式与最终主导航。
+2. P3.2 实现课程列表、课程详情、资讯列表和资讯详情。
 
 ## 会话记录模板
 
@@ -313,5 +314,20 @@
 风险：R-014仍为IN_PROGRESS；Keystore保护静态密文，不能消除内网HTTP传输被监听的既有风险
 未完成：P2.3认证错误、超时和离线路径的完整验收
 下一步：执行P2.3
+提交：见包含本记录的本地Git提交
+```
+
+```text
+日期：2026-07-12
+任务：P2.3
+修改：将密码登录HTTP 401映射为凭据失败；按Widget基线加入5秒单次超时和仅HTTP 5xx的1次、800ms有界重试；补充离线、超时、未知响应、服务器失败、取消传递、手工重试和四类Compose错误文案测试
+验证：qualityGate 164任务通过；Debug/Staging/Release各30个JVM测试、0失败；yuanyin_phone_api35执行6个仪器测试、0失败；MockWebServer证明401 JSON与500后成功的两次请求；真实内网合成账号错误密码返回HTTP 401和err_auth_failure，最终APK显示“用户未注册或提供的登录信息不正确。”并留在登录页，未生成会话键，账号和错误密码Logcat均0命中
+清理：未新增依赖、权限、公开截图或临时文件；真实401验收后清除模拟器应用数据并重启至空登录页，私有凭据未进入日志或Git
+计划偏差：原P2.1单测依据契约快照假设err_auth_failure是HTTP 200业务响应；真实后端对合法账号的错误密码实际返回HTTP 401及同一JSON消息
+计划调整：以真实401为密码登录拒绝契约，保留对200 err_auth_failure的兼容；重试仅限5xx且最多1次，不重试401、离线、超时或未知数据
+决策：采用ADR-029
+风险：无新增风险；R-014内网HTTP传输风险仍未关闭
+未完成：P3.1成人/儿童/老人模式与最终主导航
+下一步：执行P3.1
 提交：见包含本记录的本地Git提交
 ```

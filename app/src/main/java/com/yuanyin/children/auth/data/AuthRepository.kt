@@ -4,7 +4,9 @@ import com.yuanyin.children.auth.session.SessionManager
 import com.yuanyin.children.core.network.AppError
 import com.yuanyin.children.core.network.NetworkResult
 import com.yuanyin.children.core.network.networkCall
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -58,6 +60,8 @@ sealed interface LogoutResult {
 class DefaultAuthRepository(
     private val authApi: AuthApi,
     private val sessionManager: SessionManager,
+    private val signInTimeoutMillis: Long = DEFAULT_SIGN_IN_TIMEOUT_MILLIS,
+    private val retryDelayMillis: Long = DEFAULT_RETRY_DELAY_MILLIS,
 ) : AuthRepository {
     override val authenticatedUserId: StateFlow<String?> = sessionManager.authenticatedUserId
 
@@ -65,9 +69,35 @@ class DefaultAuthRepository(
         phoneNumber: String,
         password: String,
     ): AuthResult {
+        var retryCount = 0
+        while (true) {
+            val result = signInOnce(phoneNumber, password)
+            if (result.isRetryableServerFailure() && retryCount < MAX_SERVER_RETRIES) {
+                retryCount += 1
+                delay(retryDelayMillis)
+            } else {
+                return result
+            }
+        }
+    }
+
+    private suspend fun signInOnce(
+        phoneNumber: String,
+        password: String,
+    ): AuthResult {
         sessionManager.beginSignIn()
-        return when (val result = networkCall { authApi.signIn(phoneNumber, password) }) {
-            is NetworkResult.Failure -> AuthResult.Failure(result.error)
+        val result =
+            withTimeoutOrNull(signInTimeoutMillis) {
+                networkCall { authApi.signIn(phoneNumber, password) }
+            } ?: return AuthResult.Failure(AppError.Timeout)
+
+        return when (result) {
+            is NetworkResult.Failure ->
+                if (result.error == AppError.Http(401)) {
+                    AuthResult.InvalidCredentials
+                } else {
+                    AuthResult.Failure(result.error)
+                }
             is NetworkResult.Success -> result.value.toAuthResult()
         }
     }
@@ -132,4 +162,13 @@ class DefaultAuthRepository(
             "err_auth_failure" -> AuthResult.InvalidCredentials
             else -> AuthResult.InvalidResponse
         }
+
+    private fun AuthResult.isRetryableServerFailure(): Boolean =
+        this is AuthResult.Failure && error is AppError.Http && error.statusCode >= 500
+
+    private companion object {
+        const val DEFAULT_SIGN_IN_TIMEOUT_MILLIS = 5_000L
+        const val DEFAULT_RETRY_DELAY_MILLIS = 800L
+        const val MAX_SERVER_RETRIES = 1
+    }
 }

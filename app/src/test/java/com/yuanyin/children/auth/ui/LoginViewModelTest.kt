@@ -4,6 +4,7 @@ import com.yuanyin.children.auth.data.AuthRepository
 import com.yuanyin.children.auth.data.AuthResult
 import com.yuanyin.children.auth.data.LogoutResult
 import com.yuanyin.children.auth.data.SessionRestoreResult
+import com.yuanyin.children.core.network.AppError
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -131,6 +132,51 @@ class LoginViewModelTest {
             assertEquals(1, logoutRepository.logoutCallCount)
             assertFalse(logoutViewModel.uiState.value.isAuthenticated)
             assertNull(logoutViewModel.uiState.value.userId)
+        }
+
+    @Test
+    fun mapsOfflineTimeoutInvalidAndServerFailuresToDistinctMessages() =
+        runTest(dispatcher) {
+            val cases =
+                listOf(
+                    AuthResult.Failure(AppError.Offline) to LoginMessage.Offline,
+                    AuthResult.Failure(AppError.Timeout) to LoginMessage.Timeout,
+                    AuthResult.InvalidResponse to LoginMessage.InvalidResponse,
+                    AuthResult.Failure(AppError.Http(500)) to LoginMessage.Unexpected,
+                )
+
+            cases.forEach { (result, expectedMessage) ->
+                val caseRepository = FakeAuthRepository().apply { this.result = result }
+                val caseViewModel = LoginViewModel(caseRepository)
+                caseViewModel.updatePhoneNumber("13800138000")
+                caseViewModel.updatePassword("abc123")
+                caseViewModel.signIn()
+                advanceUntilIdle()
+
+                assertEquals(expectedMessage, caseViewModel.uiState.value.message)
+                assertFalse(caseViewModel.uiState.value.isSubmitting)
+                assertFalse(caseViewModel.uiState.value.isAuthenticated)
+            }
+        }
+
+    @Test
+    fun allowsManualRetryAfterTemporaryFailureWithoutDuplicateSubmission() =
+        runTest(dispatcher) {
+            repository.result = AuthResult.Failure(AppError.Offline)
+            viewModel.updatePhoneNumber("13800138000")
+            viewModel.updatePassword("abc123")
+            viewModel.signIn()
+            advanceUntilIdle()
+            assertEquals(LoginMessage.Offline, viewModel.uiState.value.message)
+
+            repository.result = AuthResult.Success("1001")
+            viewModel.signIn()
+            viewModel.signIn()
+            advanceUntilIdle()
+
+            assertEquals(2, repository.callCount)
+            assertTrue(viewModel.uiState.value.isAuthenticated)
+            assertEquals("", viewModel.uiState.value.password)
         }
 }
 

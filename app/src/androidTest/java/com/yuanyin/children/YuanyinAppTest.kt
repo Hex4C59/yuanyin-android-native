@@ -12,6 +12,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yuanyin.children.auth.ui.LoginMessage
+import com.yuanyin.children.auth.ui.LoginScreen
+import com.yuanyin.children.auth.ui.LoginUiState
 import com.yuanyin.children.ui.YuanyinMainShell
 import com.yuanyin.children.ui.theme.YuanyinTheme
 import org.junit.Assert.assertEquals
@@ -76,5 +79,31 @@ class YuanyinAppTest {
         composeRule.onNodeWithText("退出登录").assertIsDisplayed().performClick()
 
         assertEquals(1, logoutClicks)
+    }
+
+    @Test
+    fun displaysDistinctAuthenticationFailureStates() {
+        val cases =
+            listOf(
+                LoginMessage.InvalidCredentials to "用户未注册或提供的登录信息不正确。",
+                LoginMessage.Offline to "网络不可用，请确认设备已连接缘音内网。",
+                LoginMessage.Timeout to "服务器连接超时，请稍后重试。",
+                LoginMessage.InvalidResponse to "服务器返回了无法识别的数据。",
+            )
+
+        cases.forEach { (message, expectedText) ->
+            composeRule.activity.setContent {
+                YuanyinTheme {
+                    LoginScreen(
+                        uiState = LoginUiState(isRestoringSession = false, message = message),
+                        onPhoneNumberChange = {},
+                        onPasswordChange = {},
+                        onTogglePasswordVisibility = {},
+                        onSignIn = {},
+                    )
+                }
+            }
+            composeRule.onNodeWithText(expectedText).assertIsDisplayed()
+        }
     }
 }

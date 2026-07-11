@@ -11,6 +11,8 @@ import com.yuanyin.children.core.network.BackendHealthApi
 import com.yuanyin.children.core.network.NetworkLogSink
 import com.yuanyin.children.core.network.NetworkModule
 import com.yuanyin.children.core.network.NoOpNetworkLogSink
+import com.yuanyin.children.course.data.CourseRepository
+import com.yuanyin.children.course.data.DefaultCourseRepository
 
 class AppContainer(
     context: Context,
@@ -37,4 +39,5 @@ class AppContainer(
 
     val backendHealthApi: BackendHealthApi = networkModule.backendHealthApi
     val authRepository: AuthRepository = DefaultAuthRepository(networkModule.authApi, sessionManager)
+    val courseRepository: CourseRepository = DefaultCourseRepository(networkModule.courseApi)
 }

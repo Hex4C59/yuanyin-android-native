@@ -1,6 +1,7 @@
 package com.yuanyin.children.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,25 +35,49 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import com.yuanyin.children.auth.model.UserMode
 import com.yuanyin.children.auth.ui.LoginScreen
 import com.yuanyin.children.auth.ui.LoginViewModel
+import com.yuanyin.children.course.ui.CourseDetailScreen
+import com.yuanyin.children.course.ui.CourseListScreen
+import com.yuanyin.children.course.ui.CourseListUiState
+import com.yuanyin.children.course.ui.CourseViewModel
 import com.yuanyin.children.ui.theme.YuanyinTheme
+import kotlinx.serialization.Serializable
 
 private val LegacyLogoutCoral = Color(0xFFF96D73)
 private val LegacyShellBlue = Color(0xFF03A9F4)
 
+@Serializable
+private data object MainShellRoute
+
+@Serializable
+private data class CourseDetailRoute(
+    val courseId: Int,
+)
+
 @Composable
-fun YuanyinApp(loginViewModel: LoginViewModel) {
+fun YuanyinApp(
+    loginViewModel: LoginViewModel,
+    courseViewModel: CourseViewModel,
+) {
     val loginUiState by loginViewModel.uiState.collectAsState()
+    val userId = loginUiState.userId
     val userMode = loginUiState.userMode
 
     YuanyinTheme {
         when {
             loginUiState.isRestoringSession -> SessionLoadingScreen()
-            loginUiState.isAuthenticated && userMode != null ->
-                YuanyinMainShell(
+            loginUiState.isAuthenticated && userId != null && userMode != null ->
+                AuthenticatedApp(
+                    userId = userId,
                     userMode = userMode,
+                    courseViewModel = courseViewModel,
                     onLogout = loginViewModel::logout,
                     isSigningOut = loginUiState.isSigningOut,
                 )
@@ -68,8 +94,48 @@ fun YuanyinApp(loginViewModel: LoginViewModel) {
 }
 
 @Composable
+private fun AuthenticatedApp(
+    userId: String,
+    userMode: UserMode,
+    courseViewModel: CourseViewModel,
+    onLogout: () -> Unit,
+    isSigningOut: Boolean,
+    navController: NavHostController = rememberNavController(),
+) {
+    val courseListUiState by courseViewModel.listUiState.collectAsState()
+    val courseDetailUiState by courseViewModel.detailUiState.collectAsState()
+
+    NavHost(navController = navController, startDestination = MainShellRoute) {
+        composable<MainShellRoute> {
+            YuanyinMainShell(
+                userMode = userMode,
+                courseListUiState = courseListUiState,
+                onCoursesVisible = { courseViewModel.loadCourses(userId, userMode) },
+                onCourseClick = { courseId -> navController.navigate(CourseDetailRoute(courseId)) },
+                onLogout = onLogout,
+                isSigningOut = isSigningOut,
+            )
+        }
+        composable<CourseDetailRoute> { backStackEntry ->
+            val route = backStackEntry.toRoute<CourseDetailRoute>()
+            LaunchedEffect(userId, route.courseId) {
+                courseViewModel.loadCourseDetail(userId, route.courseId)
+            }
+            CourseDetailScreen(
+                uiState = courseDetailUiState,
+                onBack = { navController.popBackStack() },
+                onRetry = { courseViewModel.loadCourseDetail(userId, route.courseId, force = true) },
+            )
+        }
+    }
+}
+
+@Composable
 fun YuanyinMainShell(
     userMode: UserMode = UserMode.Elder,
+    courseListUiState: CourseListUiState? = null,
+    onCoursesVisible: () -> Unit = {},
+    onCourseClick: (Int) -> Unit = {},
     onLogout: () -> Unit = {},
     isSigningOut: Boolean = false,
 ) {
@@ -97,6 +163,9 @@ fun YuanyinMainShell(
         DestinationScreen(
             destination = selectedDestination,
             userMode = userMode,
+            courseListUiState = courseListUiState,
+            onCoursesVisible = onCoursesVisible,
+            onCourseClick = onCourseClick,
             onLogout = onLogout,
             isSigningOut = isSigningOut,
         )
@@ -108,6 +177,9 @@ fun YuanyinMainShell(
 private fun DestinationScreen(
     destination: TopLevelDestination,
     userMode: UserMode,
+    courseListUiState: CourseListUiState?,
+    onCoursesVisible: () -> Unit,
+    onCourseClick: (Int) -> Unit,
     onLogout: () -> Unit,
     isSigningOut: Boolean,
 ) {
@@ -123,25 +195,36 @@ private fun DestinationScreen(
             )
         },
     ) { contentPadding ->
-        Column(
+        Box(
             modifier =
                 Modifier
                     .fillMaxSize()
                     .padding(contentPadding)
                     .padding(horizontal = YuanyinLayout.pageHorizontalPadding),
-            horizontalAlignment = Alignment.CenterHorizontally,
+            contentAlignment = Alignment.TopCenter,
         ) {
-            Column(
+            Box(
                 modifier =
                     Modifier
                         .widthIn(max = YuanyinLayout.contentMaxWidth)
-                        .fillMaxWidth(),
+                        .fillMaxSize(),
             ) {
-                EmptyDestination(
-                    destination = destination,
-                    onLogout = onLogout,
-                    isSigningOut = isSigningOut,
-                )
+                if (destination == TopLevelDestination.Courses && courseListUiState != null) {
+                    LaunchedEffect(Unit) {
+                        onCoursesVisible()
+                    }
+                    CourseListScreen(
+                        uiState = courseListUiState,
+                        onRetry = onCoursesVisible,
+                        onCourseClick = onCourseClick,
+                    )
+                } else {
+                    EmptyDestination(
+                        destination = destination,
+                        onLogout = onLogout,
+                        isSigningOut = isSigningOut,
+                    )
+                }
             }
         }
     }

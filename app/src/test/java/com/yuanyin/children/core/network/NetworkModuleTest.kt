@@ -177,4 +177,41 @@ class NetworkModuleTest {
             assertEquals(3, server.requestCount)
             assertFalse(logs.joinToString().contains("retried-session"))
         }
+
+    @Test
+    fun courseListAndDetailUseTheCurrentBackendFormContracts() =
+        runTest {
+            server.enqueue(
+                MockResponse()
+                    .setHeader("Content-Type", "application/json")
+                    .setBody(
+                        """{"result":"success","courses":[{"courseID":2001,"courseTitle":"课程一","coursePic":"http://10.10.16.135/course.png","price":0,"stageNums":3,"status":0}]}""",
+                    ),
+            )
+            server.enqueue(
+                MockResponse()
+                    .setHeader("Content-Type", "application/json")
+                    .setBody(
+                        """{"result":"success","courseID":2001,"courseTitle":"课程一","coursePic":"http://10.10.16.135/course.png","courseDes":"介绍","courseConten":"内容","price":0,"createTime":"2024"}""",
+                    ),
+            )
+            val api =
+                NetworkModule(
+                    baseUrl = server.url("/lansys/").toString(),
+                    logSink = logs::add,
+                ).courseApi
+
+            val list = api.getCourses(userId = "1001", roleType = "child")
+            val detail = api.getCourseDetail(userId = "1001", courseId = 2001)
+            val listRequest = server.takeRequest()
+            val detailRequest = server.takeRequest()
+
+            assertEquals("success", list.result)
+            assertEquals(2001, list.courses?.single()?.id)
+            assertEquals("介绍", detail.description)
+            assertEquals("/lansys/course/getCourses", listRequest.path)
+            assertEquals("userID=1001&roletype=child&type=0&curpage=1", listRequest.body.readUtf8())
+            assertEquals("/lansys/course/getCoursesInfo", detailRequest.path)
+            assertEquals("userID=1001&courseID=2001", detailRequest.body.readUtf8())
+        }
 }

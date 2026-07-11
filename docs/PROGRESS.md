@@ -5,10 +5,10 @@
 ## 当前状态
 
 - 当前阶段：P3 原生主壳与只读业务。
-- 当前任务：P3.2 对照当前Widget实现课程列表、课程详情、资讯列表和资讯详情。
+- 当前任务：P3.2b 对照当前Widget和真实Java后端实现资讯列表、资讯详情与帮助信息。
 - 总体状态：`IN_PROGRESS`。
-- Android工程：P1工程底座、P2认证与用户会话和P3.1账户模式主壳已完成。
-- 当前阻塞：P3.2无阻塞。完整语音矩阵在P6前关闭；训练上传的安全路径在P7接入前确认。
+- Android工程：P1工程底座、P2认证与用户会话、P3.1账户模式主壳和P3.2a课程浏览已完成。
+- 当前阻塞：P3.2b无阻塞。完整语音矩阵在P6前关闭；训练上传的安全路径在P7接入前确认。
 
 ## 已完成
 
@@ -46,10 +46,11 @@
 | 2026-07-12 | P2.2 | 实现Keystore会话密文、启动校验、过期清理、并发一致性与真实后端退出；进程恢复和退出重启通过 | `app/src/main/java/com/yuanyin/children/auth/session/`、`evidence/p2/p2.2-logout.png` |
 | 2026-07-12 | P2.3 | 完成HTTP 401凭据失败、5秒超时、离线、未知响应、单次5xx重试和手工重试验收 | `AuthRepositoryTest`、`NetworkModuleTest`、`LoginViewModelTest`、`YuanyinAppTest` |
 | 2026-07-12 | P3.1 | 实现child/elder会话模式单一状态源、Widget蓝色模式标题和五入口最终主壳；真实child账号恢复与横竖屏通过 | `UserModeTest`、`SessionManagerTest`、`YuanyinAppTest`、`evidence/p3/` |
+| 2026-07-12 | P3.2a | 实现真实课程列表、内网封面、只读价格/专题数、课程详情和类型安全返回导航；移除购买与支付交互 | `CourseRepositoryTest`、`CourseViewModelTest`、`NetworkModuleTest`、`YuanyinAppTest`、`evidence/p3/` |
 
 ## 下一步（严格顺序）
 
-1. P3.2 实现课程列表、课程详情、资讯列表和资讯详情。
+1. P3.2b 实现资讯列表、资讯详情与帮助信息。
 2. P3.3 实现个人中心、学习记录和评估记录只读展示。
 
 ## 会话记录模板
@@ -345,5 +346,20 @@
 风险：无新增风险；R-014内网HTTP传输风险仍未关闭
 未完成：P3.2课程和资讯只读流程
 下一步：执行P3.2
+提交：见包含本记录的本地Git提交
+```
+
+```text
+日期：2026-07-12
+任务：P3.2a
+修改：新增课程DTO/Repository/ViewModel与加载、空、错、超时、手工重试状态；接入Navigation Compose类型安全课程详情路由和Coil内网图片；实现Widget敬请期待/找课程、响应式课程网格、只读价格/专题数、介绍/内容详情；不实现全选、购物车、购买或支付
+验证：qualityGate 164任务通过；Debug/Staging/Release各40个JVM测试、0失败；yuanyin_phone_api35执行10个仪器测试、0失败；真实合成child账号登录后getCourses返回56门课程，首屏6张内网PNG封面可见，getCoursesInfo详情成功，返回恢复列表且详情横屏重建保留路由；购买控件0个，账号和密码Logcat均0命中；列表/详情截图SHA-256分别为B7AFA98A312F87B99A06B0622A0BFC48BEA2F465E5557994BD4F812B3D52DA62和AA11646DD04B3AA8ED7802A85A8E232E1580998C17B0CB0ABE11ACC8E7451EA5；新增依赖后三变体16 KB APK对齐通过，graphics-path的arm64/x86_64 ELF LOAD均为0x4000
+清理：Coil 3.5.0首次解析引入不兼容Kotlin 2.4，已恢复该次自动生成的473行锁文件并改用Kotlin 2.2兼容的3.3.0后重新生成；设备XML、临时ELF和截图临时文件已删除；未复制56张动态课程图、未新增公网域名、权限、支付代码或一次性文档
+计划偏差：原P3.2把课程与资讯四页作为单节点；实际可独立验收且共享导航事实源，按纵向切片拆为P3.2a课程和P3.2b资讯；Widget课程页以购买为主，但支付已由ADR-017排除；真实后端课程每页100条且用404表示列表结束，不是Widget传入参数暗示的普通分页空数组
+计划调整：P3.2a只迁移课程浏览结果，保留价格但删除所有交易动作；404映射课程空态，列表只请求首个100条页；动态图片严格校验为http://10.10.16.135；P3.2b再复用导航和图片基础实现资讯
+决策：采用ADR-031；Coil 3.3.0为当前Kotlin兼容线，未来升级必须同步验证Kotlin元数据、依赖校验和Native页对齐
+风险：无新增风险；R-014内网HTTP传输风险仍未关闭
+未完成：P3.2b资讯列表、详情和帮助
+下一步：执行P3.2b
 提交：见包含本记录的本地Git提交
 ```

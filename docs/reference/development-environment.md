@@ -70,6 +70,8 @@ P2.1 使用当前Widget的 `POST user/passSignIn` 契约，表单字段为 `uid`
 
 2026-07-12 P3.1在 `yuanyin_phone_api35` 使用合成child账号完成真实登录、强停恢复、模式标题和五入口横竖屏验收。竖屏截图 `evidence/p3/p3.1-phone.png` 的SHA-256为 `6AD7D83FA830AF1750FC218384DC323CD1100ED1A030D915EA9196720E76AC3E`，横屏截图 `evidence/p3/p3.1-landscape.png` 的SHA-256为 `524B753129CA2D66E8A5518B1D221861C81EB4F423FBD313B233E6E5D4F5F4FE`；两者均不含账号或用户资料。横屏模拟器按实际窗口宽度仍属于紧凑布局，因此保留底部导航而非按方向强制切换导航轨。
 
+2026-07-12 P3.2a在 `yuanyin_phone_api35` 使用合成child账号加载真实56门课程、内网PNG封面及课程详情；首屏可见6张卡片，详情横屏重建后路由仍保留，返回恢复课程页，购买控件0个，账号和密码Logcat均0命中。列表截图 `evidence/p3/p3.2a-course-list.png` 的SHA-256为 `B7AFA98A312F87B99A06B0622A0BFC48BEA2F465E5557994BD4F812B3D52DA62`，详情截图 `evidence/p3/p3.2a-course-detail.png` 的SHA-256为 `AA11646DD04B3AA8ED7802A85A8E232E1580998C17B0CB0ABE11ACC8E7451EA5`。三变体新增依赖产物继续通过16 KB APK对齐；APK内 `libandroidx.graphics.path.so` 的arm64-v8a和x86_64全部ELF LOAD段均为 `0x4000` 对齐。
+
 ## 已创建模拟器
 
 | AVD | 用途 | 镜像 |

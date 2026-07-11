@@ -7,6 +7,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -14,6 +15,13 @@ import com.yuanyin.children.auth.model.UserMode
 import com.yuanyin.children.auth.ui.LoginMessage
 import com.yuanyin.children.auth.ui.LoginScreen
 import com.yuanyin.children.auth.ui.LoginUiState
+import com.yuanyin.children.course.model.CourseDetail
+import com.yuanyin.children.course.model.CourseSummary
+import com.yuanyin.children.course.ui.CourseDetailScreen
+import com.yuanyin.children.course.ui.CourseDetailUiState
+import com.yuanyin.children.course.ui.CourseListScreen
+import com.yuanyin.children.course.ui.CourseListUiState
+import com.yuanyin.children.course.ui.CourseMessage
 import com.yuanyin.children.ui.YuanyinMainShell
 import com.yuanyin.children.ui.theme.YuanyinTheme
 import org.junit.Assert.assertEquals
@@ -128,6 +136,91 @@ class YuanyinAppTest {
             }
             composeRule.onNodeWithText(expectedText).assertIsDisplayed()
         }
+    }
+
+    @Test
+    fun showsReadOnlyCourseCardsWithoutPurchaseControls() {
+        var selectedCourseId: Int? = null
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                CourseListScreen(
+                    uiState =
+                        CourseListUiState(
+                            hasLoaded = true,
+                            courses = listOf(CourseSummary(2001, "测试课程", "", 0.0, 3)),
+                        ),
+                    onRetry = {},
+                    onCourseClick = { selectedCourseId = it },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("敬请期待").assertIsDisplayed()
+        composeRule.onNodeWithText("找课程").assertIsDisplayed()
+        composeRule.onNodeWithText("测试课程").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("￥0").assertIsDisplayed()
+        composeRule.onNodeWithText("专题数：3").assertIsDisplayed()
+        composeRule.onNodeWithText("直接购买").assertDoesNotExist()
+        composeRule.onNodeWithText("全选").assertDoesNotExist()
+        assertEquals(2001, selectedCourseId)
+    }
+
+    @Test
+    fun showsCourseDetailAndBackWithoutPaymentEntry() {
+        var backClicks = 0
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                CourseDetailScreen(
+                    uiState =
+                        CourseDetailUiState(
+                            courseId = 2001,
+                            course =
+                                CourseDetail(
+                                    id = 2001,
+                                    title = "测试课程",
+                                    imageUrl = "",
+                                    description = "课程介绍内容",
+                                    content = "课程训练内容",
+                                    price = 12.0,
+                                    createdAt = "2024-01-01",
+                                ),
+                        ),
+                    onBack = { backClicks += 1 },
+                    onRetry = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("课程详情").assertIsDisplayed()
+        composeRule.onNodeWithText("测试课程").assertIsDisplayed()
+        composeRule.onNodeWithText("课程介绍内容").assertIsDisplayed()
+        composeRule.onNodeWithText("课程训练内容").assertIsDisplayed()
+        composeRule.onNodeWithText("￥12").assertIsDisplayed()
+        composeRule.onNodeWithText("购买").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("返回").performClick()
+        assertEquals(1, backClicks)
+    }
+
+    @Test
+    fun showsCourseFailureWithExplicitRetry() {
+        var retryClicks = 0
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                CourseListScreen(
+                    uiState =
+                        CourseListUiState(
+                            hasLoaded = true,
+                            message = CourseMessage.Offline,
+                        ),
+                    onRetry = { retryClicks += 1 },
+                    onCourseClick = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("网络不可用，请确认设备已连接缘音内网。").assertIsDisplayed()
+        composeRule.onNodeWithText("重试").performClick()
+        assertEquals(1, retryClicks)
     }
 
     private fun showLoginScreen(uiState: LoginUiState = LoginUiState(isRestoringSession = false)) {

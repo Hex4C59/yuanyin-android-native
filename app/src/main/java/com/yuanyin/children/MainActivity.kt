@@ -6,18 +6,22 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import com.yuanyin.children.auth.ui.LoginViewModel
+import com.yuanyin.children.course.ui.CourseViewModel
 import com.yuanyin.children.ui.YuanyinApp
 
 class MainActivity : ComponentActivity() {
     private val loginViewModel: LoginViewModel by viewModels {
         LoginViewModel.factory((application as YuanyinApplication).appContainer.authRepository)
     }
+    private val courseViewModel: CourseViewModel by viewModels {
+        CourseViewModel.factory((application as YuanyinApplication).appContainer.courseRepository)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            YuanyinApp(loginViewModel)
+            YuanyinApp(loginViewModel, courseViewModel)
         }
     }
 }

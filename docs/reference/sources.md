@@ -68,6 +68,13 @@
 - 结论：Baseline Profile可从首次启动改善已覆盖代码的执行、启动和卡顿；应结合Macrobenchmark测量。
 - 落实：P1先建立基线，核心路径稳定后生成Profile，不以Profile掩盖架构或网络问题。
 
+## P3导航与图片加载
+
+- AndroidX Navigation发布说明：https://developer.android.com/jetpack/androidx/releases/navigation
+- Coil Compose与网络文档：https://coil-kt.github.io/coil/compose/ 、https://coil-kt.github.io/coil/network/
+- 2026-07-12核验：Navigation Compose稳定版为2.9.8；Coil官方文档当前为3.5.0，但其模块元数据依赖Kotlin 2.4.0，工程采用仍依赖Kotlin 2.2.0的Coil 3.3.0。
+- 落实：P3使用类型安全Compose路由和Coil内网图片；版本集中锁定并纳入SHA-256依赖校验，动态图片URL只接受 `http://10.10.16.135`。
+
 ## Native符号
 
 - Android Developers: https://developer.android.com/build/include-native-symbols

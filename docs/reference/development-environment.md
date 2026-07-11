@@ -48,6 +48,8 @@ SDK 的 `platform-tools`、`emulator` 和 `cmdline-tools\latest\bin` 位于用�
 
 P1.2 构建类型：Debug为 `com.yuanyin.children.debug`，Staging为 `com.yuanyin.children.test`，Release保留 `com.yuanyin.children`。当前Release产物未签名，不用于覆盖安装旧客户端。三者的 `BuildConfig.API_BASE_URL` 默认且只允许 `http://10.10.16.135:5000/lansys/`；可用 Gradle 属性 `YUANYIN_API_BASE_URL` 注入同一批准值，其他地址会在配置阶段失败。
 
+P1.3 已在 `yuanyin_phone_api35` 的1080x2400窗口验证底部导航，在 `yuanyin_tablet_api35` 的2560x1600横屏窗口验证导航轨。五个入口均通过UI层级切换检查，截图见 `evidence/p1/`。
+
 ## 已创建模拟器
 
 | AVD | 用途 | 镜像 |

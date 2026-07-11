@@ -5,6 +5,8 @@ compose-bom = "2026.06.01"
 activity-compose = "1.12.4"
 core-ktx = "1.17.0"
 lifecycle-runtime-ktx = "2.10.0"
+material-icons = "1.7.8"
+material3-navigation-suite = "1.4.0"
 junit4 = "4.13.2"
 
 [libraries]
@@ -16,6 +18,8 @@ androidx-compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
 androidx-compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "core-ktx" }
 androidx-lifecycle-runtime-ktx = { module = "androidx.lifecycle:lifecycle-runtime-ktx", version.ref = "lifecycle-runtime-ktx" }
+androidx-material-icons-extended = { module = "androidx.compose.material:material-icons-extended", version.ref = "material-icons" }
+androidx-material3-navigation-suite = { module = "androidx.compose.material3:material3-adaptive-navigation-suite", version.ref = "material3-navigation-suite" }
 junit4 = { module = "junit:junit", version.ref = "junit4" }
 
 [plugins]

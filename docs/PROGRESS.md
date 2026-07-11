@@ -5,10 +5,10 @@
 ## 当前状态
 
 - 当前阶段：P1 工程底座。
-- 当前任务：P1.3 建立Compose主题、设计令牌、手机/平板预览和自适应壳。
+- 当前任务：P1.4 建立网络、错误模型、日志脱敏、序列化和测试工具。
 - 总体状态：`IN_PROGRESS`。
 - Android工程：P1.1已创建并通过本地构建与单测。
-- 当前阻塞：P1.3无阻塞。完整语音矩阵在P6前关闭；训练上传的安全路径在P7接入前确认。旧签名不阻塞本地Debug并存安装。
+- 当前阻塞：P1.4无阻塞。完整语音矩阵在P6前关闭；训练上传的安全路径在P7接入前确认。旧签名不阻塞本地Debug并存安装。
 
 ## 已完成
 
@@ -38,11 +38,12 @@
 | 2026-07-12 | P0阶段 | 将语音最终等价移至P6、签名/渠道/供应商治理移至P8，P0达到开工条件 | `docs/ROADMAP.md`、`docs/DECISIONS.md` |
 | 2026-07-12 | P1.1 | 创建单模块Kotlin/Compose工程、版本目录、Gradle 8.13 Wrapper、单测和本地 `verifyLocal` 门禁 | `app/`、`gradle/`、`tools/gradle/Invoke-LocalBuild.ps1` |
 | 2026-07-12 | P1.2 | 建立Debug/Staging/Release三变体、内网BuildConfig注入和精确明文网络例外 | `app/build.gradle.kts`、`app/src/main/res/xml/network_security_config.xml` |
+| 2026-07-12 | P1.3 | 建立Material 3主题、设计令牌、五入口Navigation Suite自适应壳及手机/平板证据 | `app/src/main/java/com/yuanyin/children/ui/`、`evidence/p1/` |
 
 ## 下一步（严格顺序）
 
-1. P1.3 建立Compose主题和手机/平板自适应空壳。
-2. P1.4-P1.6建立网络、日志脱敏、测试和16 KB验证。
+1. P1.4 建立网络、错误模型、日志脱敏、序列化和测试工具。
+2. P1.5-P1.6建立静态检查、测试门禁和16 KB验证。
 
 ## 会话记录模板
 
@@ -187,5 +188,20 @@
 风险：正式包名因旧私钥缺失仍不能覆盖旧客户端，Debug/Staging后缀用于并存验证
 未完成：P1.3主题和自适应壳尚未实现
 下一步：执行P1.3
+提交：见包含本记录的本地Git提交
+```
+
+```text
+日期：2026-07-12
+任务：P1.3
+修改：实现Material 3明暗主题、颜色/字体/形状/布局令牌、五入口Navigation Suite、自适应空状态及手机/平板预览
+验证：verifyLocal三变体147任务成功；三变体各4测试、0失败；API35手机1080x2400显示底部导航，API35平板2560x1600显示导航轨；两种窗口五入口切换均产生2个对应文本节点；截图SHA-256为39495ca90ea8da58ec0bd751dcdcbdc8aa744805a9a7f0685289b2c17ebfefb0和abd909f10f552e40fcc23f7996b6924daf6aa9f142a250e296cc4e2b870ba540
+清理：删除临时UI层级XML；保留两张无用户数据的验收截图；修复RTL Article图标弃用警告和宽屏Modifier约束顺序
+计划偏差：平板首张截图显示fillMaxWidth先于widthIn导致内容分隔线过宽
+计划调整：交换Modifier顺序并重新构建、安装和截图，宽屏内容稳定限制为960dp
+决策：采用ADR-021；当前页面使用真实空状态，不伪造后端数据
+风险：本节点使用模拟器验证自适应UI，厂商真机布局在P1退出前补充
+未完成：P1.4网络与错误基础设施尚未实现
+下一步：执行P1.4
 提交：见包含本记录的本地Git提交
 ```

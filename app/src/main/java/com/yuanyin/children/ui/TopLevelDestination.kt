@@ -1,0 +1,21 @@
+package com.yuanyin.children.ui
+
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Article
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.PersonOutline
+import androidx.compose.material.icons.outlined.RecordVoiceOver
+import androidx.compose.material.icons.outlined.School
+import androidx.compose.ui.graphics.vector.ImageVector
+
+enum class TopLevelDestination(
+    val label: String,
+    val emptyLabel: String,
+    val icon: ImageVector,
+) {
+    Training("训练", "暂无训练计划", Icons.Outlined.RecordVoiceOver),
+    Rehabilitation("康复", "暂无康复项目", Icons.Outlined.FavoriteBorder),
+    Courses("课程", "暂无课程", Icons.Outlined.School),
+    News("资讯", "暂无资讯", Icons.AutoMirrored.Outlined.Article),
+    Profile("我的", "尚未登录", Icons.Outlined.PersonOutline),
+}

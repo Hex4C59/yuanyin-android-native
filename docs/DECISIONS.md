@@ -24,6 +24,7 @@
 | ADR-018 | 2026-07-12 | P1锁定AGP 8.13.2、Gradle 8.13、Kotlin 2.2.21、Compose BOM 2026.06.01和Java 17 | 该组合支持已安装API 36；最新AndroidX的API 37要求与当前SDK不兼容 | VERIFIED |
 | ADR-019 | 2026-07-12 | 工程先保持单一 `:app` 模块，出现第二个真实依赖边界前不拆空壳模块 | 当前只有工程底座；先用构建和纵向切片验证边界，DI在P1.4数据层落地时选择 | VERIFIED |
 | ADR-020 | 2026-07-12 | 使用Debug、Staging、Release三个构建类型，后端地址只允许精确内网值 | `.debug`和`.test`支持并存；正式包名留给本地交付；配置阶段拒绝公网或错误地址 | VERIFIED |
+| ADR-021 | 2026-07-12 | 顶层壳使用Material 3 Navigation Suite自动选择底部导航或导航轨 | 由窗口尺寸驱动手机/平板布局，避免设备型号分支并保留统一五入口状态 | VERIFIED |
 
 ## 待决策
 

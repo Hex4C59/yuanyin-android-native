@@ -28,6 +28,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -217,6 +218,56 @@ fun CourseDetailScreen(
                     modifier = Modifier.padding(contentPadding),
                 )
             else -> LoadingState(Modifier.padding(contentPadding))
+        }
+    }
+}
+
+@Composable
+fun ExpandedCourseBrowser(
+    listUiState: CourseListUiState,
+    detailUiState: CourseDetailUiState,
+    onListRetry: () -> Unit,
+    onCourseClick: (Int) -> Unit,
+    onDetailRetry: () -> Unit,
+) {
+    Row(Modifier.fillMaxSize()) {
+        CourseListScreen(
+            uiState = listUiState,
+            onRetry = onListRetry,
+            onCourseClick = onCourseClick,
+            modifier = Modifier.weight(0.54f).padding(end = YuanyinLayout.inlineSpacing),
+        )
+        Box(Modifier.weight(0.46f).fillMaxSize()) {
+            CourseDetailPane(detailUiState, onDetailRetry)
+        }
+    }
+}
+
+@Composable
+private fun CourseDetailPane(
+    uiState: CourseDetailUiState,
+    onRetry: () -> Unit,
+) {
+    Column(Modifier.fillMaxSize()) {
+        Text(
+            "课程详情",
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
+        HorizontalDivider()
+        Box(Modifier.fillMaxSize()) {
+            when {
+                uiState.isLoading -> LoadingState(Modifier)
+                uiState.message != null ->
+                    CourseMessageState(
+                        message = uiState.message.displayText(isDetail = true),
+                        onRetry = onRetry,
+                        modifier = Modifier,
+                    )
+                uiState.course != null -> CourseDetailContent(uiState.course, Modifier)
+                else -> MessageOnlyState("选择课程查看详情", Modifier)
+            }
         }
     }
 }

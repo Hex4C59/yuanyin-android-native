@@ -6,10 +6,10 @@
 |---|---|---|---|---|
 | 启动 | onboarding -> login | 原生启动与会话分流 | VERIFIED | 无会话进入登录；有密文会话先经真实 `GET /user/{id}` 校验再进入主壳；进程强停恢复已通过 |
 | 登录 | 密码/短信/微信 | 仅账号密码认证与会话 | VERIFIED | 表单契约、校验、错误映射、5秒超时、离线、单次5xx重试和Compose UI通过；合成账号真实成功登录与HTTP 401错误密码均通过；短信和微信不在当前范围 |
-| 主壳 | 训练/康复/课程/资讯/我的 | 自适应主导航 | VERIFIED | Widget蓝色模式标题、五入口和紧凑窗口底部导航通过；`evidence/p3/p3.1-phone.png`、`p3.1-landscape.png`；Expanded窗口仍沿用P1.3导航轨证据 |
+| 主壳 | 训练/康复/课程/资讯/我的 | 自适应主导航 | VERIFIED | Compact底部导航、Medium/Expanded导航轨、平板横竖屏和388dp-1150dp自由窗口动态缩放通过；`evidence/p3/p3.1-phone.png`、`p3.4-tablet-freeform-compact.png` |
 | 版本模式 | `child`/儿童版、`elder`/老人版 | 会话用户类型单一状态源驱动 | VERIFIED | 真实合成child账号登录与强停恢复均显示儿童版；旧会话可从受保护用户响应补齐模式；拒绝adult/old等无效值；Widget无可见切换入口，原生不新增切换 |
-| 课程 | 列表/详情/购买 | 课程列表与详情 | VERIFIED | 真实child账号加载56门课程、内网封面和详情成功；加载/空/错/超时/重试、类型安全导航和旋转恢复通过；只读展示价格，不迁移全选、购物车、购买或支付；`evidence/p3/p3.2a-course-list.png`、`p3.2a-course-detail.png` |
-| 资讯 | 列表/详情/帮助 | 原生列表-详情 | VERIFIED | 真实 `newsID=0` 资讯、7张内网图、图注、长正文、帮助和Widget二维码通过；加载/空/错/超时/重试、结构化图片JSON和非负ID契约有测试；`evidence/p3/p3.2b-news-list.png`、`p3.2b-news-detail.png`、`p3.2b-news-help.png`、`p3.2b-news-footer.png` |
+| 课程 | 列表/详情/购买 | 课程列表与详情 | VERIFIED | 真实child账号加载56门课程、内网封面和详情成功；Compact全屏详情、Medium三列网格、Expanded双栏与选中项恢复通过；只读展示价格，不迁移购买或支付；`evidence/p3/p3.4-phone-compact-course.png`、`p3.4-tablet-course-list-detail.png`、`p3.4-tablet-portrait-course.png` |
+| 资讯 | 列表/详情/帮助 | 原生列表-详情 | VERIFIED | 真实 `newsID=0` 资讯、7张内网图、长正文、帮助和二维码通过；Compact全屏详情与Expanded列表-详情双栏通过；`evidence/p3/p3.2b-news-detail.png`、`p3.4-tablet-news-list-detail.png` |
 | 个人资料查看 | 查看头像、昵称、病种、性别、生日、地域 | 原生只读资料 | VERIFIED | 真实合成child账号资料GET成功；默认头像原样复用；加载/错误/超时/重试、严格内网头像和只读返回导航有测试；`evidence/p3/p3.3a-profile-home.png`、`p3.3a-profile-detail.png` |
 | 个人资料编辑 | 头像、昵称、病种、性别、生日、地域修改 | 原生资料编辑 | NOT_STARTED | 属于P4.1/P4.2，P3.3a不暴露保存或编辑入口 |
 | 学习记录 | 列表与训练入口 | 原生只读记录 | VERIFIED | 真实合成账号 `POST /user/trainingHistory` 返回200空数组并显示“没有记录项”；成功/空/错/超时/重试和字段映射有测试；记录不进入P7训练；`evidence/p3/p3.3b-learning-empty.png` |

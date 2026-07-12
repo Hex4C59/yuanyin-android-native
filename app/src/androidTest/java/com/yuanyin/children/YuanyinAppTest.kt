@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yuanyin.children.auth.model.UserMode
 import com.yuanyin.children.auth.ui.LoginMessage
@@ -22,6 +23,7 @@ import com.yuanyin.children.course.ui.CourseDetailUiState
 import com.yuanyin.children.course.ui.CourseListScreen
 import com.yuanyin.children.course.ui.CourseListUiState
 import com.yuanyin.children.course.ui.CourseMessage
+import com.yuanyin.children.course.ui.ExpandedCourseBrowser
 import com.yuanyin.children.history.model.EvaluationHistoryItem
 import com.yuanyin.children.history.model.LearningHistoryItem
 import com.yuanyin.children.history.ui.EvaluationHistoryScreen
@@ -32,6 +34,7 @@ import com.yuanyin.children.history.ui.LearningHistoryUiState
 import com.yuanyin.children.news.model.NewsDetail
 import com.yuanyin.children.news.model.NewsImage
 import com.yuanyin.children.news.model.NewsSummary
+import com.yuanyin.children.news.ui.ExpandedNewsBrowser
 import com.yuanyin.children.news.ui.NewsDetailScreen
 import com.yuanyin.children.news.ui.NewsDetailUiState
 import com.yuanyin.children.news.ui.NewsListScreen
@@ -290,7 +293,7 @@ class YuanyinAppTest {
         composeRule.onNodeWithText("资讯详情").assertIsDisplayed()
         composeRule.onNodeWithText("测试资讯").assertIsDisplayed()
         composeRule.onNodeWithText("资讯正文").assertIsDisplayed()
-        composeRule.onNodeWithText("图片说明").assertIsDisplayed()
+        composeRule.onNodeWithText("图片说明").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithContentDescription("缘音种声二维码").assertExists()
         composeRule.onNodeWithContentDescription("帮助").performClick()
         composeRule.onNodeWithText("联系人：张嘉玲").assertIsDisplayed()
@@ -447,6 +450,63 @@ class YuanyinAppTest {
         composeRule.onNodeWithText("网络不可用，请确认设备已连接缘音内网。").assertIsDisplayed()
         composeRule.onNodeWithText("重试").performClick()
         assertEquals(1, retryClicks)
+    }
+
+    @Test
+    fun expandedCourseBrowserKeepsListAndDetailVisible() {
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                ExpandedCourseBrowser(
+                    listUiState =
+                        CourseListUiState(
+                            hasLoaded = true,
+                            courses = listOf(CourseSummary(2001, "双栏课程", "", 0.0, 3)),
+                        ),
+                    detailUiState =
+                        CourseDetailUiState(
+                            courseId = 2001,
+                            course = CourseDetail(2001, "双栏课程", "", "课程介绍", "课程内容", 0.0, "2024"),
+                        ),
+                    onListRetry = {},
+                    onCourseClick = {},
+                    onDetailRetry = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("找课程").assertIsDisplayed()
+        composeRule.onNodeWithText("课程详情").assertIsDisplayed()
+        composeRule.onAllNodesWithText("双栏课程").assertCountEquals(2)
+        composeRule.onNodeWithContentDescription("返回").assertDoesNotExist()
+    }
+
+    @Test
+    fun expandedNewsBrowserKeepsListDetailAndHelpVisible() {
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                ExpandedNewsBrowser(
+                    listUiState =
+                        NewsListUiState(
+                            hasLoaded = true,
+                            news = listOf(NewsSummary(7, "双栏资讯", "摘要", "2024", "")),
+                        ),
+                    detailUiState =
+                        NewsDetailUiState(
+                            newsId = 7,
+                            news = NewsDetail(7, "双栏资讯", "正文", "2024", emptyList()),
+                        ),
+                    onListRetry = {},
+                    onNewsClick = {},
+                    onDetailRetry = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("资讯详情").assertIsDisplayed()
+        composeRule.onAllNodesWithText("双栏资讯", substring = true).assertCountEquals(2)
+        composeRule.onNodeWithContentDescription("帮助").performClick()
+        composeRule.onNodeWithText("联系人：张嘉玲").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("返回").assertDoesNotExist()
     }
 
     private fun showLoginScreen(uiState: LoginUiState = LoginUiState(isRestoringSession = false)) {

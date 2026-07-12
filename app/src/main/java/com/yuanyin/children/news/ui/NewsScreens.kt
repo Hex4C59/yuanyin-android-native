@@ -27,6 +27,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -218,6 +219,68 @@ fun NewsDetailScreen(
         }
     }
 
+    if (showHelp) {
+        NewsHelpDialog(onDismiss = { showHelp = false })
+    }
+}
+
+@Composable
+fun ExpandedNewsBrowser(
+    listUiState: NewsListUiState,
+    detailUiState: NewsDetailUiState,
+    onListRetry: () -> Unit,
+    onNewsClick: (Int) -> Unit,
+    onDetailRetry: () -> Unit,
+) {
+    Row(Modifier.fillMaxSize()) {
+        NewsListScreen(
+            uiState = listUiState,
+            onRetry = onListRetry,
+            onNewsClick = onNewsClick,
+            modifier = Modifier.weight(0.46f).padding(end = YuanyinLayout.inlineSpacing),
+        )
+        Box(Modifier.weight(0.54f).fillMaxSize()) {
+            NewsDetailPane(detailUiState, onDetailRetry)
+        }
+    }
+}
+
+@Composable
+private fun NewsDetailPane(
+    uiState: NewsDetailUiState,
+    onRetry: () -> Unit,
+) {
+    var showHelp by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "资讯详情",
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            IconButton(onClick = { showHelp = true }) {
+                Icon(Icons.Default.Info, contentDescription = "帮助", tint = LegacyHelpRed)
+            }
+        }
+        HorizontalDivider()
+        Box(Modifier.fillMaxSize()) {
+            when {
+                uiState.isLoading -> NewsLoadingState(Modifier)
+                uiState.message != null ->
+                    NewsMessageState(
+                        message = uiState.message.displayText(isDetail = true),
+                        onRetry = onRetry,
+                        modifier = Modifier,
+                    )
+                uiState.news != null -> NewsDetailContent(uiState.news, Modifier)
+                else -> NewsMessageOnlyState("选择资讯查看详情", Modifier)
+            }
+        }
+    }
     if (showHelp) {
         NewsHelpDialog(onDismiss = { showHelp = false })
     }

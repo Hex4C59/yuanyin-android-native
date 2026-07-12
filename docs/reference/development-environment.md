@@ -74,6 +74,10 @@ P2.1 使用当前Widget的 `POST user/passSignIn` 契约，表单字段为 `uid`
 
 2026-07-12 P3.2b在 `yuanyin_phone_api35` 使用合成child账号加载真实 `newsID=0` 资讯、7张内网图片、详情、帮助和底部二维码；账号和密码Logcat均0命中。列表、详情、帮助、底部截图SHA-256依次为 `191ED5588EF2B42D613A45FA4A3E29289DCAF14CB7B6E08EEA02AF92814C3DFE`、`4DC9960EBE755BC02449A0F63165D4F8E9ED0F072766797AC50965D5D6A001C6`、`3623FD3B0EFF402368558CED65D1B8C4B648A18AF2904DB3F12CF8EFC179B4BA`、`9FDE81A6C4DBC3953184122A6670AC3BDFB6DB72E25C43B04F832F01B92CAFCE`。复用的 `drawable-nodpi/news_qr_code.jpeg` 与Widget源图SHA-256均为 `F7E1C0F30B42F559F429E042C585F6AFD90B58690C06C05E4E8C0945CDF0995B`。
 
+2026-07-12 P3.4在 `yuanyin_phone_api35` 和 `yuanyin_tablet_api35` 各执行19个Compose仪器测试、0失败。手机Compact保持底部导航和全屏详情；平板竖屏Medium使用导航轨与三列课程网格；平板横屏Expanded使用导航轨与课程/资讯列表-详情双栏，旋转后恢复选中课程。专用平板AVD启用freeform测试开关后，同一任务从388dp扩到1150dp保持当前入口和会话。公开截图位于 `evidence/p3/p3.4-*.png`。
+
+P3.4性能数据仅作为Debug模拟器后续回归基线：手机AVD强制 `-gpu host` 后使用NVIDIA OpenGL ES翻译器，5次含Keystore会话校验的冷启动WaitTime为1814、1433、1426、1407、1459ms，平均1507.8ms；缓存稳定后7次1秒ADB课程列表滑动共533帧，jank 16帧/3.00%，50/90/95/99分位17/18/19/26ms，Missed Vsync 0。SwiftShader下31.85% jank的结果已判定为无效环境噪声，不作为应用基线；模拟器结果不替代P8真机性能验收。
+
 ## 已创建模拟器
 
 | AVD | 用途 | 镜像 |

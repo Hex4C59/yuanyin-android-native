@@ -2,6 +2,7 @@ package com.yuanyin.children.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -44,13 +45,17 @@ import com.yuanyin.children.auth.model.UserMode
 import com.yuanyin.children.auth.ui.LoginScreen
 import com.yuanyin.children.auth.ui.LoginViewModel
 import com.yuanyin.children.course.ui.CourseDetailScreen
+import com.yuanyin.children.course.ui.CourseDetailUiState
 import com.yuanyin.children.course.ui.CourseListScreen
 import com.yuanyin.children.course.ui.CourseListUiState
 import com.yuanyin.children.course.ui.CourseViewModel
+import com.yuanyin.children.course.ui.ExpandedCourseBrowser
 import com.yuanyin.children.history.ui.EvaluationHistoryScreen
 import com.yuanyin.children.history.ui.HistoryViewModel
 import com.yuanyin.children.history.ui.LearningHistoryScreen
+import com.yuanyin.children.news.ui.ExpandedNewsBrowser
 import com.yuanyin.children.news.ui.NewsDetailScreen
+import com.yuanyin.children.news.ui.NewsDetailUiState
 import com.yuanyin.children.news.ui.NewsListScreen
 import com.yuanyin.children.news.ui.NewsListUiState
 import com.yuanyin.children.news.ui.NewsViewModel
@@ -149,11 +154,19 @@ private fun AuthenticatedApp(
             YuanyinMainShell(
                 userMode = userMode,
                 courseListUiState = courseListUiState,
+                courseDetailUiState = courseDetailUiState,
                 onCoursesVisible = { courseViewModel.loadCourses(userId, userMode) },
                 onCourseClick = { courseId -> navController.navigate(CourseDetailRoute(courseId)) },
+                onExpandedCourseClick = { courseId -> courseViewModel.loadCourseDetail(userId, courseId) },
+                onExpandedCourseRetry = { courseId ->
+                    courseViewModel.loadCourseDetail(userId, courseId, force = true)
+                },
                 newsListUiState = newsListUiState,
+                newsDetailUiState = newsDetailUiState,
                 onNewsVisible = { newsViewModel.loadNews(userId) },
                 onNewsClick = { newsId -> navController.navigate(NewsDetailRoute(newsId)) },
+                onExpandedNewsClick = newsViewModel::loadNewsDetail,
+                onExpandedNewsRetry = { newsId -> newsViewModel.loadNewsDetail(newsId, force = true) },
                 profileUiState = profileUiState,
                 onProfileVisible = { profileViewModel.loadProfile(userId) },
                 onProfileRetry = { profileViewModel.loadProfile(userId, force = true) },
@@ -220,11 +233,17 @@ private fun AuthenticatedApp(
 fun YuanyinMainShell(
     userMode: UserMode = UserMode.Elder,
     courseListUiState: CourseListUiState? = null,
+    courseDetailUiState: CourseDetailUiState? = null,
     onCoursesVisible: () -> Unit = {},
     onCourseClick: (Int) -> Unit = {},
+    onExpandedCourseClick: (Int) -> Unit = {},
+    onExpandedCourseRetry: (Int) -> Unit = {},
     newsListUiState: NewsListUiState? = null,
+    newsDetailUiState: NewsDetailUiState? = null,
     onNewsVisible: () -> Unit = {},
     onNewsClick: (Int) -> Unit = {},
+    onExpandedNewsClick: (Int) -> Unit = {},
+    onExpandedNewsRetry: (Int) -> Unit = {},
     profileUiState: ProfileUiState? = null,
     onProfileVisible: () -> Unit = {},
     onProfileRetry: () -> Unit = {},
@@ -237,6 +256,8 @@ fun YuanyinMainShell(
     var selectedDestination by rememberSaveable {
         mutableStateOf(TopLevelDestination.Training)
     }
+    var selectedCourseId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var selectedNewsId by rememberSaveable { mutableStateOf<Int?>(null) }
 
     NavigationSuiteScaffold(
         navigationSuiteItems = {
@@ -259,11 +280,25 @@ fun YuanyinMainShell(
             destination = selectedDestination,
             userMode = userMode,
             courseListUiState = courseListUiState,
+            courseDetailUiState = courseDetailUiState,
             onCoursesVisible = onCoursesVisible,
             onCourseClick = onCourseClick,
+            selectedCourseId = selectedCourseId,
+            onExpandedCourseClick = { courseId ->
+                selectedCourseId = courseId
+                onExpandedCourseClick(courseId)
+            },
+            onExpandedCourseRetry = onExpandedCourseRetry,
             newsListUiState = newsListUiState,
+            newsDetailUiState = newsDetailUiState,
             onNewsVisible = onNewsVisible,
             onNewsClick = onNewsClick,
+            selectedNewsId = selectedNewsId,
+            onExpandedNewsClick = { newsId ->
+                selectedNewsId = newsId
+                onExpandedNewsClick(newsId)
+            },
+            onExpandedNewsRetry = onExpandedNewsRetry,
             profileUiState = profileUiState,
             onProfileVisible = onProfileVisible,
             onProfileRetry = onProfileRetry,
@@ -282,11 +317,19 @@ private fun DestinationScreen(
     destination: TopLevelDestination,
     userMode: UserMode,
     courseListUiState: CourseListUiState?,
+    courseDetailUiState: CourseDetailUiState?,
     onCoursesVisible: () -> Unit,
     onCourseClick: (Int) -> Unit,
+    selectedCourseId: Int?,
+    onExpandedCourseClick: (Int) -> Unit,
+    onExpandedCourseRetry: (Int) -> Unit,
     newsListUiState: NewsListUiState?,
+    newsDetailUiState: NewsDetailUiState?,
     onNewsVisible: () -> Unit,
     onNewsClick: (Int) -> Unit,
+    selectedNewsId: Int?,
+    onExpandedNewsClick: (Int) -> Unit,
+    onExpandedNewsRetry: (Int) -> Unit,
     profileUiState: ProfileUiState?,
     onProfileVisible: () -> Unit,
     onProfileRetry: () -> Unit,
@@ -323,32 +366,83 @@ private fun DestinationScreen(
                     ),
             contentAlignment = Alignment.TopCenter,
         ) {
-            Box(
+            BoxWithConstraints(
                 modifier =
                     Modifier
                         .widthIn(max = YuanyinLayout.contentMaxWidth)
                         .fillMaxSize(),
             ) {
+                val useListDetail = maxWidth >= YuanyinLayout.listDetailMinWidth
                 when {
                     destination == TopLevelDestination.Courses && courseListUiState != null -> {
                         LaunchedEffect(Unit) {
                             onCoursesVisible()
                         }
-                        CourseListScreen(
-                            uiState = courseListUiState,
-                            onRetry = onCoursesVisible,
-                            onCourseClick = onCourseClick,
-                        )
+                        if (useListDetail && courseDetailUiState != null) {
+                            LaunchedEffect(
+                                courseListUiState.courses,
+                                selectedCourseId,
+                                courseDetailUiState.courseId,
+                            ) {
+                                resolveListDetailTarget(
+                                    availableIds = courseListUiState.courses.map { it.id },
+                                    selectedId = selectedCourseId,
+                                    loadedDetailId = courseDetailUiState.courseId,
+                                )?.let { targetId ->
+                                    onExpandedCourseClick(targetId)
+                                }
+                            }
+                            ExpandedCourseBrowser(
+                                listUiState = courseListUiState,
+                                detailUiState = courseDetailUiState,
+                                onListRetry = onCoursesVisible,
+                                onCourseClick = onExpandedCourseClick,
+                                onDetailRetry = {
+                                    selectedCourseId?.let(onExpandedCourseRetry)
+                                },
+                            )
+                        } else {
+                            CourseListScreen(
+                                uiState = courseListUiState,
+                                onRetry = onCoursesVisible,
+                                onCourseClick = onCourseClick,
+                            )
+                        }
                     }
                     destination == TopLevelDestination.News && newsListUiState != null -> {
                         LaunchedEffect(Unit) {
                             onNewsVisible()
                         }
-                        NewsListScreen(
-                            uiState = newsListUiState,
-                            onRetry = onNewsVisible,
-                            onNewsClick = onNewsClick,
-                        )
+                        if (useListDetail && newsDetailUiState != null) {
+                            LaunchedEffect(
+                                newsListUiState.news,
+                                selectedNewsId,
+                                newsDetailUiState.newsId,
+                            ) {
+                                resolveListDetailTarget(
+                                    availableIds = newsListUiState.news.map { it.id },
+                                    selectedId = selectedNewsId,
+                                    loadedDetailId = newsDetailUiState.newsId,
+                                )?.let { targetId ->
+                                    onExpandedNewsClick(targetId)
+                                }
+                            }
+                            ExpandedNewsBrowser(
+                                listUiState = newsListUiState,
+                                detailUiState = newsDetailUiState,
+                                onListRetry = onNewsVisible,
+                                onNewsClick = onExpandedNewsClick,
+                                onDetailRetry = {
+                                    selectedNewsId?.let(onExpandedNewsRetry)
+                                },
+                            )
+                        } else {
+                            NewsListScreen(
+                                uiState = newsListUiState,
+                                onRetry = onNewsVisible,
+                                onNewsClick = onNewsClick,
+                            )
+                        }
                     }
                     destination == TopLevelDestination.Profile && profileUiState != null -> {
                         LaunchedEffect(Unit) {
@@ -438,6 +532,15 @@ private fun SessionLoadingScreen() {
     ) {
         CircularProgressIndicator()
     }
+}
+
+internal fun resolveListDetailTarget(
+    availableIds: List<Int>,
+    selectedId: Int?,
+    loadedDetailId: Int?,
+): Int? {
+    val targetId = selectedId?.takeIf(availableIds::contains) ?: availableIds.firstOrNull()
+    return targetId?.takeIf { selectedId != it || loadedDetailId != it }
 }
 
 @Preview(name = "Compact phone", widthDp = 360, heightDp = 800, showBackground = true)

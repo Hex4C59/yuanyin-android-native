@@ -3,6 +3,8 @@ package com.yuanyin.children.core
 import android.content.Context
 import com.yuanyin.children.BuildConfig
 import com.yuanyin.children.R
+import com.yuanyin.children.auth.credentials.AndroidKeystoreRememberedCredentialsStorage
+import com.yuanyin.children.auth.credentials.RememberedCredentialsStorage
 import com.yuanyin.children.auth.data.AuthRepository
 import com.yuanyin.children.auth.data.DefaultAuthRepository
 import com.yuanyin.children.auth.session.AndroidKeystoreSessionStorage
@@ -120,6 +122,8 @@ class AppContainer(
 
     val backendHealthApi: BackendHealthApi = networkModule.backendHealthApi
     val authRepository: AuthRepository = DefaultAuthRepository(networkModule.authApi, sessionManager)
+    val rememberedCredentialsStorage: RememberedCredentialsStorage =
+        AndroidKeystoreRememberedCredentialsStorage(context)
     val courseRepository: CourseRepository = DefaultCourseRepository(networkModule.courseApi)
     val newsRepository: NewsRepository = DefaultNewsRepository(networkModule.newsApi)
     val profileRepository: ProfileRepository = DefaultProfileRepository(networkModule.profileApi)

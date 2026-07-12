@@ -3,6 +3,9 @@ package com.yuanyin.children.auth.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.yuanyin.children.auth.credentials.InMemoryRememberedCredentialsStorage
+import com.yuanyin.children.auth.credentials.RememberedCredentials
+import com.yuanyin.children.auth.credentials.RememberedCredentialsStorage
 import com.yuanyin.children.auth.data.AuthRepository
 import com.yuanyin.children.auth.data.AuthResult
 import com.yuanyin.children.auth.data.LogoutResult
@@ -12,16 +15,20 @@ import com.yuanyin.children.auth.data.RegistrationResult
 import com.yuanyin.children.auth.data.SessionRestoreResult
 import com.yuanyin.children.auth.model.UserMode
 import com.yuanyin.children.core.network.AppError
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class LoginUiState(
     val phoneNumber: String = "",
     val password: String = "",
     val isPasswordVisible: Boolean = false,
+    val rememberPassword: Boolean = false,
     val isRestoringSession: Boolean = true,
     val isSubmitting: Boolean = false,
     val isSigningOut: Boolean = false,
@@ -83,11 +90,28 @@ enum class RegistrationMessage {
 
 class LoginViewModel(
     private val authRepository: AuthRepository,
+    private val rememberedCredentialsStorage: RememberedCredentialsStorage =
+        InMemoryRememberedCredentialsStorage(),
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     private val mutableUiState = MutableStateFlow(LoginUiState())
+    private var loginFieldsEdited = false
     val uiState: StateFlow<LoginUiState> = mutableUiState.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            val remembered = readRememberedCredentials()
+            val state = mutableUiState.value
+            if (!loginFieldsEdited && !state.isAuthenticated && state.page == AuthPage.SignIn && remembered != null) {
+                mutableUiState.update {
+                    it.copy(
+                        phoneNumber = remembered.phoneNumber,
+                        password = remembered.password,
+                        rememberPassword = true,
+                    )
+                }
+            }
+        }
         viewModelScope.launch {
             when (val result = authRepository.restoreSession()) {
                 is SessionRestoreResult.Authenticated ->
@@ -97,6 +121,7 @@ class LoginViewModel(
                             isAuthenticated = true,
                             userId = result.userId,
                             userMode = result.userMode,
+                            password = "",
                         )
                     }
                 SessionRestoreResult.SignedOut ->
@@ -114,22 +139,29 @@ class LoginViewModel(
             authRepository.authenticatedUserId.collect { userId ->
                 val state = mutableUiState.value
                 if (!state.isRestoringSession && state.isAuthenticated && userId == null) {
-                    mutableUiState.value =
-                        LoginUiState(
-                            isRestoringSession = false,
-                            message = LoginMessage.SessionExpired,
-                        )
+                    mutableUiState.value = signedOutState(LoginMessage.SessionExpired)
                 }
             }
         }
     }
 
     fun updatePhoneNumber(value: String) {
+        loginFieldsEdited = true
         mutableUiState.update { it.copy(phoneNumber = value.filter(Char::isDigit), message = null) }
     }
 
     fun updatePassword(value: String) {
+        loginFieldsEdited = true
         mutableUiState.update { it.copy(password = value, message = null) }
+    }
+
+    fun updateRememberPassword(value: Boolean) {
+        mutableUiState.update { it.copy(rememberPassword = value, message = null) }
+        if (!value) {
+            viewModelScope.launch {
+                withContext(ioDispatcher) { rememberedCredentialsStorage.clear() }
+            }
+        }
     }
 
     fun togglePasswordVisibility() {
@@ -155,7 +187,6 @@ class LoginViewModel(
             it.copy(
                 page = AuthPage.SignIn,
                 phoneNumber = it.registration.phoneNumber,
-                password = "",
                 message = null,
                 isAgreementVisible = false,
             )
@@ -274,16 +305,30 @@ class LoginViewModel(
         mutableUiState.update { it.copy(isSubmitting = true, message = null) }
         viewModelScope.launch {
             when (val result = authRepository.signIn(state.phoneNumber, state.password)) {
-                is AuthResult.Success ->
+                is AuthResult.Success -> {
+                    val shouldRemember = mutableUiState.value.rememberPassword
+                    val remembered =
+                        withContext(ioDispatcher) {
+                            if (shouldRemember) {
+                                rememberedCredentialsStorage.write(
+                                    RememberedCredentials(state.phoneNumber, state.password),
+                                )
+                            } else {
+                                rememberedCredentialsStorage.clear()
+                                false
+                            }
+                        }
                     mutableUiState.update {
                         it.copy(
                             password = "",
+                            rememberPassword = shouldRemember && remembered,
                             isSubmitting = false,
                             isAuthenticated = true,
                             userId = result.userId,
                             userMode = result.userMode,
                         )
                     }
+                }
                 AuthResult.InvalidCredentials -> finishWith(LoginMessage.InvalidCredentials)
                 AuthResult.InvalidResponse -> finishWith(LoginMessage.InvalidResponse)
                 is AuthResult.Failure -> finishWith(result.error.toLoginMessage())
@@ -298,14 +343,8 @@ class LoginViewModel(
         viewModelScope.launch {
             val result = authRepository.logout()
             mutableUiState.value =
-                LoginUiState(
-                    isRestoringSession = false,
-                    message =
-                        if (result is LogoutResult.Failure) {
-                            LoginMessage.LogoutNotConfirmed
-                        } else {
-                            null
-                        },
+                signedOutState(
+                    if (result is LogoutResult.Failure) LoginMessage.LogoutNotConfirmed else null,
                 )
         }
     }
@@ -322,15 +361,33 @@ class LoginViewModel(
         mutableUiState.update { it.copy(registration = transform(it.registration)) }
     }
 
+    private suspend fun signedOutState(message: LoginMessage?): LoginUiState {
+        val remembered = readRememberedCredentials()
+        return LoginUiState(
+            isRestoringSession = false,
+            phoneNumber = remembered?.phoneNumber.orEmpty(),
+            password = remembered?.password.orEmpty(),
+            rememberPassword = remembered != null,
+            message = message,
+        )
+    }
+
+    private suspend fun readRememberedCredentials(): RememberedCredentials? =
+        withContext(ioDispatcher) { rememberedCredentialsStorage.read() }
+
     companion object {
         private val PHONE_PATTERN = Regex("^((13[0-9])|(14[57])|(15([0-3]|[5-9]))|(17[013678])|(18[0-9]))\\d{8}$")
         private val PASSWORD_PATTERN = Regex("^(?![0-9]+$)(?![a-zA-Z]+$)[0-9A-Za-z]{6,16}$")
         private val VERIFICATION_CODE_PATTERN = Regex("^[0-9]{6}$")
 
-        fun factory(authRepository: AuthRepository): ViewModelProvider.Factory =
+        fun factory(
+            authRepository: AuthRepository,
+            rememberedCredentialsStorage: RememberedCredentialsStorage,
+        ): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
-                override fun <T : ViewModel> create(modelClass: Class<T>): T = LoginViewModel(authRepository) as T
+                override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                    LoginViewModel(authRepository, rememberedCredentialsStorage) as T
             }
     }
 }

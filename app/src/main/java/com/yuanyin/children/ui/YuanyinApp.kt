@@ -164,6 +164,7 @@ fun YuanyinApp(
                     uiState = loginUiState,
                     onPhoneNumberChange = loginViewModel::updatePhoneNumber,
                     onPasswordChange = loginViewModel::updatePassword,
+                    onRememberPasswordChange = loginViewModel::updateRememberPassword,
                     onTogglePasswordVisibility = loginViewModel::togglePasswordVisibility,
                     onSignIn = loginViewModel::signIn,
                     onShowRegistration = loginViewModel::showRegistration,

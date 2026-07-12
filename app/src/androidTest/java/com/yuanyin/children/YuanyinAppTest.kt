@@ -124,9 +124,30 @@ class YuanyinAppTest {
         composeRule.onNodeWithText("账号密码登录").assertIsDisplayed()
         composeRule.onNodeWithText("请输入手机号码").assertIsDisplayed()
         composeRule.onNodeWithText("请输入密码").assertIsDisplayed()
+        composeRule.onNodeWithText("记住密码").assertIsDisplayed()
         composeRule.onNodeWithText("手机号码快速登录").assertDoesNotExist()
         composeRule.onNodeWithText("用户注册").assertIsDisplayed()
         composeRule.onNodeWithText("找回密码").assertDoesNotExist()
+    }
+
+    @Test
+    fun exposesAnExplicitRememberPasswordChoice() {
+        var remembered: Boolean? = null
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                LoginScreen(
+                    uiState = LoginUiState(isRestoringSession = false),
+                    onPhoneNumberChange = {},
+                    onPasswordChange = {},
+                    onRememberPasswordChange = { remembered = it },
+                    onTogglePasswordVisibility = {},
+                    onSignIn = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("记住密码选项").assertIsDisplayed().performClick()
+        assertEquals(true, remembered)
     }
 
     @Test

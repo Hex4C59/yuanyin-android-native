@@ -31,7 +31,9 @@ class MainActivity : ComponentActivity() {
         )
     }
     private val loginViewModel: LoginViewModel by viewModels {
-        LoginViewModel.factory((application as YuanyinApplication).appContainer.authRepository)
+        (application as YuanyinApplication).appContainer.let { container ->
+            LoginViewModel.factory(container.authRepository, container.rememberedCredentialsStorage)
+        }
     }
     private val courseViewModel: CourseViewModel by viewModels {
         CourseViewModel.factory((application as YuanyinApplication).appContainer.courseRepository)

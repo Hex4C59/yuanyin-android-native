@@ -1,5 +1,8 @@
 package com.yuanyin.children.auth.ui
 
+import com.yuanyin.children.auth.credentials.InMemoryRememberedCredentialsStorage
+import com.yuanyin.children.auth.credentials.RememberedCredentials
+import com.yuanyin.children.auth.credentials.RememberedCredentialsStorage
 import com.yuanyin.children.auth.data.AuthRepository
 import com.yuanyin.children.auth.data.AuthResult
 import com.yuanyin.children.auth.data.LogoutResult
@@ -30,13 +33,15 @@ import org.junit.Test
 class LoginViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private lateinit var repository: FakeAuthRepository
+    private lateinit var rememberedCredentialsStorage: InMemoryRememberedCredentialsStorage
     private lateinit var viewModel: LoginViewModel
 
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
         repository = FakeAuthRepository()
-        viewModel = LoginViewModel(repository)
+        rememberedCredentialsStorage = InMemoryRememberedCredentialsStorage()
+        viewModel = LoginViewModel(repository, rememberedCredentialsStorage, dispatcher)
     }
 
     @After
@@ -57,6 +62,96 @@ class LoginViewModelTest {
         assertEquals(LoginMessage.InvalidPassword, viewModel.uiState.value.message)
         assertEquals(0, repository.callCount)
     }
+
+    @Test
+    fun restoresRememberedCredentialsIntoTheSignedOutForm() =
+        runTest(dispatcher) {
+            val expected = RememberedCredentials("13800138000", "abc123")
+            rememberedCredentialsStorage.write(expected)
+            val restored = LoginViewModel(repository, rememberedCredentialsStorage, dispatcher)
+
+            advanceUntilIdle()
+
+            assertEquals(expected.phoneNumber, restored.uiState.value.phoneNumber)
+            assertEquals(expected.password, restored.uiState.value.password)
+            assertTrue(restored.uiState.value.rememberPassword)
+        }
+
+    @Test
+    fun savesOnlyAfterSuccessfulPasswordLoginAndNeverOverwritesOnFailure() =
+        runTest(dispatcher) {
+            repository.result = AuthResult.Success("1001", UserMode.Child)
+            viewModel.updatePhoneNumber("13800138000")
+            viewModel.updatePassword("abc123")
+            viewModel.updateRememberPassword(true)
+
+            viewModel.signIn()
+            advanceUntilIdle()
+
+            assertEquals(
+                RememberedCredentials("13800138000", "abc123"),
+                rememberedCredentialsStorage.read(),
+            )
+            assertEquals("", viewModel.uiState.value.password)
+            assertTrue(viewModel.uiState.value.rememberPassword)
+
+            val failedRepository = FakeAuthRepository().apply { result = AuthResult.InvalidCredentials }
+            val failedViewModel = LoginViewModel(failedRepository, rememberedCredentialsStorage, dispatcher)
+            advanceUntilIdle()
+            failedViewModel.updatePhoneNumber("13900139000")
+            failedViewModel.updatePassword("wrong1")
+            failedViewModel.signIn()
+            advanceUntilIdle()
+
+            assertEquals(LoginMessage.InvalidCredentials, failedViewModel.uiState.value.message)
+            assertEquals(
+                RememberedCredentials("13800138000", "abc123"),
+                rememberedCredentialsStorage.read(),
+            )
+        }
+
+    @Test
+    fun uncheckingClearsImmediatelyAndLogoutRestoresAnOptedInCredential() =
+        runTest(dispatcher) {
+            rememberedCredentialsStorage.write(RememberedCredentials("13800138000", "abc123"))
+            val restored = LoginViewModel(repository, rememberedCredentialsStorage, dispatcher)
+            advanceUntilIdle()
+            restored.updateRememberPassword(false)
+            advanceUntilIdle()
+            assertNull(rememberedCredentialsStorage.read())
+
+            rememberedCredentialsStorage.write(RememberedCredentials("13800138000", "abc123"))
+            repository.restoreResult = SessionRestoreResult.Authenticated("1001", UserMode.Child)
+            repository.setAuthenticatedUser("1001", UserMode.Child)
+            val authenticated = LoginViewModel(repository, rememberedCredentialsStorage, dispatcher)
+            advanceUntilIdle()
+            authenticated.logout()
+            advanceUntilIdle()
+
+            assertFalse(authenticated.uiState.value.isAuthenticated)
+            assertEquals("13800138000", authenticated.uiState.value.phoneNumber)
+            assertEquals("abc123", authenticated.uiState.value.password)
+            assertTrue(authenticated.uiState.value.rememberPassword)
+        }
+
+    @Test
+    fun degradesToNotRememberedWhenEncryptedStorageWriteFails() =
+        runTest(dispatcher) {
+            repository.result = AuthResult.Success("1001", UserMode.Child)
+            val failingStorage = FailingRememberedCredentialsStorage()
+            val failingViewModel = LoginViewModel(repository, failingStorage, dispatcher)
+            failingViewModel.updatePhoneNumber("13800138000")
+            failingViewModel.updatePassword("abc123")
+            failingViewModel.updateRememberPassword(true)
+
+            failingViewModel.signIn()
+            advanceUntilIdle()
+
+            assertTrue(failingViewModel.uiState.value.isAuthenticated)
+            assertFalse(failingViewModel.uiState.value.rememberPassword)
+            assertEquals("", failingViewModel.uiState.value.password)
+            assertEquals(1, failingStorage.writeCount)
+        }
 
     @Test
     fun validatesRegistrationBeforeCreatingAnAccount() {
@@ -102,6 +197,7 @@ class LoginViewModelTest {
             assertEquals("123456", repository.registrationRequest?.verificationCode)
             assertTrue(viewModel.uiState.value.isAuthenticated)
             assertEquals("1001", viewModel.uiState.value.userId)
+            assertNull(rememberedCredentialsStorage.read())
         }
 
     @Test
@@ -167,7 +263,12 @@ class LoginViewModelTest {
             restoringRepository.restoreResult =
                 SessionRestoreResult.Authenticated("1001", UserMode.Elder)
             restoringRepository.setAuthenticatedUser("1001", UserMode.Elder)
-            val restoringViewModel = LoginViewModel(restoringRepository)
+            val restoringViewModel =
+                LoginViewModel(
+                    restoringRepository,
+                    InMemoryRememberedCredentialsStorage(),
+                    dispatcher,
+                )
 
             assertTrue(restoringViewModel.uiState.value.isRestoringSession)
             advanceUntilIdle()
@@ -197,7 +298,12 @@ class LoginViewModelTest {
             logoutRepository.restoreResult =
                 SessionRestoreResult.Authenticated("1001", UserMode.Child)
             logoutRepository.setAuthenticatedUser("1001", UserMode.Child)
-            val logoutViewModel = LoginViewModel(logoutRepository)
+            val logoutViewModel =
+                LoginViewModel(
+                    logoutRepository,
+                    InMemoryRememberedCredentialsStorage(),
+                    dispatcher,
+                )
             advanceUntilIdle()
             logoutViewModel.logout()
             logoutViewModel.logout()
@@ -221,7 +327,12 @@ class LoginViewModelTest {
 
             cases.forEach { (result, expectedMessage) ->
                 val caseRepository = FakeAuthRepository().apply { this.result = result }
-                val caseViewModel = LoginViewModel(caseRepository)
+                val caseViewModel =
+                    LoginViewModel(
+                        caseRepository,
+                        InMemoryRememberedCredentialsStorage(),
+                        dispatcher,
+                    )
                 caseViewModel.updatePhoneNumber("13800138000")
                 caseViewModel.updatePassword("abc123")
                 caseViewModel.signIn()
@@ -252,6 +363,19 @@ class LoginViewModelTest {
             assertTrue(viewModel.uiState.value.isAuthenticated)
             assertEquals("", viewModel.uiState.value.password)
         }
+}
+
+private class FailingRememberedCredentialsStorage : RememberedCredentialsStorage {
+    var writeCount = 0
+
+    override fun read(): RememberedCredentials? = null
+
+    override fun write(credentials: RememberedCredentials): Boolean {
+        writeCount += 1
+        return false
+    }
+
+    override fun clear() = Unit
 }
 
 private class FakeAuthRepository : AuthRepository {

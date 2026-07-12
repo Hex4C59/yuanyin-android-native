@@ -50,6 +50,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -69,6 +71,7 @@ fun LoginScreen(
     uiState: LoginUiState,
     onPhoneNumberChange: (String) -> Unit,
     onPasswordChange: (String) -> Unit,
+    onRememberPasswordChange: (Boolean) -> Unit = {},
     onTogglePasswordVisibility: () -> Unit,
     onSignIn: () -> Unit,
     onShowRegistration: () -> Unit = {},
@@ -95,6 +98,7 @@ fun LoginScreen(
                     uiState = uiState,
                     onPhoneNumberChange = onPhoneNumberChange,
                     onPasswordChange = onPasswordChange,
+                    onRememberPasswordChange = onRememberPasswordChange,
                     onTogglePasswordVisibility = onTogglePasswordVisibility,
                     onSignIn = onSignIn,
                     onShowRegistration = onShowRegistration,
@@ -179,6 +183,7 @@ private fun LoginForm(
     uiState: LoginUiState,
     onPhoneNumberChange: (String) -> Unit,
     onPasswordChange: (String) -> Unit,
+    onRememberPasswordChange: (Boolean) -> Unit,
     onTogglePasswordVisibility: () -> Unit,
     onSignIn: () -> Unit,
     onShowRegistration: () -> Unit,
@@ -222,6 +227,18 @@ private fun LoginForm(
                 if (uiState.isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
             enabled = !uiState.isSubmitting,
         )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(
+                checked = uiState.rememberPassword,
+                onCheckedChange = onRememberPasswordChange,
+                modifier = Modifier.semantics { contentDescription = "记住密码选项" },
+                enabled = !uiState.isSubmitting,
+            )
+            Text("记住密码")
+        }
         uiState.message?.let {
             AuthMessage(it.displayText(), isError = it != LoginMessage.RegistrationComplete)
         }

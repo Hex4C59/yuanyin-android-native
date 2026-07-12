@@ -5,7 +5,7 @@
 | 领域 | Widget基线 | 原生目标 | 状态 | 证据/备注 |
 |---|---|---|---|---|
 | 启动 | onboarding -> login | 原生启动与会话分流 | VERIFIED | 无会话进入登录；有密文会话先经真实 `GET /user/{id}` 校验再进入主壳；进程强停恢复已通过 |
-| 登录 | 密码/短信/微信 | 账号密码认证与注册入口 | VERIFIED | 密码表单契约、校验、错误映射、5秒超时、离线、单次5xx重试和Compose UI通过；合成账号真实成功登录与HTTP 401错误密码均通过；短信登录和微信不在当前范围 |
+| 登录 | 密码/短信/微信/记住密码 | 账号密码认证、注册入口和Keystore密文记住密码 | VERIFIED | P2.1-P2.4密码登录与注册已通过；P2.5仅在成功登录后按用户选择以独立Keystore密文保存，启动/退出恢复、取消、失败不覆盖和损坏清理均通过；短信登录和微信不在当前范围；`evidence/p2/p2.5-remember-password-tablet.png` |
 | 用户注册 | 手机号、短信验证码、密码、角色、协议 | 内网固定开发码注册 | VERIFIED | P2.4按Widget页面迁移并原样复用完整协议；真实后端完成获取码、123456验证、child账号创建、密码登录、资料与头像补全及回读；不引入短信SDK、权限或供应商凭据；`evidence/p2/p2.4-registration-tablet.png` |
 | 主壳 | 训练/康复/课程/资讯/我的 | 自适应主导航 | VERIFIED | Compact底部导航、Medium/Expanded导航轨、平板横竖屏和388dp-1150dp自由窗口动态缩放通过；`evidence/p3/p3.1-phone.png`、`p3.4-tablet-freeform-compact.png` |
 | 版本模式 | `child`/儿童版、`elder`/老人版 | 会话用户类型单一状态源驱动 | VERIFIED | 真实合成child账号登录与强停恢复均显示儿童版；旧会话可从受保护用户响应补齐模式；拒绝adult/old等无效值；Widget无可见切换入口，原生不新增切换 |

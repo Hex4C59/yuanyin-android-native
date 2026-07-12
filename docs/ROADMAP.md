@@ -28,7 +28,7 @@
 
 ## P1 工程底座
 
-状态：`IN_PROGRESS`
+状态：`VERIFIED`
 
 - P1.1 `VERIFIED`：创建Gradle Kotlin DSL单模块工程、版本目录、Gradle Wrapper和可本地执行的 `verifyLocal`；暂不配置远程CI。
 - P1.2 `VERIFIED`：配置Debug、Staging和Release本地产物、严格内网地址注入及精确Network Security Config。
@@ -36,7 +36,7 @@
 - P1.4 `VERIFIED`：建立Retrofit/OkHttp网络层、错误模型、安全日志、kotlinx.serialization和MockWebServer测试工具。
 - P1.5 `VERIFIED`：建立静态检查、单测、模拟器仪器测试、依赖校验元数据和可重复构建，并复用当前Widget启动图标。
 - P1.6 `VERIFIED`：固定compile/target API 36和min API 31；Release仅含arm64-v8a，Debug/Staging额外含x86_64；三变体通过16 KB APK对齐检查，并在4 KB与16 KB API 35模拟器安装启动。
-- P1.7 `NOT_STARTED`：回迁用户指定的历史启动图标。当前原生 `drawable-nodpi/ic_launcher.png` 与当前Widget `icon/icon.png` 哈希相同，均为 `AU` 图标；目标改为平板已安装旧客户端 `com.yuanyin.children` 的蓝色 `SpeakNow/S` 图标。先以包内资源和桌面截图交叉提取原始图标及其自适应/传统资源形式、尺寸和哈希，再按同一形式生成原生各密度资源并更新Manifest引用；不得绘制近似图标、从截图裁切或修改旧客户端。验收覆盖Debug安装后的启动器显示、圆形/方形遮罩、平板桌面、启动画面、资源哈希/来源记录和三变体构建；旧Widget `AU` 图标仍保留为考证资源，不作为新目标。
+- P1.7 `VERIFIED`：从平板已安装旧客户端 `com.yuanyin.children` 的APK提取蓝色 `SpeakNow/S` 原始传统图标；原包没有adaptive icon或独立roundIcon，四密度资源按72/96/114/144 px及原始SHA-256字节写入原生工程。Manifest继续引用传统 `@drawable/ic_launcher`，不从截图裁切、不重绘或重采样。自动门禁锁定资源集合、尺寸、哈希、Manifest及三变体APK内解码像素；华为平板方圆角遮罩、Pixel圆形遮罩和Android 15启动画面均通过，新旧正式/Debug客户端并存且未修改旧包。旧Widget `AU` 图标仅保留为考证资源。
 
 退出条件：空壳应用在目标手机和平板启动；本地命令可重复构建和测试；本地交付配置不含真实密钥。远程CI在用户确定代码托管平台后另行加入路线图。
 

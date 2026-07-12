@@ -54,6 +54,8 @@ P1.4 网络栈锁定Retrofit 3.0.0、OkHttp/MockWebServer 4.12.0、kotlinx.seria
 
 P1.5 本地质量入口为 `qualityGate`，覆盖三变体构建与单测、Android Lint和ktlint；设备入口为 `verifyDevice`。2026-07-12 在 `yuanyin_phone_api35` 完成1个五入口Compose测试，0失败。依赖SHA-256清单位于 `gradle/verification-metadata.xml`；两次干净Release构建得到相同APK SHA-256：`9B94AB2C864FEEA42C555006438AF815A3CF24EE736F35D3EEB789EB42526287`。
 
+2026-07-13 P1.7从华为平板已安装正式包提取启动器资源。旧APK SHA-256为`4860AEF28E02C36D331B48D1C867AC927B647EABE6DF32B9F8AA5F85FC4D1209`，Manifest仅引用传统图标且无`roundIcon`；mdpi/hdpi/xhdpi/xxhdpi的`uz_icon.png`尺寸分别为72x72、96x96、114x114、144x144，SHA-256分别为`327A38111CC691A15F6191390A95F31B90F98C005DA999AD1B79C019377C2069`、`8AD005BC90A95CE3A01CE02DB424108A5C169CF8504398F4415D4ABE5E4B4C55`、`86DEA8276CFB3667DAB71E7B16587FAD3CC4EE63C89E123F6B393E6D4FD04D96`、`F09ACE69DC269F786D32BE0A63DC59D7D985F247A9C49D277425323AACC5FA50`。`verifyLauncherIcons`已接入`qualityGate`。华为平板同时显示旧正式包和新Debug包的相同SpeakNow图标；`yuanyin_phone_api35`验证Pixel圆形遮罩与Android 15系统启动页，公开证据位于`evidence/p1/p1.7-*.png`。
+
 P1.6 将 `verifyAndroidCompatibility` 接入 `qualityGate`：三变体固定min/target/compile SDK 31/36/36，Release只允许arm64-v8a，Debug/Staging只允许arm64-v8a和x86_64，并使用当前最高build-tools的 `zipalign -P 16` 检查APK。显式设备验证命令：
 
 ```powershell

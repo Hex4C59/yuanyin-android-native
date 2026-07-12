@@ -1,13 +1,13 @@
 # 迁移进度
 
-最后更新：2026-07-12
+最后更新：2026-07-13
 
 ## 当前状态
 
-- 当前阶段：P1工程底座重新打开P1.7；P3仍有平板导航轨、课程/资讯主从关系和历史资料兼容P3.5/P3.6/P3.7，P7听觉分辨与听觉辨识已关闭但其余训练、评估和康复继续进行。
-- 当前任务：P1.7历史`SpeakNow/S`启动图标回迁；从平板旧包提取原始资源并核验遮罩与启动画面，不从截图裁切或重绘近似图标。
+- 当前阶段：P1工程底座全部关闭；按路线图顺序返回P3，依次完成P3.5平板导航轨、P3.6课程/资讯主从关系和P3.7历史资料兼容，再继续后续P7任务。
+- 当前任务：P3.5修正平板/宽窗口导航轨视觉锚点，使五入口功能组贴近轨道底部并覆盖旋转和自由窗口。
 - 总体状态：`IN_PROGRESS`。
-- Android工程：P1工程底座已完成，P1.7待回迁用户指定的历史启动图标；P2认证/会话/注册/安全记住密码和P4资料编辑与设置已完成；P3主壳的业务流程已完成，P3.5待修正平板导航轨视觉锚点，P3.6待修正课程/资讯详情只在用户选择后出现，P3.7待兼容历史不完整资料；P7.3a/P7.3b两个非录音听觉模板已完成，康复仍是P7.5未迁移占位，不代表旧客户端无内容。
+- Android工程：P1工程底座与历史SpeakNow启动图标均已完成；P2认证/会话/注册/安全记住密码和P4资料编辑与设置已完成；P3.5待修正平板导航轨视觉锚点，P3.6待修正课程/资讯详情只在用户选择后出现，P3.7待兼容历史不完整资料；P7.3a/P7.3b两个非录音听觉模板已完成，康复仍是P7.5未迁移占位，不代表旧客户端无内容。
 - 当前阻塞：P5.4b2缺少目标手机、耳机和可控来电场景，只阻塞依赖真实录放的P7.2c；P7.2b已关闭。训练上传仍须单独建立不下发客户端Secret的安全路径。
 
 ## 已完成
@@ -42,6 +42,7 @@
 | 2026-07-12 | P1.4 | 建立Retrofit/OkHttp/serialization网络基础、JSESSIONID Cookie、错误映射和安全日志测试 | `app/src/main/java/com/yuanyin/children/core/`、`app/src/test/java/com/yuanyin/children/core/` |
 | 2026-07-12 | P1.5 | 建立ktlint/Lint/三变体测试/Compose模拟器测试/依赖校验/可复现构建门禁，并复用当前Widget启动图标 | `qualityGate`、`verifyDevice`、`gradle/verification-metadata.xml`、`evidence/p1/p1.5-emulator.png` |
 | 2026-07-12 | P1.6 | 固定64位ABI并建立SDK/ABI/16 KB APK与显式设备验证任务；4 KB和16 KB模拟器安装启动通过 | `verifyAndroidCompatibility`、`verifyDeviceCompatibility`、`tools/android/` |
+| 2026-07-13 | P1.7 | 从平板旧正式APK回迁四密度SpeakNow传统图标，锁定来源/哈希/打包像素并验证平板、Pixel圆形遮罩和Android 15启动页 | `verifyLauncherIcons`、`tools/android/Test-LauncherIcons.ps1`、`evidence/p1/p1.7-*.png` |
 | 2026-07-12 | P2.1 | 实现Widget风格账号密码登录、`passSignIn`表单契约、校验状态流和认证后主壳分流；合成账号真实内网登录通过 | `app/src/main/java/com/yuanyin/children/auth/`、`evidence/p2/`、`evidence/private/p2-generated-account/`（Git忽略） |
 | 2026-07-12 | P2.2 | 实现Keystore会话密文、启动校验、过期清理、并发一致性与真实后端退出；进程恢复和退出重启通过 | `app/src/main/java/com/yuanyin/children/auth/session/`、`evidence/p2/p2.2-logout.png` |
 | 2026-07-12 | P2.3 | 完成HTTP 401凭据失败、5秒超时、离线、未知响应、单次5xx重试和手工重试验收 | `AuthRepositoryTest`、`NetworkModuleTest`、`LoginViewModelTest`、`YuanyinAppTest` |
@@ -781,5 +782,20 @@
 风险：R-004和R-008对P7.3b已缓解；R-003训练上传、R-009外部中断及P7.3c-P7.5仍IN_PROGRESS；Debug双证书仅为本机开发环境约束，不等同正式签名恢复
 未完成：P1.7历史启动图标；P3.5/P3.6/P3.7平板与资料修正；P5.4b2目标手机/耳机/锁屏/来电；P7.2c录音上传、P7.3c-P7.3k、P7.4和P7.5
 下一步：执行P1.7，从平板旧正式包提取并核验SpeakNow/S原图及资源形式
+提交：见包含本记录的本地Git提交
+```
+
+```text
+日期：2026-07-13
+任务：P1.7
+修改：从平板已安装com.yuanyin.children正式APK提取四密度SpeakNow/S传统PNG，替换原生AU drawable-nodpi图标；保持Manifest的@drawable/ic_launcher且不新增adaptive/roundIcon；新增verifyLauncherIcons并接入qualityGate，锁定资源集合、尺寸、源字节哈希、Manifest契约和三变体APK解码像素；将历史资源的两项Lint例外限定到四个批准路径
+验证：旧APK SHA-256为4860AEF28E02C36D331B48D1C867AC927B647EABE6DF32B9F8AA5F85FC4D1209；四图尺寸72/96/114/144 px及SHA-256与旧包逐字节一致；qualityGate 175任务成功，三变体SDK/ABI/16 KB、Native白名单和启动图标验证通过，Release恢复为未签名APK；华为MRO-W00桌面同时显示旧正式包与新Debug包且图标一致，Pixel API35模拟器验证圆形蒙版，Android 15录屏捕获系统启动页后正常进入登录页；公开证据SHA-256分别为平板781551D78F8702A7F881E930E8864C5E84CB508E997E577C17CF6F6C20D2A0BB、Pixel圆形49F86E1D4CFCE3056876BD8D782EB2F0A2F57851C49F76F645AC9319033CB0F1、启动页DAE50E8E721DFF94CDCBBA7947552347D4AC68BF3F6420DB499E25D4630185F5
+清理：删除本节点私有旧APK副本、反编译资源、失败启动帧、录屏帧和设备临时文件；保留三张无敏感信息公开截图。旧正式客户端未修改或卸载，平板com.yuanyin.children.debug保持安装；旧Widget AU资源仍留在Widget工程作为考证且未修改Widget
+计划偏差：旧包不是现代统一dp或adaptive图标，而是四张不同dp尺寸的全不透明传统PNG；Android Lint因此报告IconLauncherShape和IconDipSize。华为平板没有screenrecord且启动过快，无法稳定捕获含图标的系统启动帧
+计划调整：为保持旧包原始字节，不重采样或虚构adaptive资源；用哈希/像素门禁约束后，只对四个具体资源路径窄豁免两项Lint。启动页与圆形遮罩改在Android 15 Pixel模拟器录屏验收，平板继续负责新旧并存和厂商方圆角遮罩
+决策：ADR-053由IN_PROGRESS关闭为VERIFIED；沿用旧包传统资源形式，不把当前Widget AU图标或截图裁切作为来源
+风险：R-019关闭；没有新增权限、SDK、域名、密钥或签名配置。历史全不透明图标在不同启动器上的系统遮罩已由华为和Pixel交叉验证
+未完成：P3.5/P3.6/P3.7；P5.4b2目标手机/耳机/锁屏/来电；P7.2c录音上传、P7.3c-P7.3k、P7.4和P7.5
+下一步：严格按路线图执行P3.5，先冻结导航轨底部功能组的窗口尺寸验收测试
 提交：见包含本记录的本地Git提交
 ```

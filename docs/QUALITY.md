@@ -23,6 +23,8 @@
 - 不引入未记录的权限、网络域名、后台任务或第三方 SDK。
 - 更新功能矩阵、进度与必要的决策或风险记录。
 
+`qualityGate`包含`verifyLauncherIcons`：历史启动图标只允许四个已批准密度PNG，校验源字节哈希、像素尺寸、传统Manifest契约及Debug/Staging/Release APK内解码像素。仅这四个哈希锁定资源允许对`IconLauncherShape`和`IconDipSize`作路径级Lint豁免。
+
 ## 设备与性能
 
 P1 建立设备与窗口矩阵，本地交付前至少覆盖最低 Android 版本手机、当前主流版本手机、业务平板横屏、Android 15+ 16 KB 环境，以及 Compact、Medium、Expanded、旋转和分屏。

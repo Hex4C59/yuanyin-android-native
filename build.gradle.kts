@@ -9,7 +9,27 @@ plugins {
 tasks.register("qualityGate") {
     group = "verification"
     description = "Runs repeatable builds, unit tests, Android Lint, and Kotlin style checks."
-    dependsOn("verifyAndroidCompatibility", "verifyNativeLibraries", ":app:lint", ":app:ktlintCheck")
+    dependsOn(
+        "verifyAndroidCompatibility",
+        "verifyLauncherIcons",
+        "verifyNativeLibraries",
+        ":app:lint",
+        ":app:ktlintCheck",
+    )
+}
+
+tasks.register<Exec>("verifyLauncherIcons") {
+    group = "verification"
+    description = "Verifies the historical launcher icon source files, manifest contract, and packaged bytes."
+    dependsOn("verifyLocal")
+    commandLine(
+        "powershell",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        layout.projectDirectory.file("tools/android/Test-LauncherIcons.ps1").asFile.absolutePath,
+    )
 }
 
 tasks.register<Exec>("verifyNativeLibraries") {

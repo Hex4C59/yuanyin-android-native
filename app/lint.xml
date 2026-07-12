@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <lint>
-    <!-- Preserve the current Widget launcher's exact square artwork for visual parity. -->
+    <!-- Preserve the old installed APK's exact traditional launcher resources. -->
     <issue id="IconLauncherShape">
-        <ignore path="src/main/res/drawable-nodpi/ic_launcher.png" />
+        <ignore regexp="src/main/res/drawable-(mdpi|hdpi|xhdpi|xxhdpi)/ic_launcher\.png" />
+    </issue>
+    <issue id="IconDipSize">
+        <ignore regexp="src/main/res/drawable-(mdpi|hdpi|xhdpi|xxhdpi)/ic_launcher\.png" />
     </issue>
 </lint>

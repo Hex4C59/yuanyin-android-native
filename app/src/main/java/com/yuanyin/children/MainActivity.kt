@@ -76,6 +76,7 @@ class MainActivity : ComponentActivity() {
                 profileViewModel,
                 historyViewModel,
                 settingsViewModel,
+                (application as YuanyinApplication).appContainer.authenticatedHttpClient,
             )
         }
     }

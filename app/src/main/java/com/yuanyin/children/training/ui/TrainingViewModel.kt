@@ -49,6 +49,7 @@ data class TrainingQuestionUiState(
     val question: TrainingQuestion? = null,
     val isEmpty: Boolean = false,
     val isCompleting: Boolean = false,
+    val identification: TrainingIdentificationUiState = TrainingIdentificationUiState(),
     val message: TrainingMessage? = null,
 )
 
@@ -57,6 +58,13 @@ data class TrainingPlaybackUiState(
     val isActive: Boolean = false,
     val isSequence: Boolean = false,
     val hasError: Boolean = false,
+)
+
+data class TrainingIdentificationUiState(
+    val isPromptPlaying: Boolean = false,
+    val isSelectionEnabled: Boolean = false,
+    val selectedOptionId: Int? = null,
+    val successFeedbackVideoUrl: String? = null,
 )
 
 enum class TrainingMessage {
@@ -84,6 +92,7 @@ class TrainingViewModel(
     private val restoredPageByStage = mutableMapOf<Int, Int>()
     private val playbackQueue = ArrayDeque<String>()
     private var sequencePlayback = false
+    private var activePlayback = ActiveTrainingPlayback.None
 
     val courseState: StateFlow<TrainingCourseUiState> = mutableCourseState.asStateFlow()
     val stageState: StateFlow<TrainingStageUiState> = mutableStageState.asStateFlow()
@@ -101,12 +110,14 @@ class TrainingViewModel(
                             state is AudioPlaybackState.Preparing ||
                                 state is AudioPlaybackState.Playing ||
                                 state is AudioPlaybackState.Paused,
-                        isSequence = sequencePlayback,
+                        isSequence = activePlayback.purpose == TrainingPlaybackPurpose.Sequence,
                         hasError = state is AudioPlaybackState.Failed,
                     )
                 if (state is AudioPlaybackState.Failed) {
                     playbackQueue.clear()
                     sequencePlayback = false
+                    handlePlaybackFinished(activePlayback)
+                    activePlayback = ActiveTrainingPlayback.None
                 }
             }
         }
@@ -114,11 +125,16 @@ class TrainingViewModel(
             audioPlayback.events.collect { event ->
                 when (event) {
                     is AudioPlaybackEvent.Completed -> {
-                        if (sequencePlayback) playNextQueuedAudio()
+                        val playback = activePlayback
+                        if (event.source == playback.source) {
+                            handlePlaybackFinished(playback)
+                        }
                     }
                     is AudioPlaybackEvent.Interrupted -> {
                         playbackQueue.clear()
                         sequencePlayback = false
+                        handlePlaybackFinished(activePlayback)
+                        activePlayback = ActiveTrainingPlayback.None
                     }
                 }
             }
@@ -241,7 +257,7 @@ class TrainingViewModel(
         playbackQueue.clear()
         sequencePlayback = false
         mutablePlaybackState.value = mutablePlaybackState.value.copy(isSequence = false)
-        playAudio(audioUrl)
+        playAudio(audioUrl, TrainingPlaybackPurpose.Choice)
     }
 
     fun toggleAuditorySequence() {
@@ -256,7 +272,38 @@ class TrainingViewModel(
         playbackQueue.addAll(urls.drop(1))
         sequencePlayback = true
         mutablePlaybackState.value = mutablePlaybackState.value.copy(isSequence = true)
-        playAudio(urls.first())
+        playAudio(urls.first(), TrainingPlaybackPurpose.Sequence)
+    }
+
+    fun toggleAuditoryIdentificationPrompt() {
+        val content = auditoryIdentificationContent() ?: return
+        if (activePlayback.purpose == TrainingPlaybackPurpose.IdentificationPrompt) {
+            stopPlayback()
+            return
+        }
+        stopPlayback()
+        mutableQuestionState.value =
+            mutableQuestionState.value.copy(identification = TrainingIdentificationUiState(isPromptPlaying = true))
+        playAudio(content.promptAudioUrl, TrainingPlaybackPurpose.IdentificationPrompt)
+    }
+
+    fun chooseAuditoryIdentification(optionId: Int) {
+        val content = auditoryIdentificationContent() ?: return
+        val interaction = mutableQuestionState.value.identification
+        if (!interaction.isSelectionEnabled || activePlayback != ActiveTrainingPlayback.None) return
+        val option = content.options.singleOrNull { it.id == optionId } ?: return
+        val isCorrect = option.isCorrect ?: return
+        val feedback = content.feedback ?: return
+        val media = if (isCorrect) feedback.success else feedback.failed
+        mutableQuestionState.value =
+            mutableQuestionState.value.copy(
+                identification =
+                    TrainingIdentificationUiState(
+                        selectedOptionId = option.id,
+                        successFeedbackVideoUrl = if (isCorrect) media.imageUrl else null,
+                    ),
+            )
+        playAudio(media.audioUrl, TrainingPlaybackPurpose.IdentificationFeedback)
     }
 
     fun completeAuditoryDiscrimination(userId: String) {
@@ -308,28 +355,75 @@ class TrainingViewModel(
         return state.question?.content as? TrainingQuestionContent.Choice
     }
 
-    private fun playAudio(url: String) {
+    private fun auditoryIdentificationContent(): TrainingQuestionContent.Choice? {
+        val state = mutableQuestionState.value
+        if (state.stage?.template != StageTemplate.AuditoryIdentification || state.isLoading) return null
+        return (state.question?.content as? TrainingQuestionContent.Choice)
+            ?.takeIf { it.promptAudioUrl.isNotBlank() && it.feedback != null }
+    }
+
+    private fun playAudio(
+        url: String,
+        purpose: TrainingPlaybackPurpose,
+    ) {
+        val source = AudioSource.Remote(url)
+        activePlayback = ActiveTrainingPlayback(source, purpose)
         viewModelScope.launch {
-            if (audioPlayback.play(AudioSource.Remote(url)) is AudioOperationResult.Failure) {
+            if (audioPlayback.play(source) is AudioOperationResult.Failure && activePlayback.source == source) {
                 playbackQueue.clear()
                 sequencePlayback = false
+                handlePlaybackFinished(activePlayback)
+                activePlayback = ActiveTrainingPlayback.None
             }
         }
     }
 
-    private suspend fun playNextQueuedAudio() {
+    private suspend fun handlePlaybackFinished(playback: ActiveTrainingPlayback) {
+        activePlayback = ActiveTrainingPlayback.None
+        when (playback.purpose) {
+            TrainingPlaybackPurpose.Sequence -> playNextQueuedAudio()
+            TrainingPlaybackPurpose.IdentificationPrompt ->
+                mutableQuestionState.value =
+                    mutableQuestionState.value.copy(
+                        identification = TrainingIdentificationUiState(isSelectionEnabled = true),
+                    )
+            TrainingPlaybackPurpose.IdentificationFeedback ->
+                mutableQuestionState.value =
+                    mutableQuestionState.value.copy(
+                        identification =
+                            mutableQuestionState.value.identification.copy(isSelectionEnabled = true),
+                    )
+            TrainingPlaybackPurpose.Choice,
+            TrainingPlaybackPurpose.None,
+            -> Unit
+        }
+    }
+
+    private fun playNextQueuedAudio() {
         val next = playbackQueue.removeFirstOrNull()
         if (next == null) {
             sequencePlayback = false
             mutablePlaybackState.value = TrainingPlaybackUiState()
         } else {
-            playAudio(next)
+            playAudio(next, TrainingPlaybackPurpose.Sequence)
         }
     }
 
     private fun stopPlayback() {
+        val playback = activePlayback
         playbackQueue.clear()
         sequencePlayback = false
+        activePlayback = ActiveTrainingPlayback.None
+        if (playback.purpose == TrainingPlaybackPurpose.IdentificationPrompt) {
+            mutableQuestionState.value =
+                mutableQuestionState.value.copy(identification = TrainingIdentificationUiState())
+        } else if (playback.purpose == TrainingPlaybackPurpose.IdentificationFeedback) {
+            mutableQuestionState.value =
+                mutableQuestionState.value.copy(
+                    identification =
+                        mutableQuestionState.value.identification.copy(isSelectionEnabled = true),
+                )
+        }
         mutablePlaybackState.value = TrainingPlaybackUiState()
         viewModelScope.launch { audioPlayback.stop() }
     }
@@ -392,6 +486,23 @@ class TrainingViewModel(
                 override fun <T : ViewModel> create(modelClass: Class<T>): T =
                     TrainingViewModel(repository, audioPlayback) as T
             }
+    }
+}
+
+private enum class TrainingPlaybackPurpose {
+    None,
+    Choice,
+    Sequence,
+    IdentificationPrompt,
+    IdentificationFeedback,
+}
+
+private data class ActiveTrainingPlayback(
+    val source: AudioSource? = null,
+    val purpose: TrainingPlaybackPurpose = TrainingPlaybackPurpose.None,
+) {
+    companion object {
+        val None = ActiveTrainingPlayback()
     }
 }
 

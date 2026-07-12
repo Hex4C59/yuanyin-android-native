@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -82,6 +83,7 @@ import com.yuanyin.children.training.ui.TrainingStageUiState
 import com.yuanyin.children.training.ui.TrainingViewModel
 import com.yuanyin.children.ui.theme.YuanyinTheme
 import kotlinx.serialization.Serializable
+import okhttp3.OkHttpClient
 
 private val LegacyLogoutCoral = Color(0xFFF96D73)
 private val LegacyShellBlue = Color(0xFF03A9F4)
@@ -141,48 +143,51 @@ fun YuanyinApp(
     profileViewModel: ProfileViewModel,
     historyViewModel: HistoryViewModel,
     settingsViewModel: SettingsViewModel,
+    authenticatedMediaHttpClient: OkHttpClient,
 ) {
     val loginUiState by loginViewModel.uiState.collectAsState()
     val userId = loginUiState.userId
     val userMode = loginUiState.userMode
 
-    YuanyinTheme {
-        when {
-            loginUiState.isRestoringSession -> SessionLoadingScreen()
-            loginUiState.isAuthenticated && userId != null && userMode != null ->
-                AuthenticatedApp(
-                    userId = userId,
-                    userMode = userMode,
-                    trainingViewModel = trainingViewModel,
-                    courseViewModel = courseViewModel,
-                    newsViewModel = newsViewModel,
-                    profileViewModel = profileViewModel,
-                    historyViewModel = historyViewModel,
-                    settingsViewModel = settingsViewModel,
-                    onLogout = loginViewModel::logout,
-                    isSigningOut = loginUiState.isSigningOut,
-                )
-            else ->
-                LoginScreen(
-                    uiState = loginUiState,
-                    onPhoneNumberChange = loginViewModel::updatePhoneNumber,
-                    onPasswordChange = loginViewModel::updatePassword,
-                    onRememberPasswordChange = loginViewModel::updateRememberPassword,
-                    onTogglePasswordVisibility = loginViewModel::togglePasswordVisibility,
-                    onSignIn = loginViewModel::signIn,
-                    onShowRegistration = loginViewModel::showRegistration,
-                    onShowSignIn = loginViewModel::showSignIn,
-                    onRegistrationPhoneChange = loginViewModel::updateRegistrationPhoneNumber,
-                    onRegistrationCodeChange = loginViewModel::updateRegistrationCode,
-                    onRegistrationPasswordChange = loginViewModel::updateRegistrationPassword,
-                    onRegistrationConfirmationChange = loginViewModel::updateRegistrationConfirmation,
-                    onRegistrationUserModeChange = loginViewModel::updateRegistrationUserMode,
-                    onRegistrationAgreementChange = loginViewModel::updateRegistrationAgreement,
-                    onRequestRegistrationCode = loginViewModel::requestRegistrationCode,
-                    onRegister = loginViewModel::register,
-                    onShowAgreement = loginViewModel::showAgreement,
-                    onHideAgreement = loginViewModel::hideAgreement,
-                )
+    CompositionLocalProvider(LocalAuthenticatedMediaHttpClient provides authenticatedMediaHttpClient) {
+        YuanyinTheme {
+            when {
+                loginUiState.isRestoringSession -> SessionLoadingScreen()
+                loginUiState.isAuthenticated && userId != null && userMode != null ->
+                    AuthenticatedApp(
+                        userId = userId,
+                        userMode = userMode,
+                        trainingViewModel = trainingViewModel,
+                        courseViewModel = courseViewModel,
+                        newsViewModel = newsViewModel,
+                        profileViewModel = profileViewModel,
+                        historyViewModel = historyViewModel,
+                        settingsViewModel = settingsViewModel,
+                        onLogout = loginViewModel::logout,
+                        isSigningOut = loginUiState.isSigningOut,
+                    )
+                else ->
+                    LoginScreen(
+                        uiState = loginUiState,
+                        onPhoneNumberChange = loginViewModel::updatePhoneNumber,
+                        onPasswordChange = loginViewModel::updatePassword,
+                        onRememberPasswordChange = loginViewModel::updateRememberPassword,
+                        onTogglePasswordVisibility = loginViewModel::togglePasswordVisibility,
+                        onSignIn = loginViewModel::signIn,
+                        onShowRegistration = loginViewModel::showRegistration,
+                        onShowSignIn = loginViewModel::showSignIn,
+                        onRegistrationPhoneChange = loginViewModel::updateRegistrationPhoneNumber,
+                        onRegistrationCodeChange = loginViewModel::updateRegistrationCode,
+                        onRegistrationPasswordChange = loginViewModel::updateRegistrationPassword,
+                        onRegistrationConfirmationChange = loginViewModel::updateRegistrationConfirmation,
+                        onRegistrationUserModeChange = loginViewModel::updateRegistrationUserMode,
+                        onRegistrationAgreementChange = loginViewModel::updateRegistrationAgreement,
+                        onRequestRegistrationCode = loginViewModel::requestRegistrationCode,
+                        onRegister = loginViewModel::register,
+                        onShowAgreement = loginViewModel::showAgreement,
+                        onHideAgreement = loginViewModel::hideAgreement,
+                    )
+            }
         }
     }
 }

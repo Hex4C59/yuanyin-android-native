@@ -59,6 +59,7 @@ import com.yuanyin.children.training.model.TrainingCourse
 import com.yuanyin.children.training.model.TrainingQuestionContent
 import com.yuanyin.children.training.model.TrainingStage
 import com.yuanyin.children.ui.InternalMediaImage
+import com.yuanyin.children.ui.InternalMediaVideo
 import com.yuanyin.children.ui.YuanyinLayout
 
 @Composable
@@ -81,6 +82,8 @@ fun TrainingCatalogScreen(
     onQuestionRetry: () -> Unit = {},
     onChoiceAudioClick: (String) -> Unit = {},
     onToggleSequence: () -> Unit = {},
+    onToggleIdentificationPrompt: () -> Unit = {},
+    onIdentificationChoice: (Int) -> Unit = {},
     onCompleteAuditoryDiscrimination: () -> Unit = {},
 ) {
     LaunchedEffect(Unit) { onCoursesVisible() }
@@ -94,6 +97,8 @@ fun TrainingCatalogScreen(
             onRetry = onQuestionRetry,
             onChoiceAudioClick = onChoiceAudioClick,
             onToggleSequence = onToggleSequence,
+            onToggleIdentificationPrompt = onToggleIdentificationPrompt,
+            onIdentificationChoice = onIdentificationChoice,
             onComplete = onCompleteAuditoryDiscrimination,
             modifier = modifier,
         )
@@ -329,16 +334,23 @@ private fun TrainingQuestionScreen(
     onRetry: () -> Unit,
     onChoiceAudioClick: (String) -> Unit,
     onToggleSequence: () -> Unit,
+    onToggleIdentificationPrompt: () -> Unit,
+    onIdentificationChoice: (Int) -> Unit,
     onComplete: () -> Unit,
     modifier: Modifier,
 ) {
     val stage = state.stage ?: return
     val isAuditoryDiscrimination = stage.template == StageTemplate.AuditoryDiscrimination
+    val isAuditoryIdentification = stage.template == StageTemplate.AuditoryIdentification
+    val isAuditoryChoice = isAuditoryDiscrimination || isAuditoryIdentification
     var showHelp by rememberSaveable(stage.id) {
-        mutableStateOf(isAuditoryDiscrimination && stage.learnedTimes == 0)
+        mutableStateOf(isAuditoryChoice && stage.learnedTimes == 0)
     }
     if (showHelp) {
-        AuditoryDiscriminationHelp(onDismiss = { showHelp = false })
+        AuditoryChoiceHelp(
+            isIdentification = isAuditoryIdentification,
+            onDismiss = { showHelp = false },
+        )
     }
     Column(
         modifier = modifier.fillMaxSize().widthIn(max = 840.dp),
@@ -359,7 +371,7 @@ private fun TrainingQuestionScreen(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (isAuditoryDiscrimination) {
+            if (isAuditoryChoice) {
                 IconButton(onClick = { showHelp = true }) {
                     Icon(Icons.Default.Info, contentDescription = "听觉分辨帮助")
                 }
@@ -380,6 +392,8 @@ private fun TrainingQuestionScreen(
                         enableChoicePlayback = isAuditoryDiscrimination,
                         activeAudioUrl = playbackState.activeUrl.takeIf { playbackState.isActive },
                         onChoiceAudioClick = onChoiceAudioClick,
+                        identification = state.identification,
+                        onIdentificationChoice = onIdentificationChoice,
                     )
                 state.message != null -> MessageState("训练题目加载失败。", onRetry, Modifier.fillMaxSize())
                 state.isEmpty -> MessageState("该题资源不存在。", onRetry, Modifier.fillMaxSize())
@@ -432,8 +446,20 @@ private fun TrainingQuestionScreen(
                     )
                 }
             }
+            if (isAuditoryIdentification) {
+                IconButton(
+                    onClick = onToggleIdentificationPrompt,
+                    enabled = !state.isLoading && !state.isCompleting && state.question != null,
+                ) {
+                    Icon(
+                        if (state.identification.isPromptPlaying) Icons.Default.Stop else Icons.Default.PlayArrow,
+                        contentDescription =
+                            if (state.identification.isPromptPlaying) "停止题干音" else "播放题干音",
+                    )
+                }
+            }
             Text("第 ${state.requestedPage} 题", style = MaterialTheme.typography.labelLarge)
-            if (isAuditoryDiscrimination && state.requestedPage == stage.totalParts) {
+            if (isAuditoryChoice && state.requestedPage == stage.totalParts) {
                 IconButton(
                     onClick = onComplete,
                     enabled = !state.isLoading && !state.isCompleting && state.question != null,
@@ -462,6 +488,8 @@ private fun QuestionContent(
     enableChoicePlayback: Boolean,
     activeAudioUrl: String?,
     onChoiceAudioClick: (String) -> Unit,
+    identification: TrainingIdentificationUiState,
+    onIdentificationChoice: (Int) -> Unit,
 ) {
     when (content) {
         is TrainingQuestionContent.Choice ->
@@ -473,10 +501,33 @@ private fun QuestionContent(
                 verticalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),
             ) {
                 items(content.options, key = { it.id }) { option ->
-                    val active = activeAudioUrl == option.audioUrl
+                    val isIdentification = content.feedback != null
+                    val active =
+                        if (isIdentification) {
+                            identification.selectedOptionId == option.id
+                        } else {
+                            activeAudioUrl == option.audioUrl
+                        }
+                    val feedbackVideo =
+                        identification.successFeedbackVideoUrl.takeIf {
+                            isIdentification && identification.selectedOptionId == option.id
+                        }
                     Card(
-                        onClick = { onChoiceAudioClick(option.audioUrl) },
-                        enabled = enableChoicePlayback && option.audioUrl.isNotBlank(),
+                        onClick = {
+                            if (isIdentification) {
+                                onIdentificationChoice(
+                                    option.id,
+                                )
+                            } else {
+                                onChoiceAudioClick(option.audioUrl)
+                            }
+                        },
+                        enabled =
+                            if (isIdentification) {
+                                identification.isSelectionEnabled
+                            } else {
+                                enableChoicePlayback && option.audioUrl.isNotBlank()
+                            },
                         shape = RoundedCornerShape(6.dp),
                         border =
                             if (active) {
@@ -486,11 +537,19 @@ private fun QuestionContent(
                             },
                     ) {
                         Box {
-                            InternalMediaImage(
-                                imageUrl = option.imageUrl,
-                                contentDescription = option.label,
-                                modifier = Modifier.fillMaxWidth().aspectRatio(1f),
-                            )
+                            if (feedbackVideo != null) {
+                                InternalMediaVideo(
+                                    videoUrl = feedbackVideo,
+                                    mediaDescription = "正确反馈动画",
+                                    modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                                )
+                            } else {
+                                InternalMediaImage(
+                                    imageUrl = option.imageUrl,
+                                    contentDescription = option.label,
+                                    modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                                )
+                            }
                             if (active) {
                                 Icon(
                                     Icons.AutoMirrored.Filled.VolumeUp,
@@ -545,14 +604,22 @@ private fun QuestionContent(
 }
 
 @Composable
-private fun AuditoryDiscriminationHelp(onDismiss: () -> Unit) {
+private fun AuditoryChoiceHelp(
+    isIdentification: Boolean,
+    onDismiss: () -> Unit,
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("帮助") },
         text = {
             Text(
-                "点击播放按钮可依次播放屏幕中两个字的示范音，也可以点击单张图片播放对应示范音。\n\n" +
-                    "学习后点击下一题继续；需要返回时点击上一题。最后一页点击完成即可结束本次学习。",
+                if (isIdentification) {
+                    "点击播放按钮将会播放一个字的录音，根据所听到的音频选择屏幕中出现的正确图片。选择正确时给予鼓励，错误时给予提示。\n\n" +
+                        "学习后点击下一题继续；需要返回时点击上一题。最后一页点击完成即可结束本次学习。"
+                } else {
+                    "点击播放按钮可依次播放屏幕中两个字的示范音，也可以点击单张图片播放对应示范音。\n\n" +
+                        "学习后点击下一题继续；需要返回时点击上一题。最后一页点击完成即可结束本次学习。"
+                },
             )
         },
         confirmButton = {

@@ -79,8 +79,8 @@ P4.1是后端安全上传能力的外部阻塞，不阻塞不依赖头像的P5/P
 
 状态：`IN_PROGRESS`
 
-- P5.1 `IN_PROGRESS`：定义 `AudioCapture`、`AudioPlayback`、`AudioFileStore`契约。
-- P5.2 `NOT_STARTED`：实现PCM录音、权限、音频焦点、中断、耳机和后台边界。
+- P5.1 `VERIFIED`：定义 `AudioCapture`、`AudioPlayback`、`AudioFileStore`契约，固定16 kHz、单声道、Signed 16-bit、Little Endian原始PCM和10秒上限。
+- P5.2 `IN_PROGRESS`：实现PCM录音、权限、音频焦点、中断、耳机和后台边界。
 - P5.3 `NOT_STARTED`：实现本地/网络播放、缓存、生命周期和错误恢复。
 - P5.4 `NOT_STARTED`：在目标设备验证采样率、声道、位深、文件头和时长。
 

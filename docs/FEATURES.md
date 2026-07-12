@@ -16,8 +16,8 @@
 | 评估记录 | 列表与结果 | 原生只读记录 | VERIFIED | 真实合成账号固定模板4返回400 `err_empty_eval_result`并精确映射“没有记录项”；其他400不吞掉，成功字段、分数、旋转恢复有测试；结果图表留P7；`evidence/p3/p3.3b-evaluation-empty.png` |
 | 设置 | 网络/推送/缓存/升级/关于/退出应用 | 仅Wi-Fi联网、缓存、关于和登录退出 | VERIFIED | Wi-Fi偏好持久化并在非Wi-Fi时于发包前阻断；真实缓存目录统计/确认/清理和Widget品牌关于页通过；P2.2登录退出已通过；不迁移推送、在线升级或“退出应用” |
 | 密码修改 | 短信验证码后调用 `forgetPassword` | 当前不提供 | VERIFIED | Widget没有当前密码换新密码契约；短信已由ADR-017排除，不复制依赖短信供应商的重置页 |
-| 音频播放 | `audioStreamer` | Media3/音频焦点 | NOT_STARTED |  |
-| PCM录音 | `audioRecorder` | AudioRecord | NOT_STARTED | 旧包装器按16kHz/单声道/16位处理，仍需真实录音核验 |
+| 音频播放 | `audioStreamer` | Media3/音频焦点 | IN_PROGRESS | P5.1播放状态、事件、错误和本地/网络来源契约通过；P5.3实现与设备验收未开始 |
+| PCM录音 | `audioRecorder` | AudioRecord | IN_PROGRESS | P5.1固定16kHz/单声道/Signed 16-bit/Little Endian原始PCM和10秒上限；P5.2实现与真实录音核验进行中 |
 | 静音检测 | `libdetecttone.isSilence` | NDK实现 | NOT_STARTED | 单一样本已固定，完整黄金矩阵缺失 |
 | 音高 | `ShowVoicePitch` | NDK实现 | NOT_STARTED | 单一样本已固定，完整黄金矩阵缺失 |
 | 音长 | `ShowToneDuration` | NDK实现 | NOT_STARTED | 单一样本已固定，完整黄金矩阵缺失 |

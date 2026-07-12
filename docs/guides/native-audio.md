@@ -31,6 +31,10 @@
 
 迁移前必须确认旧 `audioRecorder`输出的真实字节序和编码，不相信扩展名。目标接口至少显式声明：sample rate、channel count、PCM encoding、endianness、buffer size和输出容器。
 
+P5.1已冻结原生平台契约：16 kHz、单声道、Signed 16-bit、Little Endian、Raw PCM，默认录音上限10秒。`AudioCapture`只产出显式原始PCM，WAV封装和旧包装器的字节序变换属于后续独立转换步骤，不能由文件扩展名或调用场景隐式决定。
+
+当前Widget调查发现训练主流程写入 `fs://audio/test.pcm` 并在10秒停止；康复流程存在 `.wav`路径但未显式声明录音格式，旧转换包装器还会在写WAV前交换字节。P5.2必须用Android实际录音验证上述原生契约，P6再用黄金样本决定旧算法边界是否需要兼容变换。
+
 ## `libdetecttone`方案
 
 1. 将纯C++算法与JNI入口分离。

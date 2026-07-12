@@ -1,5 +1,7 @@
 package com.yuanyin.children
 
+import android.graphics.Bitmap
+import android.graphics.Color
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -42,8 +44,12 @@ import com.yuanyin.children.news.ui.NewsDetailUiState
 import com.yuanyin.children.news.ui.NewsListScreen
 import com.yuanyin.children.news.ui.NewsListUiState
 import com.yuanyin.children.news.ui.NewsMessage
+import com.yuanyin.children.profile.data.AvatarCrop
+import com.yuanyin.children.profile.data.AvatarDraft
 import com.yuanyin.children.profile.data.RegionNode
 import com.yuanyin.children.profile.model.UserProfile
+import com.yuanyin.children.profile.ui.AvatarDraftUiState
+import com.yuanyin.children.profile.ui.AvatarEditScreen
 import com.yuanyin.children.profile.ui.BirthdayEditScreen
 import com.yuanyin.children.profile.ui.BurdenTypeEditScreen
 import com.yuanyin.children.profile.ui.NicknameEditScreen
@@ -64,6 +70,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class YuanyinAppTest {
@@ -373,8 +380,9 @@ class YuanyinAppTest {
     }
 
     @Test
-    fun showsReadOnlyProfileDetailAndBack() {
+    fun showsEditableProfileFieldsAndBack() {
         var backClicks = 0
+        var avatarClicks = 0
         var nicknameClicks = 0
         var sexClicks = 0
         var burdenClicks = 0
@@ -386,6 +394,7 @@ class YuanyinAppTest {
                     uiState = ProfileUiState(userId = "1001", profile = sampleProfile()),
                     onBack = { backClicks += 1 },
                     onRetry = {},
+                    onAvatarClick = { avatarClicks += 1 },
                     onNicknameClick = { nicknameClicks += 1 },
                     onSexClick = { sexClicks += 1 },
                     onBurdenTypeClick = { burdenClicks += 1 },
@@ -396,6 +405,7 @@ class YuanyinAppTest {
         }
 
         composeRule.onNodeWithText("个人资料").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("头像").performClick()
         composeRule.onNodeWithText("昵称").assertIsDisplayed().performClick()
         composeRule.onNodeWithText("测试儿童").assertIsDisplayed()
         composeRule.onNodeWithText("病种").assertIsDisplayed().performClick()
@@ -406,11 +416,46 @@ class YuanyinAppTest {
         composeRule.onNodeWithText("地域").performClick()
         composeRule.onNodeWithContentDescription("返回").performClick()
         assertEquals(1, backClicks)
+        assertEquals(1, avatarClicks)
         assertEquals(1, nicknameClicks)
         assertEquals(1, sexClicks)
         assertEquals(1, burdenClicks)
         assertEquals(1, birthdayClicks)
         assertEquals(1, provinceClicks)
+    }
+
+    @Test
+    fun avatarCropScreenProducesBoundedCrop() {
+        val source = File(composeRule.activity.cacheDir, "avatar-ui-test.jpg")
+        Bitmap.createBitmap(800, 400, Bitmap.Config.ARGB_8888).also { bitmap ->
+            bitmap.eraseColor(Color.CYAN)
+            source.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+            bitmap.recycle()
+        }
+        var savedCrop: AvatarCrop? = null
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                AvatarEditScreen(
+                    currentAvatarUrl = "",
+                    draftUiState = AvatarDraftUiState(draft = AvatarDraft(source.absolutePath, 800, 400)),
+                    editUiState = ProfileEditUiState(),
+                    onBack = {},
+                    onImageSelected = {},
+                    onSave = { savedCrop = it },
+                    onSaved = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("设置头像").assertIsDisplayed()
+        composeRule.onNodeWithText("重新选择").assertIsDisplayed()
+        composeRule.onNodeWithText("保存").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(0.5f, savedCrop?.centerX)
+        assertEquals(0.5f, savedCrop?.centerY)
+        assertEquals(1f, savedCrop?.visibleFraction)
+        source.delete()
     }
 
     @Test

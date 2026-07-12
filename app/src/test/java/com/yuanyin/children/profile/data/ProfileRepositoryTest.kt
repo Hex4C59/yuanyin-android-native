@@ -4,6 +4,8 @@ import com.yuanyin.children.core.network.AppError
 import com.yuanyin.children.profile.model.UserProfile
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
+import okhttp3.MultipartBody
+import okhttp3.RequestBody
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -152,6 +154,42 @@ class ProfileRepositoryTest {
             )
             assertEquals(1, api.updateCalls)
         }
+
+    @Test
+    fun uploadsJpegAndVerifiesNormalizedInternalAvatar() =
+        runTest {
+            val api = FakeProfileApi()
+            api.response = ProfileResponse("success", 1001, "小元")
+            api.avatarUploadResponse =
+                AvatarUploadResponse(
+                    "success",
+                    "ok",
+                    "/lansys/local-media/user-generated/avatar/1001/avatar-test.jpg",
+                )
+            val repository = DefaultProfileRepository(api)
+            val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 1, 0xFF.toByte(), 0xD9.toByte())
+
+            val result = repository.updateAvatar("1001", jpeg) as ProfileUpdateResult.Success
+
+            assertEquals(
+                "http://10.10.16.135:5000/lansys/local-media/user-generated/avatar/1001/avatar-test.jpg",
+                result.profile.avatarUrl,
+            )
+            assertEquals(1, api.avatarUploadCalls)
+        }
+
+    @Test
+    fun rejectsInvalidAvatarBeforeUpload() =
+        runTest {
+            val api = FakeProfileApi()
+            val repository = DefaultProfileRepository(api)
+
+            assertEquals(ProfileUpdateResult.InvalidInput, repository.updateAvatar("1001", byteArrayOf(1, 2, 3)))
+            assertEquals(ProfileUpdateResult.InvalidInput, repository.updateAvatar("bad", validJpeg()))
+            assertEquals(0, api.avatarUploadCalls)
+        }
+
+    private fun validJpeg() = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xD9.toByte())
 }
 
 private class FakeProfileApi(
@@ -169,6 +207,8 @@ private class FakeProfileApi(
     var burdenType: String? = null
     var birthday: String? = null
     var province: String? = null
+    var avatarUploadResponse = AvatarUploadResponse("success", "ok", "/lansys/local-media/avatar.jpg")
+    var avatarUploadCalls = 0
 
     override suspend fun getProfile(userId: String): ProfileResponse {
         callCount += 1
@@ -204,5 +244,16 @@ private class FakeProfileApi(
                 )
         }
         return updateResponse
+    }
+
+    override suspend fun uploadAvatar(
+        userId: RequestBody,
+        file: MultipartBody.Part,
+    ): AvatarUploadResponse {
+        avatarUploadCalls += 1
+        if (reflectUpdates && avatarUploadResponse.result == "success") {
+            response = response.copy(avatar = avatarUploadResponse.avatar)
+        }
+        return avatarUploadResponse
     }
 }

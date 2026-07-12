@@ -40,7 +40,11 @@ class MainActivity : ComponentActivity() {
     }
     private val profileViewModel: ProfileViewModel by viewModels {
         (application as YuanyinApplication).appContainer.let { container ->
-            ProfileViewModel.factory(container.profileRepository, container.regionRepository)
+            ProfileViewModel.factory(
+                container.profileRepository,
+                container.regionRepository,
+                container.avatarImageProcessor,
+            )
         }
     }
     private val historyViewModel: HistoryViewModel by viewModels {

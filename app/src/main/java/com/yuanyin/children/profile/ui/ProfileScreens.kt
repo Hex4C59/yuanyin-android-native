@@ -187,6 +187,7 @@ fun ProfileDetailScreen(
     uiState: ProfileUiState,
     onBack: () -> Unit,
     onRetry: () -> Unit,
+    onAvatarClick: () -> Unit = {},
     onNicknameClick: () -> Unit = {},
     onSexClick: () -> Unit = {},
     onBurdenTypeClick: () -> Unit = {},
@@ -222,6 +223,7 @@ fun ProfileDetailScreen(
                     uiState.profile != null ->
                         ProfileDetailContent(
                             profile = uiState.profile,
+                            onAvatarClick = onAvatarClick,
                             onNicknameClick = onNicknameClick,
                             onSexClick = onSexClick,
                             onBurdenTypeClick = onBurdenTypeClick,
@@ -237,6 +239,7 @@ fun ProfileDetailScreen(
 @Composable
 private fun ProfileDetailContent(
     profile: UserProfile,
+    onAvatarClick: () -> Unit,
     onNicknameClick: () -> Unit,
     onSexClick: () -> Unit,
     onBurdenTypeClick: () -> Unit,
@@ -245,7 +248,7 @@ private fun ProfileDetailContent(
 ) {
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 18.dp)) {
         Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-            ProfileAvatar(profile, Modifier.size(92.dp))
+            ProfileAvatar(profile, Modifier.size(92.dp).clickable(onClick = onAvatarClick))
         }
         EditableProfileField("昵称", profile.name, onNicknameClick)
         EditableProfileField("病种", profile.burdenType, onBurdenTypeClick)

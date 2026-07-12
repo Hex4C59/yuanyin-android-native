@@ -1,6 +1,10 @@
 package com.yuanyin.children.profile.ui
 
 import com.yuanyin.children.core.network.AppError
+import com.yuanyin.children.profile.data.AvatarCrop
+import com.yuanyin.children.profile.data.AvatarDraft
+import com.yuanyin.children.profile.data.AvatarImageProcessor
+import com.yuanyin.children.profile.data.AvatarImageResult
 import com.yuanyin.children.profile.data.ProfileRepository
 import com.yuanyin.children.profile.data.ProfileResult
 import com.yuanyin.children.profile.data.ProfileUpdateResult
@@ -25,12 +29,14 @@ class ProfileViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private lateinit var repository: FakeProfileRepository
     private lateinit var regionRepository: FakeRegionRepository
+    private lateinit var avatarProcessor: FakeAvatarImageProcessor
 
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
         repository = FakeProfileRepository()
         regionRepository = FakeRegionRepository()
+        avatarProcessor = FakeAvatarImageProcessor()
     }
 
     @After
@@ -43,7 +49,7 @@ class ProfileViewModelTest {
         runTest(dispatcher) {
             val profile = UserProfile(1001, "小元", "", "", "男", "广东", "2018-06-01", "")
             repository.result = ProfileResult.Success(profile)
-            val viewModel = ProfileViewModel(repository, regionRepository)
+            val viewModel = ProfileViewModel(repository, regionRepository, avatarProcessor)
 
             viewModel.loadProfile("1001")
             viewModel.loadProfile("1001")
@@ -59,7 +65,7 @@ class ProfileViewModelTest {
     @Test
     fun mapsProfileFailures() =
         runTest(dispatcher) {
-            val viewModel = ProfileViewModel(repository, regionRepository)
+            val viewModel = ProfileViewModel(repository, regionRepository, avatarProcessor)
             repository.result = ProfileResult.Failure(AppError.Offline)
             viewModel.loadProfile("1001")
             advanceUntilIdle()
@@ -76,7 +82,7 @@ class ProfileViewModelTest {
         runTest(dispatcher) {
             val profile = UserProfile(1001, "新昵称", "", "", "女", "广东", "2018", "无")
             repository.updateResult = ProfileUpdateResult.Success(profile)
-            val viewModel = ProfileViewModel(repository, regionRepository)
+            val viewModel = ProfileViewModel(repository, regionRepository, avatarProcessor)
 
             viewModel.updateNickname("1001", "新昵称")
             viewModel.updateNickname("1001", "重复点击")
@@ -92,7 +98,7 @@ class ProfileViewModelTest {
     @Test
     fun mapsEditValidationAndNetworkFailures() =
         runTest(dispatcher) {
-            val viewModel = ProfileViewModel(repository, regionRepository)
+            val viewModel = ProfileViewModel(repository, regionRepository, avatarProcessor)
             repository.updateResult = ProfileUpdateResult.InvalidInput
             viewModel.updateSex("1001", "bad")
             advanceUntilIdle()
@@ -109,7 +115,7 @@ class ProfileViewModelTest {
         runTest(dispatcher) {
             val province = RegionNode("广东省", listOf(RegionNode("深圳市", listOf(RegionNode("南山区")))))
             regionRepository.result = RegionResult.Success(listOf(province))
-            val viewModel = ProfileViewModel(repository, regionRepository)
+            val viewModel = ProfileViewModel(repository, regionRepository, avatarProcessor)
 
             viewModel.loadRegions()
             viewModel.loadRegions()
@@ -122,6 +128,25 @@ class ProfileViewModelTest {
             advanceUntilIdle()
             assertEquals(RegionUiState(isInvalid = true), viewModel.regionUiState.value)
         }
+
+    @Test
+    fun preparesCropsAndUploadsAvatar() =
+        runTest(dispatcher) {
+            val profile = UserProfile(1001, "小元", "", "http://10.10.16.135/avatar.jpg", "男", "", "", "")
+            repository.updateResult = ProfileUpdateResult.Success(profile)
+            val viewModel = ProfileViewModel(repository, regionRepository, avatarProcessor)
+
+            viewModel.prepareAvatar("content://picker/avatar")
+            advanceUntilIdle()
+            assertEquals(avatarProcessor.draft, viewModel.avatarDraftUiState.value.draft)
+
+            viewModel.updateAvatar("1001", AvatarCrop(0.5f, 0.5f, 1f))
+            advanceUntilIdle()
+
+            assertEquals(ProfileEditUiState(isSaved = true), viewModel.editUiState.value)
+            assertEquals(1, repository.updateCalls)
+            assertEquals(avatarProcessor.jpeg.toList(), repository.avatarBytes?.toList())
+        }
 }
 
 private class FakeProfileRepository : ProfileRepository {
@@ -129,6 +154,7 @@ private class FakeProfileRepository : ProfileRepository {
     var updateResult: ProfileUpdateResult = ProfileUpdateResult.InvalidResponse
     var callCount = 0
     var updateCalls = 0
+    var avatarBytes: ByteArray? = null
 
     override suspend fun getProfile(userId: String): ProfileResult {
         callCount += 1
@@ -160,10 +186,32 @@ private class FakeProfileRepository : ProfileRepository {
         province: String,
     ): ProfileUpdateResult = nextUpdate()
 
+    override suspend fun updateAvatar(
+        userId: String,
+        jpeg: ByteArray,
+    ): ProfileUpdateResult {
+        avatarBytes = jpeg
+        return nextUpdate()
+    }
+
     private fun nextUpdate(): ProfileUpdateResult {
         updateCalls += 1
         return updateResult
     }
+}
+
+private class FakeAvatarImageProcessor : AvatarImageProcessor {
+    val draft = AvatarDraft("/cache/avatar.jpg", 800, 600)
+    val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xD9.toByte())
+
+    override suspend fun prepare(uri: String): AvatarImageResult<AvatarDraft> = AvatarImageResult.Success(draft)
+
+    override suspend fun crop(
+        draft: AvatarDraft,
+        crop: AvatarCrop,
+    ): AvatarImageResult<ByteArray> = AvatarImageResult.Success(jpeg)
+
+    override suspend fun delete(draft: AvatarDraft) = Unit
 }
 
 private class FakeRegionRepository : RegionRepository {

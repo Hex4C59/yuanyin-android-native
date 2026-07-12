@@ -4,6 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.yuanyin.children.core.network.AppError
+import com.yuanyin.children.profile.data.AvatarCrop
+import com.yuanyin.children.profile.data.AvatarDraft
+import com.yuanyin.children.profile.data.AvatarImageProcessor
+import com.yuanyin.children.profile.data.AvatarImageResult
 import com.yuanyin.children.profile.data.ProfileRepository
 import com.yuanyin.children.profile.data.ProfileResult
 import com.yuanyin.children.profile.data.ProfileUpdateResult
@@ -30,6 +34,12 @@ data class ProfileEditUiState(
     val message: ProfileEditMessage? = null,
 )
 
+data class AvatarDraftUiState(
+    val isPreparing: Boolean = false,
+    val draft: AvatarDraft? = null,
+    val message: AvatarDraftMessage? = null,
+)
+
 data class RegionUiState(
     val isLoading: Boolean = false,
     val provinces: List<RegionNode> = emptyList(),
@@ -51,19 +61,28 @@ enum class ProfileEditMessage {
     Unexpected,
 }
 
+enum class AvatarDraftMessage {
+    InvalidImage,
+    FileFailure,
+}
+
 class ProfileViewModel(
     private val profileRepository: ProfileRepository,
     private val regionRepository: RegionRepository,
+    private val avatarImageProcessor: AvatarImageProcessor,
 ) : ViewModel() {
     private val mutableUiState = MutableStateFlow(ProfileUiState())
     private val mutableEditUiState = MutableStateFlow(ProfileEditUiState())
     private val mutableRegionUiState = MutableStateFlow(RegionUiState())
+    private val mutableAvatarDraftUiState = MutableStateFlow(AvatarDraftUiState())
     private var loadJob: Job? = null
     private var updateJob: Job? = null
     private var regionJob: Job? = null
+    private var avatarJob: Job? = null
     val uiState: StateFlow<ProfileUiState> = mutableUiState.asStateFlow()
     val editUiState: StateFlow<ProfileEditUiState> = mutableEditUiState.asStateFlow()
     val regionUiState: StateFlow<RegionUiState> = mutableRegionUiState.asStateFlow()
+    val avatarDraftUiState: StateFlow<AvatarDraftUiState> = mutableAvatarDraftUiState.asStateFlow()
 
     fun loadProfile(
         userId: String,
@@ -133,6 +152,47 @@ class ProfileViewModel(
         saveProfile { profileRepository.updateProvince(userId, province) }
     }
 
+    fun prepareAvatar(uri: String) {
+        if (mutableEditUiState.value.isSaving) return
+        avatarJob?.cancel()
+        val previous = mutableAvatarDraftUiState.value.draft
+        mutableAvatarDraftUiState.value = AvatarDraftUiState(isPreparing = true)
+        avatarJob =
+            viewModelScope.launch {
+                previous?.let { avatarImageProcessor.delete(it) }
+                mutableAvatarDraftUiState.value =
+                    when (val result = avatarImageProcessor.prepare(uri)) {
+                        is AvatarImageResult.Success -> AvatarDraftUiState(draft = result.value)
+                        AvatarImageResult.InvalidImage ->
+                            AvatarDraftUiState(message = AvatarDraftMessage.InvalidImage)
+                        AvatarImageResult.FileFailure ->
+                            AvatarDraftUiState(message = AvatarDraftMessage.FileFailure)
+                    }
+            }
+    }
+
+    fun updateAvatar(
+        userId: String,
+        crop: AvatarCrop,
+    ) {
+        val draft = mutableAvatarDraftUiState.value.draft ?: return
+        saveProfile {
+            when (val result = avatarImageProcessor.crop(draft, crop)) {
+                is AvatarImageResult.Success -> profileRepository.updateAvatar(userId, result.value)
+                AvatarImageResult.InvalidImage,
+                AvatarImageResult.FileFailure,
+                -> ProfileUpdateResult.InvalidInput
+            }
+        }
+    }
+
+    fun discardAvatarDraft() {
+        avatarJob?.cancel()
+        val draft = mutableAvatarDraftUiState.value.draft
+        mutableAvatarDraftUiState.value = AvatarDraftUiState()
+        if (draft != null) viewModelScope.launch { avatarImageProcessor.delete(draft) }
+    }
+
     fun loadRegions(force: Boolean = false) {
         if (!force && (regionJob?.isActive == true || mutableRegionUiState.value.provinces.isNotEmpty())) return
         regionJob?.cancel()
@@ -177,11 +237,12 @@ class ProfileViewModel(
         fun factory(
             profileRepository: ProfileRepository,
             regionRepository: RegionRepository,
+            avatarImageProcessor: AvatarImageProcessor,
         ): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                    ProfileViewModel(profileRepository, regionRepository) as T
+                    ProfileViewModel(profileRepository, regionRepository, avatarImageProcessor) as T
             }
     }
 }

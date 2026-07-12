@@ -11,7 +11,7 @@
 | 课程 | 列表/详情/购买 | 课程列表与详情 | VERIFIED | 真实child账号加载56门课程、内网封面和详情成功；Compact全屏详情、Medium三列网格、Expanded双栏与选中项恢复通过；只读展示价格，不迁移购买或支付；`evidence/p3/p3.4-phone-compact-course.png`、`p3.4-tablet-course-list-detail.png`、`p3.4-tablet-portrait-course.png` |
 | 资讯 | 列表/详情/帮助 | 原生列表-详情 | VERIFIED | 真实 `newsID=0` 资讯、7张内网图、长正文、帮助和二维码通过；Compact全屏详情与Expanded列表-详情双栏通过；`evidence/p3/p3.2b-news-detail.png`、`p3.4-tablet-news-list-detail.png` |
 | 个人资料查看 | 查看头像、昵称、病种、性别、生日、地域 | 原生只读资料 | VERIFIED | 真实合成child账号资料GET成功；默认头像原样复用；加载/错误/超时/重试、严格内网头像和只读返回导航有测试；`evidence/p3/p3.3a-profile-home.png`、`p3.3a-profile-detail.png` |
-| 个人资料编辑 | 头像、昵称、病种、性别、生日、地域修改 | 原生资料编辑 | BLOCKED | P4.2a昵称/性别/病种与P4.2b生日/地域均通过真实内网更新、回读、幂等和恢复验收，证据见 `evidence/p4/`；仅P4.1头像因缺安全上传端点保持BLOCKED |
+| 个人资料编辑 | 头像、昵称、病种、性别、生日、地域修改 | 原生资料编辑 | VERIFIED | P4.1头像与P4.2a/P4.2b普通资料均通过真实内网更新和回读；头像在华为平板完成选图、裁剪、上传和强停恢复，证据见 `evidence/p4/` |
 | 学习记录 | 列表与训练入口 | 原生只读记录 | VERIFIED | 真实合成账号 `POST /user/trainingHistory` 返回200空数组并显示“没有记录项”；成功/空/错/超时/重试和字段映射有测试；记录不进入P7训练；`evidence/p3/p3.3b-learning-empty.png` |
 | 评估记录 | 列表与结果 | 原生只读记录 | VERIFIED | 真实合成账号固定模板4返回400 `err_empty_eval_result`并精确映射“没有记录项”；其他400不吞掉，成功字段、分数、旋转恢复有测试；结果图表留P7；`evidence/p3/p3.3b-evaluation-empty.png` |
 | 设置 | 网络/推送/缓存/升级/关于/退出应用 | 仅Wi-Fi联网、缓存、关于和登录退出 | VERIFIED | Wi-Fi偏好持久化并在非Wi-Fi时于发包前阻断；真实缓存目录统计/确认/清理和Widget品牌关于页通过；P2.2登录退出已通过；不迁移推送、在线升级或“退出应用” |
@@ -27,9 +27,9 @@
 | 训练模板 | 动态 `stageEnName` | 显式模板注册表 | NOT_STARTED | 逐模板验收 |
 | 评估模板 | 动态模板 | 显式模板注册表 | NOT_STARTED | 逐模板验收 |
 | 元音康复 | a/o/e/i/u/v | 原生媒体+录音+AI结果 | NOT_STARTED | 旧流程调用 `covertToMp3` 却写入 `.wav` 路径；P7.5先冻结AI上传格式，再实现必要转码、等待态与失败恢复 |
-| 头像裁剪 | `imageCrop`+旧七牛模块/本地路径 | Photo Picker+裁剪+安全上传 | BLOCKED | Java后端无上传代理或短期token，只接受最终URL；禁止复制旧Secret或把本地路径写入服务端 |
+| 头像裁剪 | `imageCrop`+旧七牛模块/本地路径 | Photo Picker+裁剪+安全上传 | VERIFIED | 系统Photo Picker无需存储权限；原生圆形预览支持平移/缩放，客户端生成512x512 JPEG并由后端再次验证、重编码和持久化；平板真实回读及强停恢复通过 |
 | 城市选择 | `UIActionSelector` | 原生分级选择器 | VERIFIED | Widget三级JSON原样复用且哈希一致；原生三列联动、初值定位、错误重试、横竖屏和真实保存通过；不申请位置权限 |
-| 七牛上传 | 客户端含密钥 | 后端短期token | BLOCKED | 远程后端无短期token端点，暴露密钥尚未轮换 |
+| 七牛上传 | 客户端含密钥 | 不再用于头像；后端本地媒体代理 | IN_PROGRESS | P4.1头像已改为Java后端会话上传且客户端无Secret；P7训练上传仍须建立安全服务端路径，旧暴露密钥不进入新客户端 |
 
 新增功能前先在本表登记；删除旧功能需要产品决策记录。
 
@@ -41,10 +41,10 @@
 
 | APK模块 | Widget使用事实 | 当前原生处理 | 是否需要当前范围实现 |
 |---|---|---|---|
-| `qiniuUpfile` | 头像和部分训练直传 | 改为后端代理或短期凭证，禁止客户端Secret | 条件：P4.1/P7安全上传，当前BLOCKED |
+| `qiniuUpfile` | 头像和部分训练直传 | 改为后端代理或短期凭证，禁止客户端Secret | 头像已由后端本地媒体代理替代；P7训练上传仍待实现 |
 | `UIActionSelector` | 生日/地域选择 | 原生三列分级选择器 | 是，已VERIFIED |
-| `imageCrop` | 头像裁剪 | Photo Picker/系统拍摄入口加原生裁剪 | 条件：随P4.1安全上传恢复 |
-| `audioStreamer` | 训练、评估和康复播放 | Media3、音频焦点和受控缓存 | 是，P5.3已实现，P5.4b待真机 |
+| `imageCrop` | 头像裁剪 | Photo Picker加原生平移/缩放裁剪 | 是，P4.1已VERIFIED |
+| `audioStreamer` | 训练、评估和康复播放 | Media3、音频焦点和受控缓存 | 是，P5.3/P5.4b1已实现，P5.4b2待外部场景 |
 | `aliPayPlus` | 当前源码无调用 | 不迁移 | 否，支付已排除 |
 | `dialogBox` | 训练/评估提示框 | Compose对话框 | 是，按P7页面逐切片实现，不引入插件 |
 | `smsVerification` | 短信登录、注册、找回和资料修改 | 不迁移 | 否，短信已排除 |
@@ -59,6 +59,6 @@
 | `fs` | 模型、录音和临时文件 | 应用私有存储与受控文件仓库 | 是，P5已建立，P6/P7继续复用 |
 | `libdetecttone` | 静音、音高、音长、音强和声调 | NDK r28纯C++加窄JNI | 是，P6.1已VERIFIED，P6.2/P6.5继续 |
 | `hcopyCustom` | PLP特征生成 | 本地可维护源码重写 | 是，P6.3/P6.5 |
-| `audioRecorder` | PCM录音及元音康复转码 | AudioRecord；必要转码由P7.5契约决定 | 是，P5平台已实现；P5.4b/P7.5继续 |
+| `audioRecorder` | PCM录音及元音康复转码 | AudioRecord；必要转码由P7.5契约决定 | 是，P5平台及P5.4b1已实现；P5.4b2/P7.5继续 |
 
 源码中 `downloadManager`、`ipAddress`、`phoneInfo`、`UIBarChart` 只出现在注释，旧APK模块清单也没有登记，不能列为迁移需求。APICloud窗口、网络、文件、日期选择、图片选择等运行时API按Navigation Compose、Retrofit、应用私有存储和Android系统契约迁移，不复刻APICloud容器。

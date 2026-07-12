@@ -59,6 +59,7 @@ import com.yuanyin.children.news.ui.NewsDetailUiState
 import com.yuanyin.children.news.ui.NewsListScreen
 import com.yuanyin.children.news.ui.NewsListUiState
 import com.yuanyin.children.news.ui.NewsViewModel
+import com.yuanyin.children.profile.ui.AvatarEditScreen
 import com.yuanyin.children.profile.ui.BirthdayEditScreen
 import com.yuanyin.children.profile.ui.BurdenTypeEditScreen
 import com.yuanyin.children.profile.ui.NicknameEditScreen
@@ -92,6 +93,9 @@ private data class NewsDetailRoute(
 
 @Serializable
 private data object ProfileDetailRoute
+
+@Serializable
+private data object AvatarEditRoute
 
 @Serializable
 private data object LearningHistoryRoute
@@ -179,6 +183,7 @@ private fun AuthenticatedApp(
     val newsDetailUiState by newsViewModel.detailUiState.collectAsState()
     val profileUiState by profileViewModel.uiState.collectAsState()
     val profileEditUiState by profileViewModel.editUiState.collectAsState()
+    val avatarDraftUiState by profileViewModel.avatarDraftUiState.collectAsState()
     val regionUiState by profileViewModel.regionUiState.collectAsState()
     val learningHistoryUiState by historyViewModel.learningState.collectAsState()
     val evaluationHistoryUiState by historyViewModel.evaluationState.collectAsState()
@@ -240,6 +245,10 @@ private fun AuthenticatedApp(
                 uiState = profileUiState,
                 onBack = { navController.popBackStack() },
                 onRetry = { profileViewModel.loadProfile(userId, force = true) },
+                onAvatarClick = {
+                    profileViewModel.beginEdit()
+                    navController.navigate(AvatarEditRoute)
+                },
                 onNicknameClick = {
                     profileViewModel.beginEdit()
                     navController.navigate(NicknameEditRoute)
@@ -259,6 +268,24 @@ private fun AuthenticatedApp(
                 onProvinceClick = {
                     profileViewModel.beginEdit()
                     navController.navigate(ProvinceEditRoute)
+                },
+            )
+        }
+        composable<AvatarEditRoute> {
+            AvatarEditScreen(
+                currentAvatarUrl = profileUiState.profile?.avatarUrl.orEmpty(),
+                draftUiState = avatarDraftUiState,
+                editUiState = profileEditUiState,
+                onBack = {
+                    profileViewModel.discardAvatarDraft()
+                    navController.popBackStack()
+                },
+                onImageSelected = { uri -> profileViewModel.prepareAvatar(uri.toString()) },
+                onSave = { crop -> profileViewModel.updateAvatar(userId, crop) },
+                onSaved = {
+                    profileViewModel.discardAvatarDraft()
+                    profileViewModel.consumeSavedEdit()
+                    navController.popBackStack()
                 },
             )
         }

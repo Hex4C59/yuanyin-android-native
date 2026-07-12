@@ -6,6 +6,9 @@ import com.yuanyin.children.core.network.approvedInternalMediaUrlOrNull
 import com.yuanyin.children.core.network.networkCall
 import com.yuanyin.children.profile.model.UserProfile
 import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 import java.time.LocalDate
@@ -39,6 +42,11 @@ interface ProfileRepository {
     suspend fun updateProvince(
         userId: String,
         province: String,
+    ): ProfileUpdateResult
+
+    suspend fun updateAvatar(
+        userId: String,
+        jpeg: ByteArray,
     ): ProfileUpdateResult
 }
 
@@ -133,6 +141,52 @@ class DefaultProfileRepository(
         return updateAndVerify(userId, province = normalized) { it.province == normalized }
     }
 
+    override suspend fun updateAvatar(
+        userId: String,
+        jpeg: ByteArray,
+    ): ProfileUpdateResult {
+        if (userId.toIntOrNull() == null || !jpeg.isJpeg() || jpeg.size !in 1..MAX_AVATAR_BYTES) {
+            return ProfileUpdateResult.InvalidInput
+        }
+        val uploadResult =
+            withTimeoutOrNull(timeoutMillis) {
+                networkCall {
+                    profileApi.uploadAvatar(
+                        userId = userId.toRequestBody(TEXT_MEDIA_TYPE),
+                        file =
+                            MultipartBody.Part.createFormData(
+                                "file",
+                                "avatar.jpg",
+                                jpeg.toRequestBody(JPEG_MEDIA_TYPE),
+                            ),
+                    )
+                }
+            } ?: return ProfileUpdateResult.Failure(AppError.Timeout)
+        val avatarUrl =
+            when (uploadResult) {
+                is NetworkResult.Failure -> return ProfileUpdateResult.Failure(uploadResult.error)
+                is NetworkResult.Success -> {
+                    val response = uploadResult.value
+                    if (response.result != "success" || response.msg != "ok") {
+                        return ProfileUpdateResult.InvalidResponse
+                    }
+                    response.avatar?.approvedInternalMediaUrlOrNull()
+                        ?: return ProfileUpdateResult.InvalidResponse
+                }
+            }
+        return when (val profileResult = getProfile(userId)) {
+            is ProfileResult.Success -> {
+                if (profileResult.profile.avatarUrl == avatarUrl) {
+                    ProfileUpdateResult.Success(profileResult.profile)
+                } else {
+                    ProfileUpdateResult.InvalidResponse
+                }
+            }
+            ProfileResult.InvalidResponse -> ProfileUpdateResult.InvalidResponse
+            is ProfileResult.Failure -> ProfileUpdateResult.Failure(profileResult.error)
+        }
+    }
+
     private suspend fun updateAndVerify(
         userId: String,
         nickname: String? = null,
@@ -204,10 +258,20 @@ class DefaultProfileRepository(
 
     private companion object {
         const val MAX_NICKNAME_CODE_POINTS = 50
+        const val MAX_AVATAR_BYTES = 2 * 1024 * 1024
+        val JPEG_MEDIA_TYPE = "image/jpeg".toMediaType()
+        val TEXT_MEDIA_TYPE = "text/plain".toMediaType()
         val SEX_VALUES = setOf("m", "f")
         val BURDEN_TYPES = setOf("自闭症", "听觉障碍", "功能性构音障碍", "言语发音迟缓", "无")
     }
 }
+
+private fun ByteArray.isJpeg(): Boolean =
+    size >= 4 &&
+        this[0] == 0xFF.toByte() &&
+        this[1] == 0xD8.toByte() &&
+        this[size - 2] == 0xFF.toByte() &&
+        this[size - 1] == 0xD9.toByte()
 
 private fun String.codePointCount(): Int = codePointCount(0, length)
 

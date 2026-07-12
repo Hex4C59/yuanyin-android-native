@@ -35,6 +35,8 @@ import com.yuanyin.children.history.data.DefaultHistoryRepository
 import com.yuanyin.children.history.data.HistoryRepository
 import com.yuanyin.children.news.data.DefaultNewsRepository
 import com.yuanyin.children.news.data.NewsRepository
+import com.yuanyin.children.profile.data.AndroidAvatarImageProcessor
+import com.yuanyin.children.profile.data.AvatarImageProcessor
 import com.yuanyin.children.profile.data.DefaultProfileRepository
 import com.yuanyin.children.profile.data.DefaultRegionRepository
 import com.yuanyin.children.profile.data.ProfileRepository
@@ -96,6 +98,7 @@ class AppContainer(
                     connectionChecker = AndroidWifiConnectionChecker(context),
                 ),
         )
+    val authenticatedHttpClient get() = networkModule.okHttpClient
 
     val audioPlayback: AudioPlayback =
         DefaultAudioPlayback(
@@ -113,6 +116,7 @@ class AppContainer(
     val courseRepository: CourseRepository = DefaultCourseRepository(networkModule.courseApi)
     val newsRepository: NewsRepository = DefaultNewsRepository(networkModule.newsApi)
     val profileRepository: ProfileRepository = DefaultProfileRepository(networkModule.profileApi)
+    val avatarImageProcessor: AvatarImageProcessor = AndroidAvatarImageProcessor(context)
     val regionRepository: RegionRepository =
         DefaultRegionRepository(
             jsonProvider = {

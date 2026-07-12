@@ -598,6 +598,59 @@ class YuanyinAppTest {
     }
 
     @Test
+    fun showsUnsetLegacyProfileWithDefaultAvatarAndCompletionEntries() {
+        val emptyProfile =
+            UserProfile(
+                id = 1001,
+                name = "",
+                phoneNumber = "",
+                avatarUrl = "",
+                sex = "",
+                province = "",
+                birthday = "",
+                burdenType = "",
+            )
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                ProfileHomeScreen(
+                    uiState = ProfileUiState(userId = "1001", profile = emptyProfile),
+                    onRetry = {},
+                    onProfileClick = {},
+                    onLearningHistoryClick = {},
+                    onEvaluationHistoryClick = {},
+                    onSettingsClick = {},
+                    onLogout = {},
+                    isSigningOut = false,
+                )
+            }
+        }
+        composeRule.onNodeWithText("未设置").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("头像").assertIsDisplayed()
+
+        var completionClicks = 0
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                ProfileDetailScreen(
+                    uiState = ProfileUiState(userId = "1001", profile = emptyProfile),
+                    onBack = {},
+                    onRetry = {},
+                    onNicknameClick = { completionClicks += 1 },
+                    onSexClick = { completionClicks += 1 },
+                    onBurdenTypeClick = { completionClicks += 1 },
+                    onBirthdayClick = { completionClicks += 1 },
+                    onProvinceClick = { completionClicks += 1 },
+                )
+            }
+        }
+        composeRule.onAllNodesWithText("未设置").assertCountEquals(5)
+        listOf("昵称", "病种", "性别", "生日", "地域").forEach { label ->
+            composeRule.onNodeWithText(label).performClick()
+        }
+        assertEquals(5, completionClicks)
+        captureRootEvidence("p3.7-empty-profile-tablet.png")
+    }
+
+    @Test
     fun avatarCropScreenProducesBoundedCrop() {
         val source = File(composeRule.activity.cacheDir, "avatar-ui-test.jpg")
         Bitmap.createBitmap(800, 400, Bitmap.Config.ARGB_8888).also { bitmap ->

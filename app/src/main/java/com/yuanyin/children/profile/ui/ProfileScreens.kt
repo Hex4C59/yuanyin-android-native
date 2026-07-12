@@ -109,7 +109,7 @@ private fun ProfileHomeContent(
         ) {
             ProfileAvatar(profile, Modifier.size(76.dp))
             Column(Modifier.weight(1f).padding(start = 18.dp)) {
-                Text(profile.name, color = Color.White, style = MaterialTheme.typography.titleLarge)
+                Text(profile.name.ifBlank { "未设置" }, color = Color.White, style = MaterialTheme.typography.titleLarge)
                 val summary =
                     listOf(
                         profile.province,

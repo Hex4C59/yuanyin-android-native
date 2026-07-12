@@ -46,7 +46,7 @@ class ProfileRepositoryTest {
         }
 
     @Test
-    fun acceptsInternalAvatarAndRejectsMismatchedOrPublicProfile() =
+    fun acceptsInternalAvatarAndFallsBackFromPublicAvatarWithoutRejectingProfile() =
         runTest {
             val api = FakeProfileApi()
             val repository = DefaultProfileRepository(api)
@@ -61,8 +61,37 @@ class ProfileRepositoryTest {
             assertEquals(ProfileResult.InvalidResponse, repository.getProfile("1001"))
 
             api.response = ProfileResponse("success", 1001, "小元", avatar = "https://public.example/avatar.png")
+            assertEquals(
+                "",
+                (repository.getProfile("1001") as ProfileResult.Success).profile.avatarUrl,
+            )
+            api.response = ProfileResponse("error", 1001, "小元")
             assertEquals(ProfileResult.InvalidResponse, repository.getProfile("1001"))
             assertEquals(ProfileResult.InvalidResponse, repository.getProfile("not-an-id"))
+        }
+
+    @Test
+    fun mapsMissingHistoricalOptionalFieldsToUnsetValues() =
+        runTest {
+            val api = FakeProfileApi()
+            api.response = ProfileResponse(result = "success", userId = 1001)
+            val repository = DefaultProfileRepository(api)
+
+            assertEquals(
+                ProfileResult.Success(
+                    UserProfile(
+                        id = 1001,
+                        name = "",
+                        phoneNumber = "",
+                        avatarUrl = "",
+                        sex = "",
+                        province = "",
+                        birthday = "",
+                        burdenType = "",
+                    ),
+                ),
+                repository.getProfile("1001"),
+            )
         }
 
     @Test

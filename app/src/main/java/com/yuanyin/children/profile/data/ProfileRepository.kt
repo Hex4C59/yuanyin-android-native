@@ -235,13 +235,12 @@ class DefaultProfileRepository(
 
     private fun ProfileResponse.toProfileResult(expectedId: Int): ProfileResult {
         if (result != "success" || userId != expectedId) return ProfileResult.InvalidResponse
-        val displayName = userName.decodeStoredText().takeIf(String::isNotBlank) ?: return ProfileResult.InvalidResponse
+        val displayName = userName.decodeStoredText()
         val approvedAvatar =
             avatar
                 ?.takeIf(String::isNotBlank)
                 ?.approvedInternalMediaUrlOrNull()
                 ?: ""
-        if (!avatar.isNullOrBlank() && approvedAvatar.isBlank()) return ProfileResult.InvalidResponse
         return ProfileResult.Success(
             UserProfile(
                 id = expectedId,

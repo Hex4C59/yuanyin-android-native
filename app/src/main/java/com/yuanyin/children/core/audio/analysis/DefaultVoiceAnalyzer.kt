@@ -9,12 +9,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.File
 
 internal class DefaultVoiceAnalyzer(
     private val fileStore: AudioFileStore,
     private val bindings: NativeVoiceAnalysisBindings,
     private val toneFiles: ToneAnalysisFiles,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val wavValidator: (File) -> AnalysisWavValidationError? = ::validateAnalysisWav,
 ) : VoiceAnalyzer {
     private val mutex = Mutex()
 
@@ -88,6 +90,13 @@ internal class DefaultVoiceAnalyzer(
             if (!wav.isAnalysisWav()) return@withLock fileFailure()
             val info = fileStore.inspect(wav)
             if (info !is AudioFileInfoResult.Success || info.info.sizeBytes < 44) return@withLock fileFailure()
+            when (wavValidator(File(wav.absolutePath))) {
+                AnalysisWavValidationError.InvalidWav ->
+                    return@withLock VoiceAnalysisResult.Failure(VoiceAnalysisError.InvalidWav)
+                AnalysisWavValidationError.UnsupportedFormat ->
+                    return@withLock VoiceAnalysisResult.Failure(VoiceAnalysisError.UnsupportedFormat)
+                null -> Unit
+            }
             try {
                 withContext(dispatcher) { block(wav.absolutePath) }
             } catch (cancellation: CancellationException) {

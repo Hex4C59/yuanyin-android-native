@@ -63,7 +63,7 @@ class NativeVoiceAnalyzerInstrumentedTest {
         }
 
     @Test
-    fun invalidWavReturnsStructuredNativeError() =
+    fun invalidWavIsRejectedByStructuredGateway() =
         runBlocking {
             val context = ApplicationProvider.getApplicationContext<Context>()
             val store = AndroidAudioFileStore(context)
@@ -83,7 +83,7 @@ class NativeVoiceAnalyzerInstrumentedTest {
                 )
 
             assertEquals(
-                VoiceAnalysisResult.Failure(VoiceAnalysisError.InvalidWav, nativeCode = -1003),
+                VoiceAnalysisResult.Failure(VoiceAnalysisError.InvalidWav),
                 analyzer.detectPitch(invalid),
             )
             assertEquals(AudioOperationResult.Accepted, store.delete(invalid))

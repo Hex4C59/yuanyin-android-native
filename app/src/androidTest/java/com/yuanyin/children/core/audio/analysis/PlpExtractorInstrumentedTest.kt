@@ -20,9 +20,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import kotlin.math.sqrt
 
 @RunWith(AndroidJUnit4::class)
 class PlpExtractorInstrumentedTest {
@@ -42,7 +39,7 @@ class PlpExtractorInstrumentedTest {
                 }
             val actualFeatures = decodeCompressedHtk(output)
             val referenceFeatures = decodeCompressedHtk(reference)
-            val metrics = compare(referenceFeatures, actualFeatures)
+            val metrics = comparePlp(referenceFeatures, actualFeatures)
 
             assertEquals(830, result.file.frameCount)
             assertEquals(14, result.file.dimensionCount)
@@ -88,47 +85,4 @@ class PlpExtractorInstrumentedTest {
         }
         return target
     }
-
-    private fun decodeCompressedHtk(bytes: ByteArray): List<FloatArray> {
-        val input = ByteBuffer.wrap(bytes).order(ByteOrder.BIG_ENDIAN)
-        val frames = input.int - 4
-        assertEquals(100_000, input.int)
-        val sampleSize = input.short.toInt() and 0xFFFF
-        assertEquals(0x344B, input.short.toInt() and 0xFFFF)
-        val dimensions = sampleSize / 2
-        val scale = FloatArray(dimensions) { input.float }
-        val bias = FloatArray(dimensions) { input.float }
-        return List(frames) {
-            FloatArray(dimensions) { dimension ->
-                (input.short + bias[dimension]) / scale[dimension]
-            }
-        }
-    }
-
-    private fun compare(
-        expected: List<FloatArray>,
-        actual: List<FloatArray>,
-    ): ComparisonMetrics {
-        val squared = DoubleArray(expected.first().size)
-        var maximum = 0.0
-        expected.indices.forEach { frame ->
-            expected[frame].indices.forEach { dimension ->
-                val difference = (expected[frame][dimension] - actual[frame][dimension]).toDouble()
-                squared[dimension] += difference * difference
-                maximum = maxOf(maximum, kotlin.math.abs(difference))
-            }
-        }
-        val perDimension = squared.map { sqrt(it / expected.size) }
-        return ComparisonMetrics(
-            rmse = sqrt(squared.sum() / (expected.size * expected.first().size)),
-            maximum = maximum,
-            perDimension = perDimension,
-        )
-    }
-
-    private data class ComparisonMetrics(
-        val rmse: Double,
-        val maximum: Double,
-        val perDimension: List<Double>,
-    )
 }

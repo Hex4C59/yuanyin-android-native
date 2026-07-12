@@ -18,12 +18,12 @@
 | 密码修改 | 短信验证码后调用 `forgetPassword` | 当前不提供 | VERIFIED | Widget没有当前密码换新密码契约；短信已由ADR-017排除，不复制依赖短信供应商的重置页 |
 | 音频播放 | `audioStreamer` | Media3/音频焦点 | IN_PROGRESS | P5.3平台、P5.4a Android 12模拟器及P5.4b1华为Android 12 ARM64平板真实播放通过；P5.4b2仍需目标手机听感、耳机、锁屏和来电验收 |
 | PCM录音 | `audioRecorder` | AudioRecord | IN_PROGRESS | API35/API31模拟器及P5.4b1华为平板真实麦克风通过，3.1秒产生99200字节并在退后台时清理；P5.4b2仍需目标手机、耳机与系统中断验证 |
-| 静音检测 | `libdetecttone.isSilence` | NDK实现 | NOT_STARTED | P6.1纯C++核心单一样本已等价；等待P6.2 JNI和P6.5完整矩阵 |
-| 音高 | `ShowVoicePitch` | NDK实现 | NOT_STARTED | P6.1纯C++核心单一样本已等价；等待P6.2 JNI和P6.5完整矩阵 |
-| 音长 | `ShowToneDuration` | NDK实现 | NOT_STARTED | P6.1纯C++核心单一样本已等价；等待P6.2 JNI和P6.5完整矩阵 |
-| 音强 | `ShowVoiceStrength` | NDK实现 | NOT_STARTED | P6.1按旧ARM64发布二进制恢复最大窗能量算法并单样本等价；等待P6.2/P6.5 |
-| 声调 | `ShowTone` | NDK+模型 | NOT_STARTED | P6.1纯C++核心和模型单样本已等价；等待P6.2 JNI和P6.5四声矩阵 |
-| PLP | `hcopyCustom` | 本地重写PLP生成 | IN_PROGRESS | P6.3纯Kotlin最小实现已通过固定旧ARM64样本830x14逐帧对比，RMSE 6.36e-5、最大偏差6.21e-4；P6.5继续静音、噪声和边界矩阵 |
+| 静音检测 | `libdetecttone.isSilence` | NDK实现 | VERIFIED | P6.5的21样本矩阵通过；全零静音按Widget业务语义修正为0，未复制旧发布库误报1的缺陷 |
+| 音高 | `ShowVoicePitch` | NDK实现 | VERIFIED | 21样本旧Loader对照绝对误差不超过1e-6；静音/噪声无有效音高时返回`TooShort`而非NaN |
+| 音长 | `ShowToneDuration` | NDK实现 | VERIFIED | 短/中/长及完整21样本矩阵绝对误差不超过1e-9 |
+| 音强 | `ShowVoiceStrength` | NDK实现 | VERIFIED | 安静/正常/响亮及完整21样本矩阵绝对误差不超过1e-6；无有效语音时结构化失败 |
+| 声调 | `ShowTone` | NDK+模型 | VERIFIED | 四声合成轮廓与其余有效样本分类逐项精确等于旧ARM64结果；无音高输入受控失败 |
+| PLP | `hcopyCustom` | 本地重写PLP生成 | VERIFIED | 21个旧ARM64逐样本PLP全部通过，最坏`tone-4` RMSE 1.095e-4、最大偏差4.084e-4；门禁为1.5e-4/5e-4，ARM64/4 KB与x86_64/16 KB一致 |
 | 训练模板 | 动态 `stageEnName` | 显式模板注册表 | NOT_STARTED | 逐模板验收 |
 | 评估模板 | 动态模板 | 显式模板注册表 | NOT_STARTED | 逐模板验收 |
 | 元音康复 | a/o/e/i/u/v | 原生媒体+录音+AI结果 | NOT_STARTED | 旧流程调用 `covertToMp3` 却写入 `.wav` 路径；P7.5先冻结AI上传格式，再实现必要转码、等待态与失败恢复 |
@@ -57,8 +57,8 @@
 | `MNPopups` | 当前源码无调用 | 不迁移 | 否，无使用证据 |
 | `mediaCollector` | 当前源码无模块调用 | 头像需要时使用系统Photo Picker/相机Intent | 否；P4.1只迁移已证实的头像结果 |
 | `fs` | 模型、录音和临时文件 | 应用私有存储与受控文件仓库 | 是，P5已建立，P6/P7继续复用 |
-| `libdetecttone` | 静音、音高、音长、音强和声调 | NDK r28纯C++加窄JNI | 是，P6.1已VERIFIED，P6.2/P6.5继续 |
-| `hcopyCustom` | PLP特征生成 | 纯Kotlin本地可维护实现 | 是，P6.3已VERIFIED，P6.5继续完整矩阵 |
+| `libdetecttone` | 静音、音高、音长、音强和声调 | NDK r28纯C++加窄JNI | 是，P6.1-P6.5已VERIFIED |
+| `hcopyCustom` | PLP特征生成 | 纯Kotlin本地可维护实现 | 是，P6.3/P6.5已VERIFIED |
 | `audioRecorder` | PCM录音及元音康复转码 | AudioRecord；必要转码由P7.5契约决定 | 是，P5平台及P5.4b1已实现；P5.4b2/P7.5继续 |
 
 源码中 `downloadManager`、`ipAddress`、`phoneInfo`、`UIBarChart` 只出现在注释，旧APK模块清单也没有登记，不能列为迁移需求。APICloud窗口、网络、文件、日期选择、图片选择等运行时API按Navigation Compose、Retrofit、应用私有存储和Android系统契约迁移，不复刻APICloud容器。

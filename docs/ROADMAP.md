@@ -90,13 +90,13 @@ P4已关闭；训练文件上传仍须在P7单独建立同等级的服务端安�
 
 ## P6 语音算法与JNI
 
-状态：`IN_PROGRESS`
+状态：`VERIFIED`
 
 - P6.1 `VERIFIED`：将 `libdetecttone` 纯C++迁入独立CMake目标，使用NDK r28构建arm64-v8a/x86_64；固定样本的静音、音高、音长、音强、声调和WAV哈希与旧ARM64发布库一致，缺失/损坏输入受控失败，双ABI ELF LOAD段为 `0x4000` 对齐，并在API 35的4 KB/16 KB x86_64模拟器运行通过。
 - P6.2 `VERIFIED`：建立静音、音高、音长、音强和声调五个动态注册JNI窄接口；Kotlin只接受受管WAV并返回结构化结果，双层串行化保护旧核心全局状态，声调资源按哈希提取和自修复，临时特征文件按调用清理；API 35的4 KB/16 KB x86_64模拟器均通过真实JNI黄金与异常路径。
 - P6.3 `VERIFIED`：以纯Kotlin本地重写 `hcopyCustom` 的最小PLP生成能力，只接受16 kHz单声道16-bit PCM WAV，输出HTK大端压缩 `PLP_0_E` 与CRC；固定旧ARM64样本830x14逐帧RMSE为6.36e-5、最大偏差6.21e-4，不依赖旧无源码 `.so` 或新增后端PLP服务。
 - P6.4 `VERIFIED`：用NDK r28重建全部自有Native库；三变体APK原生清单固定为AndroidX `libandroidx.graphics.path.so` 与自有 `libyuanyin_audio_core.so`、`libyuanyin_audio_jni.so`，Release仅arm64-v8a，Debug/Staging额外x86_64；所有库为ELF64、动态依赖在白名单内、LOAD段至少0x4000对齐，并在ARM64/4 KB平板与x86_64/16 KB模拟器运行黄金路径。
-- P6.5 补齐静音、噪声、音高、音长、音强、四声、六元音和异常文件黄金矩阵，对比旧Loader并批准误差阈值。
+- P6.5 `VERIFIED`：用确定性非用户合成器冻结21个静音、噪声、音高、音长、音强、四声和六元音样本；旧ARM64 Loader逐样本独立进程采集五项结果与PLP，原生在ARM64/4 KB平板和x86_64/16 KB环境通过。数值门禁为音高/音强绝对误差不超过1e-6、音长不超过1e-9、离散结果精确相等；PLP全矩阵RMSE小于1.5e-4且最大偏差小于5e-4。缺失、损坏、错误采样率、立体声和过短文件均返回结构化失败且无临时输出残留。
 
 退出条件：算法结果、崩溃、线程、内存、ABI和16 KB检查全部通过；未验证旧 `.so` 不进入本地交付APK。
 

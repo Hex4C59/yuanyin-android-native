@@ -73,6 +73,24 @@ class DefaultVoiceAnalyzerTest {
         }
 
     @Test
+    fun `wav structure and format errors are rejected before native call`() =
+        runTest {
+            listOf(
+                AnalysisWavValidationError.InvalidWav to VoiceAnalysisError.InvalidWav,
+                AnalysisWavValidationError.UnsupportedFormat to VoiceAnalysisError.UnsupportedFormat,
+            ).forEach { (validationError, expected) ->
+                val bindings = FakeBindings()
+                val fixture = fixture(bindings, validationError = validationError)
+
+                assertEquals(
+                    VoiceAnalysisResult.Failure(expected),
+                    fixture.analyzer.detectPitch(wav()),
+                )
+                assertTrue(bindings.calls.isEmpty())
+            }
+        }
+
+    @Test
     fun `concurrent calls are serialized`() =
         runTest {
             val active = AtomicInteger()
@@ -113,6 +131,7 @@ class DefaultVoiceAnalyzerTest {
         bindings: FakeBindings,
         available: Boolean = true,
         dispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Unconfined,
+        validationError: AnalysisWavValidationError? = null,
     ): Fixture {
         val feature = File.createTempFile("voice-feature", ".txt").apply { delete() }
         val scaled = File.createTempFile("voice-scaled", ".txt").apply { delete() }
@@ -129,6 +148,7 @@ class DefaultVoiceAnalyzerTest {
                     bindings = bindings,
                     toneFiles = toneFiles,
                     dispatcher = dispatcher,
+                    wavValidator = { validationError },
                 ),
             feature = feature,
             scaled = scaled,

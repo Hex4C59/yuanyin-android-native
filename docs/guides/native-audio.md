@@ -75,17 +75,33 @@ Praat衍生文件保留GPL-2.0-or-later版权头。P6.1只证明技术迁移，�
 
 P6.2新增独立 `yuanyin_audio_jni` 共享库，通过 `JNI_OnLoad`/`RegisterNatives` 动态注册五个只接收文件路径的窄接口。静音返回旧值及前后边界，音高、音长、音强返回数值，声调接收WAV、特征文件、缩放文件、范围和模型五条路径；所有接口将C++异常收敛为状态码。旧核心仍含全局SVM工作状态，因此Native入口共享互斥锁，Kotlin `DefaultVoiceAnalyzer` 再以 `Mutex` 串行资源准备、调用和清理，禁止业务代码直接并发进入绑定层。
 
-Kotlin网关只接受 `AudioFileStore` 管理、声明为WAV且达到最小头长度的文件，不根据扩展名猜测Raw PCM，也不在JNI内隐式转换；RIFF/WAVE结构错误由Native核心返回受控状态。成功结果使用 `SilenceDetection`、`VoicePitchHz`、`VoiceDurationSeconds`、`VoiceStrength`、`VoiceTone` 类型表达；文件、资源、Native状态和加载异常映射为结构化失败并保留原状态码，协程取消继续向上传播。
+Kotlin网关只接受 `AudioFileStore` 管理、声明为WAV且满足固定16 kHz、单声道、16-bit PCM规范的文件，不根据扩展名猜测Raw PCM，也不在JNI内隐式转换；结构损坏和不支持格式在进入JNI前分别映射为 `InvalidWav` 与 `UnsupportedFormat`，算法长度边界仍保留Native状态码。成功结果使用 `SilenceDetection`、`VoicePitchHz`、`VoiceDurationSeconds`、`VoiceStrength`、`VoiceTone` 类型表达；文件、资源、Native状态和加载异常映射为结构化失败，协程取消继续向上传播。
 
 声调范围与模型随APK资产发布，首次使用时提取到 `noBackupFilesDir/voice-analysis/v1`，每次按P6.1固定SHA-256验证，缺失或损坏时重新写入。特征和缩放文件位于 `cache/voice-analysis`，无论成功、Native失败还是绑定异常都在 `finally` 删除。`AppContainer` 惰性创建分析器，普通启动路径不会预加载Native库。
 
-`NativeVoiceAnalyzerInstrumentedTest` 使用旧包装器行为生成固定WAV，真实调用五个JNI入口并覆盖模型损坏自修复、非法WAV和临时文件清理。2026-07-12在API 35 x86_64的4 KB与16 KB模拟器各2项通过，16 KB设备实测 `PAGE_SIZE=16384`；完整样本矩阵仍由P6.5关闭。
+`NativeVoiceAnalyzerInstrumentedTest` 使用旧包装器行为生成固定WAV，真实调用五个JNI入口并覆盖模型损坏自修复、非法WAV和临时文件清理。P6.5又增加21个正常样本及缺失、损坏、错误采样率、立体声、过短输入；2026-07-12在ARM64/4 KB平板与API 35 x86_64/16 KB模拟器完整36项仪器测试通过。
 
 ## `hcopyCustom`本地重写
 
 采用客户端纯Kotlin本地实现生成PLP，不封装旧无源码 `libhello-jni.so`，也不新增后端PLP服务。P6.3已冻结旧包装器WAV、`config-plp`和HTK 3.4.1输出契约：16 kHz单声道16-bit PCM WAV、25 ms窗、10 ms帧移、预加重0.97、Hamming、24通道功率滤波器、12阶LPC、12个倒谱系数、C0与归一化能量，共14维；输出为大端压缩 `PLP_0_E_C_K`，含A/B向量和CRC。
 
-固定旧ARM64样本产生830帧，旧PLP SHA-256为 `e815f6bc6cccffcaee48e784a88897098c9cd77310d99d657e5dec5f27127dee`。原生实现对全部830x14解压值的RMSE为 `6.36e-5`、最大绝对偏差 `6.21e-4`，门禁固定为RMSE `<1e-4`且最大偏差 `<1e-3`；ARM64/4 KB平板与x86_64/16 KB模拟器均通过。P6.5仍须用静音、噪声及边界样本扩充矩阵，不能由单一样本推断完整等价。
+固定旧ARM64样本产生830帧，旧PLP SHA-256为 `e815f6bc6cccffcaee48e784a88897098c9cd77310d99d657e5dec5f27127dee`。原生实现对全部830x14解压值的RMSE为 `6.36e-5`、最大绝对偏差 `6.21e-4`。P6.5扩为21个样本后，最坏 `tone-4` 的RMSE为 `1.095e-4`、最大偏差 `4.084e-4`；完整矩阵批准门禁为RMSE `<1.5e-4`且最大偏差 `<5e-4`，ARM64/4 KB平板与x86_64/16 KB模拟器结果一致。
+
+## P6.5完整黄金矩阵
+
+`GenerateGoldenAudioMatrix.java`确定性生成静音、噪声、低/中/高音高、短/中/长时长、安静/正常/响亮音强、四条声调轮廓和六个元音共21个非用户WAV。`Invoke-LegacyAudioMatrix.ps1`在ARM64平板上为每个样本启动独立旧Loader进程，隔离旧库全局状态，并冻结五项标量、PLP及哈希。测试资产可由生成器逐字节复现，不包含用户录音。
+
+原生标量门禁为：静音和声调精确相等，音高/音强绝对误差不超过 `1e-6`，音长不超过 `1e-9`。旧发布库把全零样本错误报告为非静音1，但Widget训练流程明确把0作为静音失败，因此原生保留正确值0；旧包装器对无有效语音返回NaN或零值，原生统一返回 `TooShort`。这是有旧业务代码和异常契约支撑的缺陷修正，不计为等价漂移。
+
+复现入口：
+
+```powershell
+javac -d $env:TEMP\yuanyin-p65 tools\audio\GenerateGoldenAudioMatrix.java
+java -cp $env:TEMP\yuanyin-p65 GenerateGoldenAudioMatrix evidence\private\p6.5-matrix
+.\tools\audio\Invoke-LegacyAudioMatrix.ps1 -Serial 3KQYD25913200387 -InputDirectory evidence\private\p6.5-matrix -OutputDirectory evidence\private\p6.5-legacy-results
+```
+
+私有工作目录只用于重新采集并受Git忽略；长期门禁资产位于 `app/src/androidTest/assets/audio/matrix*`。每轮测试删除受管WAV、PLP输出和声调工作文件，模型哈希资产按设计保留在no-backup目录。
 
 ## 16 KB页大小
 

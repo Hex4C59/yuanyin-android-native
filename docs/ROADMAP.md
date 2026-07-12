@@ -28,7 +28,7 @@
 
 ## P1 工程底座
 
-状态：`VERIFIED`
+状态：`IN_PROGRESS`
 
 - P1.1 `VERIFIED`：创建Gradle Kotlin DSL单模块工程、版本目录、Gradle Wrapper和可本地执行的 `verifyLocal`；暂不配置远程CI。
 - P1.2 `VERIFIED`：配置Debug、Staging和Release本地产物、严格内网地址注入及精确Network Security Config。
@@ -36,6 +36,7 @@
 - P1.4 `VERIFIED`：建立Retrofit/OkHttp网络层、错误模型、安全日志、kotlinx.serialization和MockWebServer测试工具。
 - P1.5 `VERIFIED`：建立静态检查、单测、模拟器仪器测试、依赖校验元数据和可重复构建，并复用当前Widget启动图标。
 - P1.6 `VERIFIED`：固定compile/target API 36和min API 31；Release仅含arm64-v8a，Debug/Staging额外含x86_64；三变体通过16 KB APK对齐检查，并在4 KB与16 KB API 35模拟器安装启动。
+- P1.7 `NOT_STARTED`：回迁用户指定的历史启动图标。当前原生 `drawable-nodpi/ic_launcher.png` 与当前Widget `icon/icon.png` 哈希相同，均为 `AU` 图标；目标改为平板已安装旧客户端 `com.yuanyin.children` 的蓝色 `SpeakNow/S` 图标。先以包内资源和桌面截图交叉提取原始图标及其自适应/传统资源形式、尺寸和哈希，再按同一形式生成原生各密度资源并更新Manifest引用；不得绘制近似图标、从截图裁切或修改旧客户端。验收覆盖Debug安装后的启动器显示、圆形/方形遮罩、平板桌面、启动画面、资源哈希/来源记录和三变体构建；旧Widget `AU` 图标仍保留为考证资源，不作为新目标。
 
 退出条件：空壳应用在目标手机和平板启动；本地命令可重复构建和测试；本地交付配置不含真实密钥。远程CI在用户确定代码托管平台后另行加入路线图。
 
@@ -117,7 +118,7 @@ P4已关闭；训练文件上传仍须在P7单独建立同等级的服务端安�
   - P7.3a `VERIFIED`：听觉分辨；已迁移两项图片/单项示范音、顺序播放、首学帮助、有界翻页和旧兼容完成记录。完成仅提交空 `voiceURL`、最终题 `partID`、当前 `turn` 与 `status=2`；华为Android 12平板真实内网资源播放、完成返回阶段列表和数据库副作用核验/回滚已通过。
   - P7.3b-P7.3k `NOT_STARTED`：听觉辨识、呼吸、音长、新呼吸一、新呼吸二、音高控制、发音、音节发音、声调和词语学习；在各自开工前继续按录音/非录音依赖拆分。
 - P7.4 `NOT_STARTED`：迁移课程评估、老人评估、认知评估和结果展示。
-- P7.5 `NOT_STARTED`：迁移六元音康复、示范媒体、等待态和轨迹对比；先冻结AI上传实际接受的容器/编码，再决定是否将PCM转为MP3，不能照搬旧 `covertToMp3` 将MP3内容写入 `.wav` 路径的行为。
+- P7.5 `NOT_STARTED`：迁移六元音康复，替换当前原生“暂无康复项目”占位。以Widget固定顺序 `a/o/e/i/u/v` 为基线：每项先播放内网参考示范，完成示范后才允许录音；录音上限5秒；上传受控音频和元音值到Java后端AI轨迹接口，显示等待、失败重试、参考/用户轨迹对比及六项完成态。先用真实内网响应冻结multipart字段、可接受容器/编码、认证、超时、返回媒体字段和失败码；只接受批准的内网输出媒体URL。不能照搬旧 `covertToMp3` 将MP3内容写入 `.wav` 路径的行为，也不接受Widget对任意HTTP输出URL的放宽。验收覆盖六元音顺序/返回、权限拒绝、录音中断、5秒自动停止、上传/AI失败、旋转/多窗口恢复、真实平板录音与AI回显；该任务仍受P5.4b2手机、耳机、锁屏和来电门禁约束。
 
 退出条件：每个模板在功能矩阵中独立 `VERIFIED`；无动态字符串直接实例化未知页面；中断恢复可验证。
 

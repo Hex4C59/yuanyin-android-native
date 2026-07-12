@@ -3,7 +3,10 @@ package com.yuanyin.children.training.data
 import com.yuanyin.children.auth.model.UserMode
 import com.yuanyin.children.core.network.AppError
 import com.yuanyin.children.core.stage.StageTemplate
+import com.yuanyin.children.training.model.TrainingChoiceOption
 import com.yuanyin.children.training.model.TrainingCourse
+import com.yuanyin.children.training.model.TrainingQuestion
+import com.yuanyin.children.training.model.TrainingQuestionContent
 import com.yuanyin.children.training.model.TrainingStage
 import com.yuanyin.children.training.model.TrainingStageCatalog
 import kotlinx.coroutines.awaitCancellation
@@ -186,6 +189,86 @@ class TrainingRepositoryTest {
             assertEquals(1, api.stageCalls)
         }
 
+    @Test
+    fun `auditory completion sends the frozen legacy completion fields`() =
+        runTest {
+            val api = FakeTrainingApi()
+            val repository = DefaultTrainingRepository(api)
+            val stage = auditoryStage()
+
+            assertEquals(
+                TrainingCompletionResult.Success,
+                repository.completeAuditoryDiscrimination(
+                    userId = "1001",
+                    course = course(),
+                    catalog = TrainingStageCatalog(TURN, listOf(stage)),
+                    stage = stage,
+                    finalQuestion = auditoryQuestion(page = 2),
+                ),
+            )
+            assertEquals(1, api.recordCalls)
+            assertEquals("1001", api.recordUserId)
+            assertEquals(1, api.recordCourseId)
+            assertEquals(192, api.recordPartId)
+            assertEquals("", api.recordVoiceUrl)
+            assertEquals(TURN, api.recordTurn)
+            assertEquals(2, api.recordStatus)
+        }
+
+    @Test
+    fun `auditory completion rejects nonfinal or mismatched templates before networking`() =
+        runTest {
+            val api = FakeTrainingApi()
+            val repository = DefaultTrainingRepository(api)
+            val stage = auditoryStage()
+
+            assertEquals(
+                TrainingCompletionResult.InvalidRequest,
+                repository.completeAuditoryDiscrimination(
+                    "1001",
+                    course(),
+                    TrainingStageCatalog(TURN, listOf(stage)),
+                    stage,
+                    auditoryQuestion(page = 1),
+                ),
+            )
+            assertEquals(0, api.recordCalls)
+        }
+
+    @Test
+    fun `auditory completion maps backend rejection and timeout`() =
+        runTest {
+            val api = FakeTrainingApi()
+            val repository = DefaultTrainingRepository(api, timeoutMillis = 10)
+            val stage = auditoryStage()
+            val catalog = TrainingStageCatalog(TURN, listOf(stage))
+
+            api.recordResponse = TrainingRecordResponse(result = "failed")
+            assertEquals(
+                TrainingCompletionResult.InvalidResponse,
+                repository.completeAuditoryDiscrimination(
+                    "1001",
+                    course(),
+                    catalog,
+                    stage,
+                    auditoryQuestion(page = 2),
+                ),
+            )
+
+            api.waitForever = true
+            assertEquals(
+                TrainingCompletionResult.Failure(AppError.Timeout),
+                repository.completeAuditoryDiscrimination(
+                    "1001",
+                    course(),
+                    catalog,
+                    stage,
+                    auditoryQuestion(page = 2),
+                ),
+            )
+            assertEquals(2, api.recordCalls)
+        }
+
     private fun course() =
         TrainingCourse(
             id = 1,
@@ -206,6 +289,34 @@ class TrainingRepositoryTest {
             backendTemplateName = "Pitch_control",
         )
 
+    private fun auditoryStage() =
+        TrainingStage(
+            id = 17,
+            title = "听觉分辨",
+            learnedTimes = 0,
+            isUnlocked = true,
+            totalParts = 2,
+            template = StageTemplate.AuditoryDiscrimination,
+            lastCompletedAt = "",
+        )
+
+    private fun auditoryQuestion(page: Int) =
+        TrainingQuestion(
+            partId = 190 + page,
+            page = page,
+            totalPages = 2,
+            template = StageTemplate.AuditoryDiscrimination,
+            content =
+                TrainingQuestionContent.Choice(
+                    promptAudioUrl = "",
+                    options =
+                        listOf(
+                            TrainingChoiceOption(0, "一", "http://10.10.16.135/one.png", "", null),
+                            TrainingChoiceOption(1, "二", "http://10.10.16.135/two.png", "", null),
+                        ),
+                ),
+        )
+
     private fun stageResponse(vararg stages: TrainingStageDto) =
         TrainingStageListResponse(result = "success", turn = TURN, courses = stages.toList())
 
@@ -221,10 +332,18 @@ private class FakeTrainingApi : TrainingApi {
     var waitForever = false
     var courseCalls = 0
     var stageCalls = 0
+    var recordCalls = 0
     var userId: String? = null
     var roleType: String? = null
     var courseId: Int? = null
     var templateId: Int? = null
+    var recordResponse = TrainingRecordResponse(result = "success")
+    var recordUserId: String? = null
+    var recordCourseId: Int? = null
+    var recordPartId: Int? = null
+    var recordVoiceUrl: String? = null
+    var recordTurn: String? = null
+    var recordStatus: Int? = null
 
     override suspend fun getOwnedCourses(
         userId: String,
@@ -258,6 +377,26 @@ private class FakeTrainingApi : TrainingApi {
         stageId: Int,
         page: Int,
     ): TrainingPartResponse = TrainingPartResponse(result = "success", parts = emptyList())
+
+    override suspend fun recordTraining(
+        userId: String,
+        courseId: Int,
+        partId: Int,
+        voiceUrl: String,
+        turn: String,
+        status: Int,
+    ): TrainingRecordResponse {
+        recordCalls += 1
+        recordUserId = userId
+        recordCourseId = courseId
+        recordPartId = partId
+        recordVoiceUrl = voiceUrl
+        recordTurn = turn
+        recordStatus = status
+        if (waitForever) awaitCancellation()
+        failure?.let { throw it }
+        return recordResponse
+    }
 }
 
 private fun httpException(statusCode: Int): HttpException =

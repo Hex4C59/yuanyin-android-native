@@ -276,6 +276,11 @@ class NetworkModuleTest {
                         """{"result":"success","parts":[{"partsID":91,"data":"{\"text\":\"吹灭蜡烛\"}"}]}""",
                     ),
             )
+            server.enqueue(
+                MockResponse()
+                    .setHeader("Content-Type", "application/json")
+                    .setBody("""{"result":"success"}"""),
+            )
             val api =
                 NetworkModule(
                     baseUrl = server.url("/lansys/").toString(),
@@ -285,14 +290,25 @@ class NetworkModuleTest {
             val courses = api.getOwnedCourses(userId = "1001", roleType = "child")
             val stages = api.getStages(userId = "1001", courseId = 2001, templateId = 31)
             val question = api.getQuestion(userId = "1001", courseId = 2001, stageId = 7, page = 2)
+            val completion =
+                api.recordTraining(
+                    userId = "1001",
+                    courseId = 2001,
+                    partId = 91,
+                    voiceUrl = "",
+                    turn = "f9499c90-038f-4ee3-8567-407393234006",
+                    status = 2,
+                )
             val coursesRequest = server.takeRequest()
             val stagesRequest = server.takeRequest()
             val questionRequest = server.takeRequest()
+            val completionRequest = server.takeRequest()
 
             assertEquals(31, courses.courses?.single()?.templateId)
             assertEquals(1, courses.courses?.single()?.learnedStageCount)
             assertEquals("Breath_training", stages.courses?.single()?.backendTemplateName)
             assertEquals(91, question.parts?.single()?.id)
+            assertEquals("success", completion.result)
             assertEquals("/lansys/user/getMycourses", coursesRequest.path)
             assertEquals("userID=1001&roletype=child", coursesRequest.body.readUtf8())
             assertEquals("/lansys/course/getCourseStage", stagesRequest.path)
@@ -301,6 +317,11 @@ class NetworkModuleTest {
             assertEquals(
                 "userID=1001&courseID=2001&stageID=7&curpage=2",
                 questionRequest.body.readUtf8(),
+            )
+            assertEquals("/lansys/training/recordTraining", completionRequest.path)
+            assertEquals(
+                "userID=1001&courseID=2001&partID=91&voiceURL=&turn=f9499c90-038f-4ee3-8567-407393234006&status=2",
+                completionRequest.body.readUtf8(),
             )
         }
 

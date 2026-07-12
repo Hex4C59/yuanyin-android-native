@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -28,7 +29,7 @@ class RealTrainingFlowInstrumentedTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun opensAndPagesARealOwnedTrainingStage() {
+    fun completesARealAuditoryDiscriminationStage() {
         val arguments = InstrumentationRegistry.getArguments()
         val phone = arguments.getString("privatePhone").orEmpty()
         val password = arguments.getString("privatePassword").orEmpty()
@@ -46,13 +47,26 @@ class RealTrainingFlowInstrumentedTest {
         composeRule.waitUntil(timeoutMillis = 15_000) {
             composeRule.onAllNodesWithText("我的课程").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("1.【ɑ】基础训练").performClick()
+        if (composeRule.onAllNodesWithText("听觉分辨").fetchSemanticsNodes().isEmpty()) {
+            composeRule.onAllNodesWithText("1.【ɑ】基础训练")[0].performClick()
+        }
         composeRule.waitUntil(timeoutMillis = 15_000) {
             composeRule.onAllNodesWithText("听觉分辨").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText("听觉分辨").performClick()
         composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithText("知道了").fetchSemanticsNodes().isNotEmpty() ||
+                composeRule.onAllNodesWithText("1/2").fetchSemanticsNodes().isNotEmpty()
+        }
+        if (composeRule.onAllNodesWithText("知道了").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithText("知道了").performClick()
+        }
+        composeRule.waitUntil(timeoutMillis = 15_000) {
             composeRule.onAllNodesWithText("1/2").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithContentDescription("播放全部示范音").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithContentDescription("停止示范音").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithContentDescription("下一题").performClick()
         composeRule.waitUntil(timeoutMillis = 15_000) {
@@ -62,7 +76,7 @@ class RealTrainingFlowInstrumentedTest {
         val output =
             File(
                 InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null),
-                "p7.2b-real-flow-tablet.png",
+                "p7.3a-real-auditory-tablet.png",
             )
         FileOutputStream(output).use { stream ->
             composeRule
@@ -70,6 +84,12 @@ class RealTrainingFlowInstrumentedTest {
                 .captureToImage()
                 .asAndroidBitmap()
                 .compress(Bitmap.CompressFormat.PNG, 100, stream)
+        }
+
+        composeRule.onNodeWithContentDescription("完成听觉分辨训练").performClick()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithContentDescription("完成听觉分辨训练").fetchSemanticsNodes().isEmpty() &&
+                composeRule.onAllNodesWithText("可学习").fetchSemanticsNodes().isNotEmpty()
         }
     }
 }

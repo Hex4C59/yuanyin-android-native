@@ -1,5 +1,6 @@
 package com.yuanyin.children.training.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,9 +21,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -32,8 +39,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,20 +73,28 @@ fun TrainingCatalogScreen(
     onStageRetry: (TrainingCourse) -> Unit,
     modifier: Modifier = Modifier,
     questionState: TrainingQuestionUiState = TrainingQuestionUiState(),
+    playbackState: TrainingPlaybackUiState = TrainingPlaybackUiState(),
     onStageClick: (TrainingStage) -> Unit = {},
     onQuestionBack: () -> Unit = {},
     onQuestionPrevious: () -> Unit = {},
     onQuestionNext: () -> Unit = {},
     onQuestionRetry: () -> Unit = {},
+    onChoiceAudioClick: (String) -> Unit = {},
+    onToggleSequence: () -> Unit = {},
+    onCompleteAuditoryDiscrimination: () -> Unit = {},
 ) {
     LaunchedEffect(Unit) { onCoursesVisible() }
     if (questionState.stage != null) {
         TrainingQuestionScreen(
             state = questionState,
+            playbackState = playbackState,
             onBack = onQuestionBack,
             onPrevious = onQuestionPrevious,
             onNext = onQuestionNext,
             onRetry = onQuestionRetry,
+            onChoiceAudioClick = onChoiceAudioClick,
+            onToggleSequence = onToggleSequence,
+            onComplete = onCompleteAuditoryDiscrimination,
             modifier = modifier,
         )
     } else if (expanded) {
@@ -302,13 +322,24 @@ private fun TrainingStageRow(
 @Composable
 private fun TrainingQuestionScreen(
     state: TrainingQuestionUiState,
+    playbackState: TrainingPlaybackUiState,
     onBack: () -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onRetry: () -> Unit,
+    onChoiceAudioClick: (String) -> Unit,
+    onToggleSequence: () -> Unit,
+    onComplete: () -> Unit,
     modifier: Modifier,
 ) {
     val stage = state.stage ?: return
+    val isAuditoryDiscrimination = stage.template == StageTemplate.AuditoryDiscrimination
+    var showHelp by rememberSaveable(stage.id) {
+        mutableStateOf(isAuditoryDiscrimination && stage.learnedTimes == 0)
+    }
+    if (showHelp) {
+        AuditoryDiscriminationHelp(onDismiss = { showHelp = false })
+    }
     Column(
         modifier = modifier.fillMaxSize().widthIn(max = 840.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -328,6 +359,11 @@ private fun TrainingQuestionScreen(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (isAuditoryDiscrimination) {
+                IconButton(onClick = { showHelp = true }) {
+                    Icon(Icons.Default.Info, contentDescription = "听觉分辨帮助")
+                }
+            }
             Text(
                 "${state.requestedPage}/${stage.totalParts}",
                 style = MaterialTheme.typography.labelLarge,
@@ -338,10 +374,31 @@ private fun TrainingQuestionScreen(
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             when {
                 state.isLoading -> CircularProgressIndicator()
+                state.question != null ->
+                    QuestionContent(
+                        content = state.question.content,
+                        enableChoicePlayback = isAuditoryDiscrimination,
+                        activeAudioUrl = playbackState.activeUrl.takeIf { playbackState.isActive },
+                        onChoiceAudioClick = onChoiceAudioClick,
+                    )
                 state.message != null -> MessageState("训练题目加载失败。", onRetry, Modifier.fillMaxSize())
                 state.isEmpty -> MessageState("该题资源不存在。", onRetry, Modifier.fillMaxSize())
-                state.question != null -> QuestionContent(state.question.content)
             }
+        }
+        if (state.question != null && state.message != null) {
+            Text(
+                state.message.text(),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        } else if (playbackState.hasError) {
+            Text(
+                "示范音播放失败，请重试。",
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
         HorizontalDivider()
         Row(
@@ -355,19 +412,57 @@ private fun TrainingQuestionScreen(
             ) {
                 Icon(Icons.Default.SkipPrevious, contentDescription = "上一题")
             }
+            if (isAuditoryDiscrimination) {
+                IconButton(
+                    onClick = onToggleSequence,
+                    enabled = !state.isLoading && !state.isCompleting && state.question != null,
+                ) {
+                    Icon(
+                        if (playbackState.isActive && playbackState.isSequence) {
+                            Icons.Default.Stop
+                        } else {
+                            Icons.Default.PlayArrow
+                        },
+                        contentDescription =
+                            if (playbackState.isActive && playbackState.isSequence) {
+                                "停止示范音"
+                            } else {
+                                "播放全部示范音"
+                            },
+                    )
+                }
+            }
             Text("第 ${state.requestedPage} 题", style = MaterialTheme.typography.labelLarge)
-            IconButton(
-                onClick = onNext,
-                enabled = !state.isLoading && state.requestedPage < stage.totalParts,
-            ) {
-                Icon(Icons.Default.SkipNext, contentDescription = "下一题")
+            if (isAuditoryDiscrimination && state.requestedPage == stage.totalParts) {
+                IconButton(
+                    onClick = onComplete,
+                    enabled = !state.isLoading && !state.isCompleting && state.question != null,
+                ) {
+                    if (state.isCompleting) {
+                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    } else {
+                        Icon(Icons.Default.Check, contentDescription = "完成听觉分辨训练")
+                    }
+                }
+            } else {
+                IconButton(
+                    onClick = onNext,
+                    enabled = !state.isLoading && state.requestedPage < stage.totalParts,
+                ) {
+                    Icon(Icons.Default.SkipNext, contentDescription = "下一题")
+                }
             }
         }
     }
 }
 
 @Composable
-private fun QuestionContent(content: TrainingQuestionContent) {
+private fun QuestionContent(
+    content: TrainingQuestionContent,
+    enableChoicePlayback: Boolean,
+    activeAudioUrl: String?,
+    onChoiceAudioClick: (String) -> Unit,
+) {
     when (content) {
         is TrainingQuestionContent.Choice ->
             LazyVerticalGrid(
@@ -378,12 +473,33 @@ private fun QuestionContent(content: TrainingQuestionContent) {
                 verticalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),
             ) {
                 items(content.options, key = { it.id }) { option ->
-                    Card(shape = RoundedCornerShape(6.dp)) {
-                        InternalMediaImage(
-                            imageUrl = option.imageUrl,
-                            contentDescription = option.label,
-                            modifier = Modifier.fillMaxWidth().aspectRatio(1f),
-                        )
+                    val active = activeAudioUrl == option.audioUrl
+                    Card(
+                        onClick = { onChoiceAudioClick(option.audioUrl) },
+                        enabled = enableChoicePlayback && option.audioUrl.isNotBlank(),
+                        shape = RoundedCornerShape(6.dp),
+                        border =
+                            if (active) {
+                                BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+                            } else {
+                                null
+                            },
+                    ) {
+                        Box {
+                            InternalMediaImage(
+                                imageUrl = option.imageUrl,
+                                contentDescription = option.label,
+                                modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                            )
+                            if (active) {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.VolumeUp,
+                                    contentDescription = null,
+                                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+                                    tint = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
                         Text(
                             option.label,
                             modifier = Modifier.fillMaxWidth().padding(10.dp),
@@ -426,6 +542,23 @@ private fun QuestionContent(content: TrainingQuestionContent) {
                 }
             }
     }
+}
+
+@Composable
+private fun AuditoryDiscriminationHelp(onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("帮助") },
+        text = {
+            Text(
+                "点击播放按钮可依次播放屏幕中两个字的示范音，也可以点击单张图片播放对应示范音。\n\n" +
+                    "学习后点击下一题继续；需要返回时点击上一题。最后一页点击完成即可结束本次学习。",
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("知道了") }
+        },
+    )
 }
 
 @Composable
@@ -492,6 +625,7 @@ private fun TrainingMessage.text(): String =
         TrainingMessage.Timeout -> "训练课程加载超时。"
         TrainingMessage.InvalidResponse -> "训练课程数据异常。"
         TrainingMessage.UnsupportedTemplate -> "课程包含当前版本不支持的训练类型。"
+        TrainingMessage.CompletionFailed -> "训练完成记录提交失败。"
         TrainingMessage.Unexpected -> "训练课程加载失败。"
     }
 

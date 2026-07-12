@@ -4,13 +4,21 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.yuanyin.children.auth.model.UserMode
+import com.yuanyin.children.core.audio.AudioOperationResult
+import com.yuanyin.children.core.audio.AudioPlayback
+import com.yuanyin.children.core.audio.AudioPlaybackEvent
+import com.yuanyin.children.core.audio.AudioPlaybackState
+import com.yuanyin.children.core.audio.AudioSource
 import com.yuanyin.children.core.network.AppError
+import com.yuanyin.children.core.stage.StageTemplate
+import com.yuanyin.children.training.data.TrainingCompletionResult
 import com.yuanyin.children.training.data.TrainingCourseListResult
 import com.yuanyin.children.training.data.TrainingQuestionResult
 import com.yuanyin.children.training.data.TrainingRepository
 import com.yuanyin.children.training.data.TrainingStageListResult
 import com.yuanyin.children.training.model.TrainingCourse
 import com.yuanyin.children.training.model.TrainingQuestion
+import com.yuanyin.children.training.model.TrainingQuestionContent
 import com.yuanyin.children.training.model.TrainingStage
 import com.yuanyin.children.training.model.TrainingStageCatalog
 import kotlinx.coroutines.Job
@@ -40,7 +48,15 @@ data class TrainingQuestionUiState(
     val isLoading: Boolean = false,
     val question: TrainingQuestion? = null,
     val isEmpty: Boolean = false,
+    val isCompleting: Boolean = false,
     val message: TrainingMessage? = null,
+)
+
+data class TrainingPlaybackUiState(
+    val activeUrl: String? = null,
+    val isActive: Boolean = false,
+    val isSequence: Boolean = false,
+    val hasError: Boolean = false,
 )
 
 enum class TrainingMessage {
@@ -48,25 +64,66 @@ enum class TrainingMessage {
     Timeout,
     InvalidResponse,
     UnsupportedTemplate,
+    CompletionFailed,
     Unexpected,
 }
 
 class TrainingViewModel(
     private val repository: TrainingRepository,
+    private val audioPlayback: AudioPlayback,
 ) : ViewModel() {
     private val mutableCourseState = MutableStateFlow(TrainingCourseUiState())
     private val mutableStageState = MutableStateFlow(TrainingStageUiState())
     private val mutableQuestionState = MutableStateFlow(TrainingQuestionUiState())
+    private val mutablePlaybackState = MutableStateFlow(TrainingPlaybackUiState())
     private var loadedCourseKey: Pair<String, UserMode>? = null
     private var activeCourseKey: Pair<String, UserMode>? = null
     private var courseJob: Job? = null
     private var stageJob: Job? = null
     private var questionJob: Job? = null
     private val restoredPageByStage = mutableMapOf<Int, Int>()
+    private val playbackQueue = ArrayDeque<String>()
+    private var sequencePlayback = false
 
     val courseState: StateFlow<TrainingCourseUiState> = mutableCourseState.asStateFlow()
     val stageState: StateFlow<TrainingStageUiState> = mutableStageState.asStateFlow()
     val questionState: StateFlow<TrainingQuestionUiState> = mutableQuestionState.asStateFlow()
+    val playbackState: StateFlow<TrainingPlaybackUiState> = mutablePlaybackState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            audioPlayback.state.collect { state ->
+                val source = state.sourceOrNull()
+                mutablePlaybackState.value =
+                    TrainingPlaybackUiState(
+                        activeUrl = (source as? AudioSource.Remote)?.url,
+                        isActive =
+                            state is AudioPlaybackState.Preparing ||
+                                state is AudioPlaybackState.Playing ||
+                                state is AudioPlaybackState.Paused,
+                        isSequence = sequencePlayback,
+                        hasError = state is AudioPlaybackState.Failed,
+                    )
+                if (state is AudioPlaybackState.Failed) {
+                    playbackQueue.clear()
+                    sequencePlayback = false
+                }
+            }
+        }
+        viewModelScope.launch {
+            audioPlayback.events.collect { event ->
+                when (event) {
+                    is AudioPlaybackEvent.Completed -> {
+                        if (sequencePlayback) playNextQueuedAudio()
+                    }
+                    is AudioPlaybackEvent.Interrupted -> {
+                        playbackQueue.clear()
+                        sequencePlayback = false
+                    }
+                }
+            }
+        }
+    }
 
     fun loadCourses(
         userId: String,
@@ -152,6 +209,7 @@ class TrainingViewModel(
         val course = state.course ?: return
         val stage = state.stage ?: return
         if (state.isLoading || state.requestedPage <= 1) return
+        stopPlayback()
         loadQuestion(userId, course, stage, state.requestedPage - 1)
     }
 
@@ -160,6 +218,7 @@ class TrainingViewModel(
         val course = state.course ?: return
         val stage = state.stage ?: return
         if (state.isLoading || state.requestedPage >= stage.totalParts) return
+        stopPlayback()
         loadQuestion(userId, course, stage, state.requestedPage + 1)
     }
 
@@ -172,7 +231,107 @@ class TrainingViewModel(
 
     fun clearQuestion() {
         questionJob?.cancel()
+        stopPlayback()
         mutableQuestionState.value = TrainingQuestionUiState()
+    }
+
+    fun playAuditoryChoice(audioUrl: String) {
+        val content = auditoryDiscriminationContent() ?: return
+        if (content.options.none { it.audioUrl == audioUrl } || audioUrl.isBlank()) return
+        playbackQueue.clear()
+        sequencePlayback = false
+        mutablePlaybackState.value = mutablePlaybackState.value.copy(isSequence = false)
+        playAudio(audioUrl)
+    }
+
+    fun toggleAuditorySequence() {
+        val content = auditoryDiscriminationContent() ?: return
+        if (mutablePlaybackState.value.isActive && sequencePlayback) {
+            stopPlayback()
+            return
+        }
+        val urls = content.options.map { it.audioUrl }.filter(String::isNotBlank)
+        if (urls.size != content.options.size || urls.isEmpty()) return
+        playbackQueue.clear()
+        playbackQueue.addAll(urls.drop(1))
+        sequencePlayback = true
+        mutablePlaybackState.value = mutablePlaybackState.value.copy(isSequence = true)
+        playAudio(urls.first())
+    }
+
+    fun completeAuditoryDiscrimination(userId: String) {
+        val state = mutableQuestionState.value
+        val course = state.course ?: return
+        val stage = state.stage ?: return
+        val question = state.question ?: return
+        val catalog = mutableStageState.value.catalog ?: return
+        if (
+            state.isLoading ||
+            state.isCompleting ||
+            stage.template != StageTemplate.AuditoryDiscrimination ||
+            question.page != stage.totalParts
+        ) {
+            return
+        }
+        stopPlayback()
+        mutableQuestionState.value = state.copy(isCompleting = true, message = null)
+        questionJob?.cancel()
+        questionJob =
+            viewModelScope.launch {
+                when (
+                    val result =
+                        repository.completeAuditoryDiscrimination(
+                            userId,
+                            course,
+                            catalog,
+                            stage,
+                            question,
+                        )
+                ) {
+                    TrainingCompletionResult.Success -> {
+                        restoredPageByStage.remove(stage.id)
+                        mutableQuestionState.value = TrainingQuestionUiState()
+                        loadStages(userId, course, force = true)
+                    }
+                    TrainingCompletionResult.InvalidRequest,
+                    TrainingCompletionResult.InvalidResponse,
+                    -> mutableQuestionState.value = state.copy(message = TrainingMessage.CompletionFailed)
+                    is TrainingCompletionResult.Failure ->
+                        mutableQuestionState.value = state.copy(message = result.error.toTrainingMessage())
+                }
+            }
+    }
+
+    private fun auditoryDiscriminationContent(): TrainingQuestionContent.Choice? {
+        val state = mutableQuestionState.value
+        if (state.stage?.template != StageTemplate.AuditoryDiscrimination || state.isLoading) return null
+        return state.question?.content as? TrainingQuestionContent.Choice
+    }
+
+    private fun playAudio(url: String) {
+        viewModelScope.launch {
+            if (audioPlayback.play(AudioSource.Remote(url)) is AudioOperationResult.Failure) {
+                playbackQueue.clear()
+                sequencePlayback = false
+            }
+        }
+    }
+
+    private suspend fun playNextQueuedAudio() {
+        val next = playbackQueue.removeFirstOrNull()
+        if (next == null) {
+            sequencePlayback = false
+            mutablePlaybackState.value = TrainingPlaybackUiState()
+        } else {
+            playAudio(next)
+        }
+    }
+
+    private fun stopPlayback() {
+        playbackQueue.clear()
+        sequencePlayback = false
+        mutablePlaybackState.value = TrainingPlaybackUiState()
+        viewModelScope.launch { audioPlayback.stop() }
     }
 
     private fun loadQuestion(
@@ -224,13 +383,26 @@ class TrainingViewModel(
     }
 
     companion object {
-        fun factory(repository: TrainingRepository): ViewModelProvider.Factory =
+        fun factory(
+            repository: TrainingRepository,
+            audioPlayback: AudioPlayback,
+        ): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
-                override fun <T : ViewModel> create(modelClass: Class<T>): T = TrainingViewModel(repository) as T
+                override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                    TrainingViewModel(repository, audioPlayback) as T
             }
     }
 }
+
+private fun AudioPlaybackState.sourceOrNull(): AudioSource? =
+    when (this) {
+        AudioPlaybackState.Idle -> null
+        is AudioPlaybackState.Preparing -> source
+        is AudioPlaybackState.Playing -> source
+        is AudioPlaybackState.Paused -> source
+        is AudioPlaybackState.Failed -> source
+    }
 
 private fun AppError.toTrainingMessage(): TrainingMessage =
     when (this) {

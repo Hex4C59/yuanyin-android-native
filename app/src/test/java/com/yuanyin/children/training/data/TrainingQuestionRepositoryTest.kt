@@ -164,4 +164,13 @@ private class QuestionApi(
         calls += 1
         return response
     }
+
+    override suspend fun recordTraining(
+        userId: String,
+        courseId: Int,
+        partId: Int,
+        voiceUrl: String,
+        turn: String,
+        status: Int,
+    ): TrainingRecordResponse = TrainingRecordResponse(result = "success")
 }

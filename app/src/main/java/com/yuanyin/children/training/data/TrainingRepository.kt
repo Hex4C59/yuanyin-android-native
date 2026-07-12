@@ -42,6 +42,14 @@ interface TrainingRepository {
         stage: TrainingStage,
         page: Int,
     ): TrainingQuestionResult
+
+    suspend fun completeAuditoryDiscrimination(
+        userId: String,
+        course: TrainingCourse,
+        catalog: TrainingStageCatalog,
+        stage: TrainingStage,
+        finalQuestion: TrainingQuestion,
+    ): TrainingCompletionResult
 }
 
 sealed interface TrainingCourseListResult {
@@ -86,6 +94,18 @@ sealed interface TrainingQuestionResult {
     data class Failure(
         val error: AppError,
     ) : TrainingQuestionResult
+}
+
+sealed interface TrainingCompletionResult {
+    data object Success : TrainingCompletionResult
+
+    data object InvalidRequest : TrainingCompletionResult
+
+    data object InvalidResponse : TrainingCompletionResult
+
+    data class Failure(
+        val error: AppError,
+    ) : TrainingCompletionResult
 }
 
 class DefaultTrainingRepository(
@@ -137,6 +157,47 @@ class DefaultTrainingRepository(
         return when (result) {
             is NetworkResult.Success -> result.value.toResult(stage, page)
             is NetworkResult.Failure -> TrainingQuestionResult.Failure(result.error)
+        }
+    }
+
+    override suspend fun completeAuditoryDiscrimination(
+        userId: String,
+        course: TrainingCourse,
+        catalog: TrainingStageCatalog,
+        stage: TrainingStage,
+        finalQuestion: TrainingQuestion,
+    ): TrainingCompletionResult {
+        if (
+            stage.template != com.yuanyin.children.core.stage.StageTemplate.AuditoryDiscrimination ||
+            finalQuestion.template != stage.template ||
+            finalQuestion.page != stage.totalParts ||
+            finalQuestion.totalPages != stage.totalParts ||
+            catalog.stages.none { it.id == stage.id } ||
+            !catalog.turn.isUuid()
+        ) {
+            return TrainingCompletionResult.InvalidRequest
+        }
+        val result =
+            withTimeoutOrNull(timeoutMillis) {
+                networkCall {
+                    api.recordTraining(
+                        userId = userId,
+                        courseId = course.id,
+                        partId = finalQuestion.partId,
+                        voiceUrl = "",
+                        turn = catalog.turn,
+                        status = AUDITORY_DISCRIMINATION_COMPLETE_STATUS,
+                    )
+                }
+            } ?: return TrainingCompletionResult.Failure(AppError.Timeout)
+        return when (result) {
+            is NetworkResult.Success ->
+                if (result.value.result == "success") {
+                    TrainingCompletionResult.Success
+                } else {
+                    TrainingCompletionResult.InvalidResponse
+                }
+            is NetworkResult.Failure -> TrainingCompletionResult.Failure(result.error)
         }
     }
 
@@ -354,5 +415,6 @@ class DefaultTrainingRepository(
 
     private companion object {
         const val DEFAULT_TIMEOUT_MILLIS = 5_000L
+        const val AUDITORY_DISCRIMINATION_COMPLETE_STATUS = 2
     }
 }

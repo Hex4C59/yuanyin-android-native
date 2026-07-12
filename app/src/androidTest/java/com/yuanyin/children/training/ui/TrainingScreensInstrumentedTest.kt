@@ -18,6 +18,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.yuanyin.children.MainActivity
 import com.yuanyin.children.core.stage.StageTemplate
+import com.yuanyin.children.training.model.TrainingChoiceOption
 import com.yuanyin.children.training.model.TrainingCourse
 import com.yuanyin.children.training.model.TrainingQuestion
 import com.yuanyin.children.training.model.TrainingQuestionContent
@@ -196,6 +197,103 @@ class TrainingScreensInstrumentedTest {
                 .asAndroidBitmap()
                 .compress(Bitmap.CompressFormat.PNG, 100, stream)
         }
+    }
+
+    @Test
+    fun auditoryDiscriminationPreservesHelpPlaybackAndCompletionControls() {
+        val course = trainingCourse()
+        val stage =
+            TrainingStage(
+                id = 17,
+                title = "听觉分辨",
+                learnedTimes = 0,
+                isUnlocked = true,
+                totalParts = 2,
+                template = StageTemplate.AuditoryDiscrimination,
+                lastCompletedAt = "",
+            )
+        var choiceUrl = ""
+        var sequenceClicks = 0
+        var completionClicks = 0
+        composeRule.activity.setContent {
+            var playback by remember { mutableStateOf(TrainingPlaybackUiState()) }
+            YuanyinTheme {
+                TrainingCatalogScreen(
+                    courseState = TrainingCourseUiState(hasLoaded = true, courses = listOf(course)),
+                    stageState =
+                        TrainingStageUiState(
+                            course = course,
+                            catalog = TrainingStageCatalog("f9499c90-038f-4ee3-8567-407393234006", listOf(stage)),
+                        ),
+                    questionState =
+                        TrainingQuestionUiState(
+                            course = course,
+                            stage = stage,
+                            requestedPage = 2,
+                            question =
+                                TrainingQuestion(
+                                    partId = 192,
+                                    page = 2,
+                                    totalPages = 2,
+                                    template = StageTemplate.AuditoryDiscrimination,
+                                    content =
+                                        TrainingQuestionContent.Choice(
+                                            promptAudioUrl = "",
+                                            options =
+                                                listOf(
+                                                    TrainingChoiceOption(
+                                                        0,
+                                                        "啊",
+                                                        "http://10.10.16.135/one.png",
+                                                        "http://10.10.16.135/one.mp3",
+                                                        null,
+                                                    ),
+                                                    TrainingChoiceOption(
+                                                        1,
+                                                        "喔",
+                                                        "http://10.10.16.135/two.png",
+                                                        "http://10.10.16.135/two.mp3",
+                                                        null,
+                                                    ),
+                                                ),
+                                        ),
+                                ),
+                        ),
+                    playbackState = playback,
+                    expanded = true,
+                    onCoursesVisible = {},
+                    onCourseClick = {},
+                    onCourseBack = {},
+                    onCourseRetry = {},
+                    onStageRetry = {},
+                    onChoiceAudioClick = { choiceUrl = it },
+                    onToggleSequence = {
+                        sequenceClicks += 1
+                        playback =
+                            if (playback.isActive) {
+                                TrainingPlaybackUiState()
+                            } else {
+                                TrainingPlaybackUiState(
+                                    activeUrl = "http://10.10.16.135/one.mp3",
+                                    isActive = true,
+                                    isSequence = true,
+                                )
+                            }
+                    },
+                    onCompleteAuditoryDiscrimination = { completionClicks += 1 },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("帮助").assertIsDisplayed()
+        composeRule.onNodeWithText("知道了").performClick()
+        composeRule.onNodeWithText("啊").performClick()
+        assertEquals("http://10.10.16.135/one.mp3", choiceUrl)
+        composeRule.onNodeWithContentDescription("播放全部示范音").performClick()
+        composeRule.onNodeWithContentDescription("停止示范音").assertIsDisplayed().performClick()
+        composeRule.onNodeWithContentDescription("完成听觉分辨训练").performClick()
+        assertEquals(2, sequenceClicks)
+        assertEquals(1, completionClicks)
     }
 
     private fun trainingCourse() =

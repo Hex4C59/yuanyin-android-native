@@ -30,6 +30,17 @@ interface TrainingApi {
         @Field("stageID") stageId: Int,
         @Field("curpage") page: Int,
     ): TrainingPartResponse
+
+    @FormUrlEncoded
+    @POST("training/recordTraining")
+    suspend fun recordTraining(
+        @Field("userID") userId: String,
+        @Field("courseID") courseId: Int,
+        @Field("partID") partId: Int,
+        @Field("voiceURL") voiceUrl: String,
+        @Field("turn") turn: String,
+        @Field("status") status: Int,
+    ): TrainingRecordResponse
 }
 
 @Serializable
@@ -76,4 +87,10 @@ data class TrainingPartResponse(
 data class TrainingPartDto(
     @SerialName("partsID") val id: Int? = null,
     val data: String? = null,
+)
+
+@Serializable
+data class TrainingRecordResponse(
+    val result: String? = null,
+    val msg: String? = null,
 )

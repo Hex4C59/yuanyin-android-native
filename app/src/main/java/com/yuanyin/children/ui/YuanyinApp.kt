@@ -76,6 +76,7 @@ import com.yuanyin.children.training.model.TrainingCourse
 import com.yuanyin.children.training.model.TrainingStage
 import com.yuanyin.children.training.ui.TrainingCatalogScreen
 import com.yuanyin.children.training.ui.TrainingCourseUiState
+import com.yuanyin.children.training.ui.TrainingPlaybackUiState
 import com.yuanyin.children.training.ui.TrainingQuestionUiState
 import com.yuanyin.children.training.ui.TrainingStageUiState
 import com.yuanyin.children.training.ui.TrainingViewModel
@@ -203,6 +204,7 @@ private fun AuthenticatedApp(
     val trainingCourseState by trainingViewModel.courseState.collectAsState()
     val trainingStageState by trainingViewModel.stageState.collectAsState()
     val trainingQuestionState by trainingViewModel.questionState.collectAsState()
+    val trainingPlaybackState by trainingViewModel.playbackState.collectAsState()
     val courseListUiState by courseViewModel.listUiState.collectAsState()
     val courseDetailUiState by courseViewModel.detailUiState.collectAsState()
     val newsListUiState by newsViewModel.listUiState.collectAsState()
@@ -222,6 +224,7 @@ private fun AuthenticatedApp(
                 trainingCourseState = trainingCourseState,
                 trainingStageState = trainingStageState,
                 trainingQuestionState = trainingQuestionState,
+                trainingPlaybackState = trainingPlaybackState,
                 onTrainingVisible = { trainingViewModel.loadCourses(userId, userMode) },
                 onTrainingCourseClick = { course -> trainingViewModel.loadStages(userId, course) },
                 onTrainingCourseBack = trainingViewModel::clearSelectedCourse,
@@ -232,6 +235,9 @@ private fun AuthenticatedApp(
                 onTrainingQuestionPrevious = { trainingViewModel.previousQuestion(userId) },
                 onTrainingQuestionNext = { trainingViewModel.nextQuestion(userId) },
                 onTrainingQuestionRetry = { trainingViewModel.retryQuestion(userId) },
+                onTrainingChoiceAudioClick = trainingViewModel::playAuditoryChoice,
+                onTrainingToggleSequence = trainingViewModel::toggleAuditorySequence,
+                onTrainingCompleteAuditory = { trainingViewModel.completeAuditoryDiscrimination(userId) },
                 courseListUiState = courseListUiState,
                 courseDetailUiState = courseDetailUiState,
                 onCoursesVisible = { courseViewModel.loadCourses(userId, userMode) },
@@ -433,6 +439,7 @@ fun YuanyinMainShell(
     trainingCourseState: TrainingCourseUiState? = null,
     trainingStageState: TrainingStageUiState? = null,
     trainingQuestionState: TrainingQuestionUiState? = null,
+    trainingPlaybackState: TrainingPlaybackUiState? = null,
     onTrainingVisible: () -> Unit = {},
     onTrainingCourseClick: (TrainingCourse) -> Unit = {},
     onTrainingCourseBack: () -> Unit = {},
@@ -443,6 +450,9 @@ fun YuanyinMainShell(
     onTrainingQuestionPrevious: () -> Unit = {},
     onTrainingQuestionNext: () -> Unit = {},
     onTrainingQuestionRetry: () -> Unit = {},
+    onTrainingChoiceAudioClick: (String) -> Unit = {},
+    onTrainingToggleSequence: () -> Unit = {},
+    onTrainingCompleteAuditory: () -> Unit = {},
     courseListUiState: CourseListUiState? = null,
     courseDetailUiState: CourseDetailUiState? = null,
     onCoursesVisible: () -> Unit = {},
@@ -494,6 +504,7 @@ fun YuanyinMainShell(
             trainingCourseState = trainingCourseState,
             trainingStageState = trainingStageState,
             trainingQuestionState = trainingQuestionState,
+            trainingPlaybackState = trainingPlaybackState,
             onTrainingVisible = onTrainingVisible,
             onTrainingCourseClick = onTrainingCourseClick,
             onTrainingCourseBack = onTrainingCourseBack,
@@ -504,6 +515,9 @@ fun YuanyinMainShell(
             onTrainingQuestionPrevious = onTrainingQuestionPrevious,
             onTrainingQuestionNext = onTrainingQuestionNext,
             onTrainingQuestionRetry = onTrainingQuestionRetry,
+            onTrainingChoiceAudioClick = onTrainingChoiceAudioClick,
+            onTrainingToggleSequence = onTrainingToggleSequence,
+            onTrainingCompleteAuditory = onTrainingCompleteAuditory,
             courseListUiState = courseListUiState,
             courseDetailUiState = courseDetailUiState,
             onCoursesVisible = onCoursesVisible,
@@ -545,6 +559,7 @@ private fun DestinationScreen(
     trainingCourseState: TrainingCourseUiState?,
     trainingStageState: TrainingStageUiState?,
     trainingQuestionState: TrainingQuestionUiState?,
+    trainingPlaybackState: TrainingPlaybackUiState?,
     onTrainingVisible: () -> Unit,
     onTrainingCourseClick: (TrainingCourse) -> Unit,
     onTrainingCourseBack: () -> Unit,
@@ -555,6 +570,9 @@ private fun DestinationScreen(
     onTrainingQuestionPrevious: () -> Unit,
     onTrainingQuestionNext: () -> Unit,
     onTrainingQuestionRetry: () -> Unit,
+    onTrainingChoiceAudioClick: (String) -> Unit,
+    onTrainingToggleSequence: () -> Unit,
+    onTrainingCompleteAuditory: () -> Unit,
     courseListUiState: CourseListUiState?,
     courseDetailUiState: CourseDetailUiState?,
     onCoursesVisible: () -> Unit,
@@ -621,6 +639,7 @@ private fun DestinationScreen(
                             courseState = trainingCourseState,
                             stageState = trainingStageState,
                             questionState = trainingQuestionState ?: TrainingQuestionUiState(),
+                            playbackState = trainingPlaybackState ?: TrainingPlaybackUiState(),
                             expanded = useListDetail,
                             onCoursesVisible = onTrainingVisible,
                             onCourseClick = onTrainingCourseClick,
@@ -632,6 +651,9 @@ private fun DestinationScreen(
                             onQuestionPrevious = onTrainingQuestionPrevious,
                             onQuestionNext = onTrainingQuestionNext,
                             onQuestionRetry = onTrainingQuestionRetry,
+                            onChoiceAudioClick = onTrainingChoiceAudioClick,
+                            onToggleSequence = onTrainingToggleSequence,
+                            onCompleteAuditoryDiscrimination = onTrainingCompleteAuditory,
                         )
                     }
                     destination == TopLevelDestination.Courses && courseListUiState != null -> {

@@ -1,16 +1,22 @@
 package com.yuanyin.children.profile.ui
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
@@ -34,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -44,7 +51,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.yuanyin.children.R
+import com.yuanyin.children.profile.data.RegionNode
 import com.yuanyin.children.ui.YuanyinLayout
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.time.format.ResolverStyle
 
 private val LegacyEditBlue = Color(0xFF03A9F4)
 
@@ -178,6 +190,253 @@ fun BurdenTypeEditScreen(
 }
 
 @Composable
+fun BirthdayEditScreen(
+    initialValue: String,
+    editUiState: ProfileEditUiState,
+    onBack: () -> Unit,
+    onSave: (String) -> Unit,
+    onSaved: () -> Unit,
+) {
+    val initialDate = remember(initialValue) { initialValue.toPickerDate() }
+    val years = remember { (1900..LocalDate.now().year).toList().asReversed() }
+    var selectedYear by rememberSaveable(initialValue) { mutableStateOf(initialDate.year) }
+    var selectedMonth by rememberSaveable(initialValue) { mutableStateOf(initialDate.monthValue) }
+    var selectedDay by rememberSaveable(initialValue) { mutableStateOf(initialDate.dayOfMonth) }
+    val days =
+        remember(selectedYear, selectedMonth) {
+            (1..YearMonth.of(selectedYear, selectedMonth).lengthOfMonth()).toList()
+        }
+    LaunchedEffect(days) {
+        if (selectedDay !in days) selectedDay = days.last()
+    }
+    val selectedBirthday = "$selectedYear-$selectedMonth-$selectedDay"
+    ProfileEditScaffold("设置生日", onBack) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val pickerHeight = (maxHeight - 176.dp).coerceIn(96.dp, 360.dp)
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    selectedBirthday,
+                    modifier = Modifier.padding(vertical = 16.dp),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = LegacyEditBlue,
+                )
+                Row(Modifier.fillMaxWidth().height(pickerHeight)) {
+                    PickerColumn(
+                        options = years,
+                        selected = selectedYear,
+                        label = { "${it}年" },
+                        onSelect = { selectedYear = it },
+                        modifier = Modifier.weight(1f),
+                    )
+                    PickerColumn(
+                        options = (1..12).toList(),
+                        selected = selectedMonth,
+                        label = { "${it}月" },
+                        onSelect = { selectedMonth = it },
+                        modifier = Modifier.weight(1f),
+                    )
+                    PickerColumn(
+                        options = days,
+                        selected = selectedDay,
+                        label = { "${it}日" },
+                        onSelect = { selectedDay = it },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                ProfileEditMessage(editUiState.message, invalidInputText = "请选择有效的出生日期。")
+                EditActions(
+                    isSaving = editUiState.isSaving,
+                    canSave = true,
+                    onSave = { onSave(selectedBirthday) },
+                    onCancel = onBack,
+                )
+            }
+        }
+    }
+    SavedEffect(editUiState, onSaved)
+}
+
+@Composable
+fun ProvinceEditScreen(
+    initialValue: String,
+    regionUiState: RegionUiState,
+    editUiState: ProfileEditUiState,
+    onBack: () -> Unit,
+    onRetry: () -> Unit,
+    onSave: (String) -> Unit,
+    onSaved: () -> Unit,
+) {
+    val initialParts = remember(initialValue) { initialValue.split('-').takeIf { it.size == 3 }.orEmpty() }
+    var selectedProvince by rememberSaveable(initialValue) { mutableStateOf(initialParts.getOrNull(0).orEmpty()) }
+    var selectedCity by rememberSaveable(initialValue) { mutableStateOf(initialParts.getOrNull(1).orEmpty()) }
+    var selectedDistrict by rememberSaveable(initialValue) { mutableStateOf(initialParts.getOrNull(2).orEmpty()) }
+    val cities =
+        regionUiState.provinces
+            .firstOrNull { it.name == selectedProvince }
+            ?.sub
+            .orEmpty()
+    val districts = cities.firstOrNull { it.name == selectedCity }?.sub.orEmpty()
+
+    LaunchedEffect(regionUiState.provinces) {
+        val province =
+            regionUiState.provinces.firstOrNull { it.name == selectedProvince }
+                ?: regionUiState.provinces.firstOrNull()
+        selectedProvince = province?.name.orEmpty()
+        val city = province?.sub?.firstOrNull { it.name == selectedCity } ?: province?.sub?.firstOrNull()
+        selectedCity = city?.name.orEmpty()
+        selectedDistrict =
+            city?.sub?.firstOrNull { it.name == selectedDistrict }?.name
+                ?: city
+                    ?.sub
+                    ?.firstOrNull()
+                    ?.name
+                    .orEmpty()
+    }
+
+    ProfileEditScaffold("设置地域", onBack) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val pickerHeight = (maxHeight - 176.dp).coerceIn(96.dp, 360.dp)
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    listOf(selectedProvince, selectedCity, selectedDistrict)
+                        .filter(String::isNotBlank)
+                        .joinToString("-"),
+                    modifier = Modifier.padding(vertical = 16.dp),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = LegacyEditBlue,
+                )
+                when {
+                    regionUiState.isLoading ->
+                        Box(Modifier.fillMaxWidth().height(pickerHeight), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator()
+                        }
+                    regionUiState.isInvalid ->
+                        Column(
+                            Modifier.fillMaxWidth().height(pickerHeight),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Text("地域数据无法读取，请重试。", color = MaterialTheme.colorScheme.error)
+                            TextButton(onClick = onRetry) { Text("重试") }
+                        }
+                    else ->
+                        Row(Modifier.fillMaxWidth().height(pickerHeight)) {
+                            RegionPickerColumn(
+                                options = regionUiState.provinces,
+                                selected = selectedProvince,
+                                onSelect = { province ->
+                                    selectedProvince = province.name
+                                    selectedCity = province.sub.first().name
+                                    selectedDistrict =
+                                        province.sub
+                                            .first()
+                                            .sub
+                                            .first()
+                                            .name
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                            RegionPickerColumn(
+                                options = cities,
+                                selected = selectedCity,
+                                onSelect = { city ->
+                                    selectedCity = city.name
+                                    selectedDistrict = city.sub.first().name
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                            RegionPickerColumn(
+                                options = districts,
+                                selected = selectedDistrict,
+                                onSelect = { selectedDistrict = it.name },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                }
+                ProfileEditMessage(editUiState.message, invalidInputText = "请先选择完整地域。")
+                EditActions(
+                    isSaving = editUiState.isSaving,
+                    canSave =
+                        selectedProvince.isNotBlank() && selectedCity.isNotBlank() && selectedDistrict.isNotBlank(),
+                    onSave = { onSave("$selectedProvince-$selectedCity-$selectedDistrict") },
+                    onCancel = onBack,
+                )
+            }
+        }
+    }
+    SavedEffect(editUiState, onSaved)
+}
+
+@Composable
+private fun <T> PickerColumn(
+    options: List<T>,
+    selected: T,
+    label: (T) -> String,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val listState = rememberLazyListState()
+    LaunchedEffect(options, selected) {
+        options.indexOf(selected).takeIf { it >= 0 }?.let { listState.scrollToItem(it) }
+    }
+    LazyColumn(
+        modifier.background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)),
+        state = listState,
+    ) {
+        items(options, key = { it.hashCode() }) { option ->
+            TextButton(
+                onClick = { onSelect(option) },
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .background(
+                            if (option == selected) LegacyEditBlue.copy(alpha = 0.14f) else Color.Transparent,
+                        ),
+            ) {
+                Text(
+                    label(option),
+                    color = if (option == selected) LegacyEditBlue else MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RegionPickerColumn(
+    options: List<RegionNode>,
+    selected: String,
+    onSelect: (RegionNode) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val listState = rememberLazyListState()
+    LaunchedEffect(options, selected) {
+        options.indexOfFirst { it.name == selected }.takeIf { it >= 0 }?.let { listState.scrollToItem(it) }
+    }
+    LazyColumn(
+        modifier.background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)),
+        state = listState,
+    ) {
+        items(options, key = RegionNode::name) { option ->
+            TextButton(
+                onClick = { onSelect(option) },
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .background(
+                            if (option.name == selected) LegacyEditBlue.copy(alpha = 0.14f) else Color.Transparent,
+                        ),
+            ) {
+                Text(
+                    option.name,
+                    color = if (option.name == selected) LegacyEditBlue else MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun SexChoice(
     value: String,
     label: String,
@@ -292,3 +551,13 @@ private fun SavedEffect(
         if (editUiState.isSaved) onSaved()
     }
 }
+
+private fun String.toPickerDate(): LocalDate =
+    runCatching {
+        LocalDate.parse(
+            this,
+            DateTimeFormatter.ofPattern("uuuu-M-d").withResolverStyle(ResolverStyle.STRICT),
+        )
+    }.getOrElse {
+        LocalDate.of(1990, 1, 1)
+    }

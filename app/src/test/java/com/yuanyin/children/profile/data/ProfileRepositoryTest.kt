@@ -96,8 +96,16 @@ class ProfileRepositoryTest {
                 (burdenResult as ProfileUpdateResult.Success).profile.burdenType,
             )
             assertEquals("功能性构音障碍", api.burdenType)
-            assertEquals(3, api.updateCalls)
-            assertEquals(3, api.callCount)
+
+            val birthdayResult = repository.updateBirthday("1001", "2018-06-01")
+            assertEquals("2018-6-1", (birthdayResult as ProfileUpdateResult.Success).profile.birthday)
+            assertEquals("2018-6-1", api.birthday)
+
+            val provinceResult = repository.updateProvince("1001", "广东省-深圳市-南山区")
+            assertEquals("广东省-深圳市-南山区", (provinceResult as ProfileUpdateResult.Success).profile.province)
+            assertEquals("广东省-深圳市-南山区", api.province)
+            assertEquals(5, api.updateCalls)
+            assertEquals(5, api.callCount)
         }
 
     @Test
@@ -110,6 +118,9 @@ class ProfileRepositoryTest {
             assertEquals(ProfileUpdateResult.InvalidInput, repository.updateNickname("1001", "名".repeat(51)))
             assertEquals(ProfileUpdateResult.InvalidInput, repository.updateSex("1001", "boy"))
             assertEquals(ProfileUpdateResult.InvalidInput, repository.updateBurdenType("1001", "未知"))
+            assertEquals(ProfileUpdateResult.InvalidInput, repository.updateBirthday("1001", "2024-02-30"))
+            assertEquals(ProfileUpdateResult.InvalidInput, repository.updateProvince("1001", "广东省-深圳市"))
+            assertEquals(ProfileUpdateResult.InvalidInput, repository.updateProvince("1001", "广东省- -南山区"))
             assertEquals(ProfileUpdateResult.InvalidInput, repository.updateSex("bad-id", "m"))
             assertEquals(0, api.updateCalls)
         }
@@ -156,6 +167,8 @@ private class FakeProfileApi(
     var nickname: String? = null
     var sex: String? = null
     var burdenType: String? = null
+    var birthday: String? = null
+    var province: String? = null
 
     override suspend fun getProfile(userId: String): ProfileResponse {
         callCount += 1
@@ -169,12 +182,16 @@ private class FakeProfileApi(
         nickname: String?,
         sex: String?,
         burdenType: String?,
+        birthday: String?,
+        province: String?,
     ): ProfileUpdateResponse {
         updateCalls += 1
         this.userId = userId
         this.nickname = nickname
         this.sex = sex
         this.burdenType = burdenType
+        this.birthday = birthday
+        this.province = province
         if (updateWaitForever) awaitCancellation()
         if (reflectUpdates && updateResponse.result == "success") {
             response =
@@ -182,6 +199,8 @@ private class FakeProfileApi(
                     userName = nickname ?: response.userName,
                     sex = sex ?: response.sex,
                     burdenType = burdenType ?: response.burdenType,
+                    birthday = birthday ?: response.birthday,
+                    province = province ?: response.province,
                 )
         }
         return updateResponse

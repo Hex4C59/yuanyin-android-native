@@ -7,6 +7,9 @@ import com.yuanyin.children.core.network.AppError
 import com.yuanyin.children.profile.data.ProfileRepository
 import com.yuanyin.children.profile.data.ProfileResult
 import com.yuanyin.children.profile.data.ProfileUpdateResult
+import com.yuanyin.children.profile.data.RegionNode
+import com.yuanyin.children.profile.data.RegionRepository
+import com.yuanyin.children.profile.data.RegionResult
 import com.yuanyin.children.profile.model.UserProfile
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,6 +30,12 @@ data class ProfileEditUiState(
     val message: ProfileEditMessage? = null,
 )
 
+data class RegionUiState(
+    val isLoading: Boolean = false,
+    val provinces: List<RegionNode> = emptyList(),
+    val isInvalid: Boolean = false,
+)
+
 enum class ProfileMessage {
     Offline,
     Timeout,
@@ -44,13 +53,17 @@ enum class ProfileEditMessage {
 
 class ProfileViewModel(
     private val profileRepository: ProfileRepository,
+    private val regionRepository: RegionRepository,
 ) : ViewModel() {
     private val mutableUiState = MutableStateFlow(ProfileUiState())
     private val mutableEditUiState = MutableStateFlow(ProfileEditUiState())
+    private val mutableRegionUiState = MutableStateFlow(RegionUiState())
     private var loadJob: Job? = null
     private var updateJob: Job? = null
+    private var regionJob: Job? = null
     val uiState: StateFlow<ProfileUiState> = mutableUiState.asStateFlow()
     val editUiState: StateFlow<ProfileEditUiState> = mutableEditUiState.asStateFlow()
+    val regionUiState: StateFlow<RegionUiState> = mutableRegionUiState.asStateFlow()
 
     fun loadProfile(
         userId: String,
@@ -106,6 +119,34 @@ class ProfileViewModel(
         saveProfile { profileRepository.updateBurdenType(userId, burdenType) }
     }
 
+    fun updateBirthday(
+        userId: String,
+        birthday: String,
+    ) {
+        saveProfile { profileRepository.updateBirthday(userId, birthday) }
+    }
+
+    fun updateProvince(
+        userId: String,
+        province: String,
+    ) {
+        saveProfile { profileRepository.updateProvince(userId, province) }
+    }
+
+    fun loadRegions(force: Boolean = false) {
+        if (!force && (regionJob?.isActive == true || mutableRegionUiState.value.provinces.isNotEmpty())) return
+        regionJob?.cancel()
+        mutableRegionUiState.value = RegionUiState(isLoading = true)
+        regionJob =
+            viewModelScope.launch {
+                mutableRegionUiState.value =
+                    when (val result = regionRepository.getRegions()) {
+                        is RegionResult.Success -> RegionUiState(provinces = result.provinces)
+                        RegionResult.InvalidData -> RegionUiState(isInvalid = true)
+                    }
+            }
+    }
+
     private fun saveProfile(block: suspend () -> ProfileUpdateResult) {
         if (mutableEditUiState.value.isSaving) return
         updateJob?.cancel()
@@ -133,10 +174,14 @@ class ProfileViewModel(
     }
 
     companion object {
-        fun factory(profileRepository: ProfileRepository): ViewModelProvider.Factory =
+        fun factory(
+            profileRepository: ProfileRepository,
+            regionRepository: RegionRepository,
+        ): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
-                override fun <T : ViewModel> create(modelClass: Class<T>): T = ProfileViewModel(profileRepository) as T
+                override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                    ProfileViewModel(profileRepository, regionRepository) as T
             }
     }
 }

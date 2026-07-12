@@ -42,7 +42,9 @@ import com.yuanyin.children.news.ui.NewsDetailUiState
 import com.yuanyin.children.news.ui.NewsListScreen
 import com.yuanyin.children.news.ui.NewsListUiState
 import com.yuanyin.children.news.ui.NewsMessage
+import com.yuanyin.children.profile.data.RegionNode
 import com.yuanyin.children.profile.model.UserProfile
+import com.yuanyin.children.profile.ui.BirthdayEditScreen
 import com.yuanyin.children.profile.ui.BurdenTypeEditScreen
 import com.yuanyin.children.profile.ui.NicknameEditScreen
 import com.yuanyin.children.profile.ui.ProfileDetailScreen
@@ -50,6 +52,8 @@ import com.yuanyin.children.profile.ui.ProfileEditMessage
 import com.yuanyin.children.profile.ui.ProfileEditUiState
 import com.yuanyin.children.profile.ui.ProfileHomeScreen
 import com.yuanyin.children.profile.ui.ProfileUiState
+import com.yuanyin.children.profile.ui.ProvinceEditScreen
+import com.yuanyin.children.profile.ui.RegionUiState
 import com.yuanyin.children.profile.ui.SexEditScreen
 import com.yuanyin.children.ui.YuanyinMainShell
 import com.yuanyin.children.ui.theme.YuanyinTheme
@@ -367,6 +371,8 @@ class YuanyinAppTest {
         var nicknameClicks = 0
         var sexClicks = 0
         var burdenClicks = 0
+        var birthdayClicks = 0
+        var provinceClicks = 0
         composeRule.activity.setContent {
             YuanyinTheme {
                 ProfileDetailScreen(
@@ -376,6 +382,8 @@ class YuanyinAppTest {
                     onNicknameClick = { nicknameClicks += 1 },
                     onSexClick = { sexClicks += 1 },
                     onBurdenTypeClick = { burdenClicks += 1 },
+                    onBirthdayClick = { birthdayClicks += 1 },
+                    onProvinceClick = { provinceClicks += 1 },
                 )
             }
         }
@@ -387,11 +395,15 @@ class YuanyinAppTest {
         composeRule.onNodeWithText("发音障碍").assertIsDisplayed()
         composeRule.onNodeWithText("保存").assertDoesNotExist()
         composeRule.onNodeWithText("性别").performClick()
+        composeRule.onNodeWithText("生日").performClick()
+        composeRule.onNodeWithText("地域").performClick()
         composeRule.onNodeWithContentDescription("返回").performClick()
         assertEquals(1, backClicks)
         assertEquals(1, nicknameClicks)
         assertEquals(1, sexClicks)
         assertEquals(1, burdenClicks)
+        assertEquals(1, birthdayClicks)
+        assertEquals(1, provinceClicks)
     }
 
     @Test
@@ -596,6 +608,55 @@ class YuanyinAppTest {
         composeRule.onNodeWithText("功能性构音障碍").performClick()
         composeRule.onNodeWithText("确认").performClick()
         assertEquals("功能性构音障碍", savedBurdenType)
+    }
+
+    @Test
+    fun editsBirthdayAndThreeLevelProvince() {
+        var savedBirthday: String? = null
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                BirthdayEditScreen(
+                    initialValue = "2018-6-1",
+                    editUiState = ProfileEditUiState(),
+                    onBack = {},
+                    onSave = { savedBirthday = it },
+                    onSaved = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("2018-6-1").assertIsDisplayed()
+        composeRule.onNodeWithText("确认").performClick()
+        assertEquals("2018-6-1", savedBirthday)
+
+        val regions =
+            listOf(
+                RegionNode(
+                    "广东省",
+                    listOf(
+                        RegionNode("深圳市", listOf(RegionNode("南山区"), RegionNode("福田区"))),
+                        RegionNode("广州市", listOf(RegionNode("天河区"))),
+                    ),
+                ),
+                RegionNode("北京市", listOf(RegionNode("市辖区", listOf(RegionNode("东城区"))))),
+            )
+        var savedProvince: String? = null
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                ProvinceEditScreen(
+                    initialValue = "广东省-深圳市-南山区",
+                    regionUiState = RegionUiState(provinces = regions),
+                    editUiState = ProfileEditUiState(),
+                    onBack = {},
+                    onRetry = {},
+                    onSave = { savedProvince = it },
+                    onSaved = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("广东省-深圳市-南山区").assertIsDisplayed()
+        composeRule.onNodeWithText("福田区").performClick()
+        composeRule.onNodeWithText("确认").performClick()
+        assertEquals("广东省-深圳市-福田区", savedProvince)
     }
 
     private fun showLoginScreen(uiState: LoginUiState = LoginUiState(isRestoringSession = false)) {

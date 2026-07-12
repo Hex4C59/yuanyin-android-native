@@ -4,6 +4,9 @@ import com.yuanyin.children.core.network.AppError
 import com.yuanyin.children.profile.data.ProfileRepository
 import com.yuanyin.children.profile.data.ProfileResult
 import com.yuanyin.children.profile.data.ProfileUpdateResult
+import com.yuanyin.children.profile.data.RegionNode
+import com.yuanyin.children.profile.data.RegionRepository
+import com.yuanyin.children.profile.data.RegionResult
 import com.yuanyin.children.profile.model.UserProfile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -21,11 +24,13 @@ import org.junit.Test
 class ProfileViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private lateinit var repository: FakeProfileRepository
+    private lateinit var regionRepository: FakeRegionRepository
 
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
         repository = FakeProfileRepository()
+        regionRepository = FakeRegionRepository()
     }
 
     @After
@@ -38,7 +43,7 @@ class ProfileViewModelTest {
         runTest(dispatcher) {
             val profile = UserProfile(1001, "小元", "", "", "男", "广东", "2018-06-01", "")
             repository.result = ProfileResult.Success(profile)
-            val viewModel = ProfileViewModel(repository)
+            val viewModel = ProfileViewModel(repository, regionRepository)
 
             viewModel.loadProfile("1001")
             viewModel.loadProfile("1001")
@@ -54,7 +59,7 @@ class ProfileViewModelTest {
     @Test
     fun mapsProfileFailures() =
         runTest(dispatcher) {
-            val viewModel = ProfileViewModel(repository)
+            val viewModel = ProfileViewModel(repository, regionRepository)
             repository.result = ProfileResult.Failure(AppError.Offline)
             viewModel.loadProfile("1001")
             advanceUntilIdle()
@@ -71,7 +76,7 @@ class ProfileViewModelTest {
         runTest(dispatcher) {
             val profile = UserProfile(1001, "新昵称", "", "", "女", "广东", "2018", "无")
             repository.updateResult = ProfileUpdateResult.Success(profile)
-            val viewModel = ProfileViewModel(repository)
+            val viewModel = ProfileViewModel(repository, regionRepository)
 
             viewModel.updateNickname("1001", "新昵称")
             viewModel.updateNickname("1001", "重复点击")
@@ -87,7 +92,7 @@ class ProfileViewModelTest {
     @Test
     fun mapsEditValidationAndNetworkFailures() =
         runTest(dispatcher) {
-            val viewModel = ProfileViewModel(repository)
+            val viewModel = ProfileViewModel(repository, regionRepository)
             repository.updateResult = ProfileUpdateResult.InvalidInput
             viewModel.updateSex("1001", "bad")
             advanceUntilIdle()
@@ -97,6 +102,25 @@ class ProfileViewModelTest {
             viewModel.updateBurdenType("1001", "无")
             advanceUntilIdle()
             assertEquals(ProfileEditMessage.Timeout, viewModel.editUiState.value.message)
+        }
+
+    @Test
+    fun loadsRegionsOnceAndExposesInvalidCatalog() =
+        runTest(dispatcher) {
+            val province = RegionNode("广东省", listOf(RegionNode("深圳市", listOf(RegionNode("南山区")))))
+            regionRepository.result = RegionResult.Success(listOf(province))
+            val viewModel = ProfileViewModel(repository, regionRepository)
+
+            viewModel.loadRegions()
+            viewModel.loadRegions()
+            advanceUntilIdle()
+            assertEquals(RegionUiState(provinces = listOf(province)), viewModel.regionUiState.value)
+            assertEquals(1, regionRepository.callCount)
+
+            regionRepository.result = RegionResult.InvalidData
+            viewModel.loadRegions(force = true)
+            advanceUntilIdle()
+            assertEquals(RegionUiState(isInvalid = true), viewModel.regionUiState.value)
         }
 }
 
@@ -126,8 +150,28 @@ private class FakeProfileRepository : ProfileRepository {
         burdenType: String,
     ): ProfileUpdateResult = nextUpdate()
 
+    override suspend fun updateBirthday(
+        userId: String,
+        birthday: String,
+    ): ProfileUpdateResult = nextUpdate()
+
+    override suspend fun updateProvince(
+        userId: String,
+        province: String,
+    ): ProfileUpdateResult = nextUpdate()
+
     private fun nextUpdate(): ProfileUpdateResult {
         updateCalls += 1
         return updateResult
+    }
+}
+
+private class FakeRegionRepository : RegionRepository {
+    var result: RegionResult = RegionResult.InvalidData
+    var callCount = 0
+
+    override suspend fun getRegions(): RegionResult {
+        callCount += 1
+        return result
     }
 }

@@ -21,6 +21,8 @@ interface ProfileApi {
         @Field("nickname") nickname: String? = null,
         @Field("sex") sex: String? = null,
         @Field("burdenType") burdenType: String? = null,
+        @Field("birthday") birthday: String? = null,
+        @Field("province") province: String? = null,
     ): ProfileUpdateResponse
 }
 

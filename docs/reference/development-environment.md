@@ -80,6 +80,8 @@ P3.4性能数据仅作为Debug模拟器后续回归基线：手机AVD强制 `-gp
 
 2026-07-12 P4.2a在 `yuanyin_phone_api35` 执行21个Compose仪器测试、0失败。真实合成账号通过原生页面更新昵称、性别和言语障碍类型，Repository在每次POST成功后GET回读服务端最终状态；验收后已恢复合成资料基线。公开截图位于 `evidence/p4/p4.2a-*.png`，私有凭据和设备层级继续只保存在 `evidence/private/`。
 
+2026-07-12 P4.2b在 `yuanyin_phone_api35` 执行22个Compose仪器测试、0失败。生日与地域三列选择器在1080x2400竖屏和2400x1080横屏均可直接访问确认/取消；真实合成账号完成生日、地域和幂等更新后恢复原资料。原生 `res/raw/china_city_picker.json` 与Widget源文件的长度和SHA-256一致；公开截图位于 `evidence/p4/p4.2b-*.png`。
+
 ## 已创建模拟器
 
 | AVD | 用途 | 镜像 |

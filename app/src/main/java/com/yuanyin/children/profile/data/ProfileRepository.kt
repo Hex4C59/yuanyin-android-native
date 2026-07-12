@@ -8,6 +8,10 @@ import com.yuanyin.children.profile.model.UserProfile
 import kotlinx.coroutines.withTimeoutOrNull
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
+import java.time.format.ResolverStyle
 
 interface ProfileRepository {
     suspend fun getProfile(userId: String): ProfileResult
@@ -25,6 +29,16 @@ interface ProfileRepository {
     suspend fun updateBurdenType(
         userId: String,
         burdenType: String,
+    ): ProfileUpdateResult
+
+    suspend fun updateBirthday(
+        userId: String,
+        birthday: String,
+    ): ProfileUpdateResult
+
+    suspend fun updateProvince(
+        userId: String,
+        province: String,
     ): ProfileUpdateResult
 }
 
@@ -99,11 +113,33 @@ class DefaultProfileRepository(
         return updateAndVerify(userId, burdenType = burdenType) { it.burdenType == burdenType }
     }
 
+    override suspend fun updateBirthday(
+        userId: String,
+        birthday: String,
+    ): ProfileUpdateResult {
+        val normalized = birthday.toBackendBirthday() ?: return ProfileUpdateResult.InvalidInput
+        return updateAndVerify(userId, birthday = normalized) { it.birthday == normalized }
+    }
+
+    override suspend fun updateProvince(
+        userId: String,
+        province: String,
+    ): ProfileUpdateResult {
+        val normalized = province.trim()
+        val parts = normalized.split('-')
+        if (parts.size != 3 || parts.any { it.isBlank() || it != it.trim() }) {
+            return ProfileUpdateResult.InvalidInput
+        }
+        return updateAndVerify(userId, province = normalized) { it.province == normalized }
+    }
+
     private suspend fun updateAndVerify(
         userId: String,
         nickname: String? = null,
         sex: String? = null,
         burdenType: String? = null,
+        birthday: String? = null,
+        province: String? = null,
         matches: (UserProfile) -> Boolean,
     ): ProfileUpdateResult {
         if (userId.toIntOrNull() == null) return ProfileUpdateResult.InvalidInput
@@ -115,6 +151,8 @@ class DefaultProfileRepository(
                         nickname = nickname,
                         sex = sex,
                         burdenType = burdenType,
+                        birthday = birthday,
+                        province = province,
                     )
                 }
             } ?: return ProfileUpdateResult.Failure(AppError.Timeout)
@@ -172,6 +210,18 @@ class DefaultProfileRepository(
 }
 
 private fun String.codePointCount(): Int = codePointCount(0, length)
+
+private fun String.toBackendBirthday(): String? =
+    try {
+        val date =
+            LocalDate.parse(
+                trim(),
+                DateTimeFormatter.ofPattern("uuuu-M-d").withResolverStyle(ResolverStyle.STRICT),
+            )
+        if (date.isAfter(LocalDate.now())) null else date.format(DateTimeFormatter.ofPattern("uuuu-M-d"))
+    } catch (_: DateTimeParseException) {
+        null
+    }
 
 private fun String?.decodeStoredText(): String {
     if (this.isNullOrBlank()) return ""

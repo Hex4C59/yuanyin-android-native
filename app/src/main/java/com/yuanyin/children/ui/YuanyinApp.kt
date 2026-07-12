@@ -59,12 +59,14 @@ import com.yuanyin.children.news.ui.NewsDetailUiState
 import com.yuanyin.children.news.ui.NewsListScreen
 import com.yuanyin.children.news.ui.NewsListUiState
 import com.yuanyin.children.news.ui.NewsViewModel
+import com.yuanyin.children.profile.ui.BirthdayEditScreen
 import com.yuanyin.children.profile.ui.BurdenTypeEditScreen
 import com.yuanyin.children.profile.ui.NicknameEditScreen
 import com.yuanyin.children.profile.ui.ProfileDetailScreen
 import com.yuanyin.children.profile.ui.ProfileHomeScreen
 import com.yuanyin.children.profile.ui.ProfileUiState
 import com.yuanyin.children.profile.ui.ProfileViewModel
+import com.yuanyin.children.profile.ui.ProvinceEditScreen
 import com.yuanyin.children.profile.ui.SexEditScreen
 import com.yuanyin.children.ui.theme.YuanyinTheme
 import kotlinx.serialization.Serializable
@@ -102,6 +104,12 @@ private data object SexEditRoute
 
 @Serializable
 private data object BurdenTypeEditRoute
+
+@Serializable
+private data object BirthdayEditRoute
+
+@Serializable
+private data object ProvinceEditRoute
 
 @Composable
 fun YuanyinApp(
@@ -159,6 +167,7 @@ private fun AuthenticatedApp(
     val newsDetailUiState by newsViewModel.detailUiState.collectAsState()
     val profileUiState by profileViewModel.uiState.collectAsState()
     val profileEditUiState by profileViewModel.editUiState.collectAsState()
+    val regionUiState by profileViewModel.regionUiState.collectAsState()
     val learningHistoryUiState by historyViewModel.learningState.collectAsState()
     val evaluationHistoryUiState by historyViewModel.evaluationState.collectAsState()
 
@@ -229,6 +238,14 @@ private fun AuthenticatedApp(
                     profileViewModel.beginEdit()
                     navController.navigate(BurdenTypeEditRoute)
                 },
+                onBirthdayClick = {
+                    profileViewModel.beginEdit()
+                    navController.navigate(BirthdayEditRoute)
+                },
+                onProvinceClick = {
+                    profileViewModel.beginEdit()
+                    navController.navigate(ProvinceEditRoute)
+                },
             )
         }
         composable<LearningHistoryRoute> {
@@ -281,6 +298,33 @@ private fun AuthenticatedApp(
                 editUiState = profileEditUiState,
                 onBack = { navController.popBackStack() },
                 onSave = { burdenType -> profileViewModel.updateBurdenType(userId, burdenType) },
+                onSaved = {
+                    profileViewModel.consumeSavedEdit()
+                    navController.popBackStack()
+                },
+            )
+        }
+        composable<BirthdayEditRoute> {
+            BirthdayEditScreen(
+                initialValue = profileUiState.profile?.birthday.orEmpty(),
+                editUiState = profileEditUiState,
+                onBack = { navController.popBackStack() },
+                onSave = { birthday -> profileViewModel.updateBirthday(userId, birthday) },
+                onSaved = {
+                    profileViewModel.consumeSavedEdit()
+                    navController.popBackStack()
+                },
+            )
+        }
+        composable<ProvinceEditRoute> {
+            LaunchedEffect(Unit) { profileViewModel.loadRegions() }
+            ProvinceEditScreen(
+                initialValue = profileUiState.profile?.province.orEmpty(),
+                regionUiState = regionUiState,
+                editUiState = profileEditUiState,
+                onBack = { navController.popBackStack() },
+                onRetry = { profileViewModel.loadRegions(force = true) },
+                onSave = { province -> profileViewModel.updateProvince(userId, province) },
                 onSaved = {
                     profileViewModel.consumeSavedEdit()
                     navController.popBackStack()

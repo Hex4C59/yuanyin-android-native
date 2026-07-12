@@ -23,7 +23,9 @@ class MainActivity : ComponentActivity() {
         NewsViewModel.factory((application as YuanyinApplication).appContainer.newsRepository)
     }
     private val profileViewModel: ProfileViewModel by viewModels {
-        ProfileViewModel.factory((application as YuanyinApplication).appContainer.profileRepository)
+        (application as YuanyinApplication).appContainer.let { container ->
+            ProfileViewModel.factory(container.profileRepository, container.regionRepository)
+        }
     }
     private val historyViewModel: HistoryViewModel by viewModels {
         HistoryViewModel.factory((application as YuanyinApplication).appContainer.historyRepository)

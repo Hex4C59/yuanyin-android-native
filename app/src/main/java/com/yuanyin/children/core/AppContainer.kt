@@ -2,6 +2,7 @@ package com.yuanyin.children.core
 
 import android.content.Context
 import com.yuanyin.children.BuildConfig
+import com.yuanyin.children.R
 import com.yuanyin.children.auth.data.AuthRepository
 import com.yuanyin.children.auth.data.DefaultAuthRepository
 import com.yuanyin.children.auth.session.AndroidKeystoreSessionStorage
@@ -18,7 +19,9 @@ import com.yuanyin.children.history.data.HistoryRepository
 import com.yuanyin.children.news.data.DefaultNewsRepository
 import com.yuanyin.children.news.data.NewsRepository
 import com.yuanyin.children.profile.data.DefaultProfileRepository
+import com.yuanyin.children.profile.data.DefaultRegionRepository
 import com.yuanyin.children.profile.data.ProfileRepository
+import com.yuanyin.children.profile.data.RegionRepository
 
 class AppContainer(
     context: Context,
@@ -48,5 +51,14 @@ class AppContainer(
     val courseRepository: CourseRepository = DefaultCourseRepository(networkModule.courseApi)
     val newsRepository: NewsRepository = DefaultNewsRepository(networkModule.newsApi)
     val profileRepository: ProfileRepository = DefaultProfileRepository(networkModule.profileApi)
+    val regionRepository: RegionRepository =
+        DefaultRegionRepository(
+            jsonProvider = {
+                context.resources
+                    .openRawResource(R.raw.china_city_picker)
+                    .bufferedReader()
+                    .use { it.readText() }
+            },
+        )
     val historyRepository: HistoryRepository = DefaultHistoryRepository(networkModule.historyApi)
 }

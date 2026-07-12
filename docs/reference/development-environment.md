@@ -24,7 +24,7 @@ Gradle 缓存:      D:\APP\code\Android\Gradle
 | Command-line Tools | 20.0 |
 | Platform Tools / ADB | 37.0.0 |
 | Android Emulator | 36.6.11 |
-| Android平台 | API 35、API 36 |
+| Android平台 | API 31、API 35、API 36 |
 | Build Tools | 35.0.1、36.1.0 |
 | NDK | 28.2.13676358 |
 | CMake | 3.22.1 |
@@ -86,15 +86,18 @@ P3.4性能数据仅作为Debug模拟器后续回归基线：手机AVD强制 `-gp
 
 2026-07-12 P5.3锁定Media3 1.10.1并在 `yuanyin_phone_api35` 验证10秒/320000字节PCM的本地播放、暂停/继续和退后台暂停。真实内网MP3首次播放生成37660字节媒体缓存，飞行模式下从缓存完成复播，设置清理后目录为空且再次联网播放可重建缓存。最终29项仪器测试、0失败；公开暂停截图 `evidence/p5/p5.3-playback-paused.png` 的SHA-256为 `9D2C841B27C89088E258B7E7DF90B390BEC35793DDF7D3E8E0E0EDCB2B14FA52`，不包含内网URL、账号或录音内容。
 
+2026-07-12 为P5.4a安装Android 12/API 31平台及Google APIs x86_64镜像，创建 `yuanyin_phone_api31`。该AVD实测API 31、x86_64、1080x2280、4 KB页；Debug APK兼容脚本通过，29项仪器测试、0失败；10秒录音生成320000字节PCM，播放期间生成320044字节临时WAV，完成后临时WAV删除，清缓存后目录为空。AVD以 `-no-audio` 启动，结果不作为真实麦克风、扬声器或耳机证据。
+
 ## 已创建模拟器
 
 | AVD | 用途 | 镜像 |
 |---|---|---|
+| `yuanyin_phone_api31` | Android 12最低系统兼容验证 | API 31 Google APIs x86_64 |
 | `yuanyin_phone_api35` | Compact手机开发与UI测试 | API 35 Google APIs x86_64 |
 | `yuanyin_tablet_api35` | Expanded平板与横屏测试 | API 35 Google APIs x86_64 |
 | `yuanyin_16k_api35` | 原生库16 KB page size验证 | API 35 Google APIs 16 KB x86_64 |
 
-三个 AVD均已完成无窗口首次启动验证。`yuanyin_16k_api35`实测：API 35、x86_64、`PAGE_SIZE=16384`、`1080x2400`。
+四个 AVD均已完成无窗口首次启动验证。`yuanyin_16k_api35`实测：API 35、x86_64、`PAGE_SIZE=16384`、`1080x2400`。
 
 ## 当前真机
 

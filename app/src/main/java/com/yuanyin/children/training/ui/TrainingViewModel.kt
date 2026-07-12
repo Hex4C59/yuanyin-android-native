@@ -6,9 +6,12 @@ import androidx.lifecycle.viewModelScope
 import com.yuanyin.children.auth.model.UserMode
 import com.yuanyin.children.core.network.AppError
 import com.yuanyin.children.training.data.TrainingCourseListResult
+import com.yuanyin.children.training.data.TrainingQuestionResult
 import com.yuanyin.children.training.data.TrainingRepository
 import com.yuanyin.children.training.data.TrainingStageListResult
 import com.yuanyin.children.training.model.TrainingCourse
+import com.yuanyin.children.training.model.TrainingQuestion
+import com.yuanyin.children.training.model.TrainingStage
 import com.yuanyin.children.training.model.TrainingStageCatalog
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,6 +33,16 @@ data class TrainingStageUiState(
     val message: TrainingMessage? = null,
 )
 
+data class TrainingQuestionUiState(
+    val course: TrainingCourse? = null,
+    val stage: TrainingStage? = null,
+    val requestedPage: Int = 1,
+    val isLoading: Boolean = false,
+    val question: TrainingQuestion? = null,
+    val isEmpty: Boolean = false,
+    val message: TrainingMessage? = null,
+)
+
 enum class TrainingMessage {
     Offline,
     Timeout,
@@ -43,13 +56,17 @@ class TrainingViewModel(
 ) : ViewModel() {
     private val mutableCourseState = MutableStateFlow(TrainingCourseUiState())
     private val mutableStageState = MutableStateFlow(TrainingStageUiState())
+    private val mutableQuestionState = MutableStateFlow(TrainingQuestionUiState())
     private var loadedCourseKey: Pair<String, UserMode>? = null
     private var activeCourseKey: Pair<String, UserMode>? = null
     private var courseJob: Job? = null
     private var stageJob: Job? = null
+    private var questionJob: Job? = null
+    private val restoredPageByStage = mutableMapOf<Int, Int>()
 
     val courseState: StateFlow<TrainingCourseUiState> = mutableCourseState.asStateFlow()
     val stageState: StateFlow<TrainingStageUiState> = mutableStageState.asStateFlow()
+    val questionState: StateFlow<TrainingQuestionUiState> = mutableQuestionState.asStateFlow()
 
     fun loadCourses(
         userId: String,
@@ -82,6 +99,7 @@ class TrainingViewModel(
                 val selectedId = mutableStageState.value.course?.id
                 if (selectedId != null && mutableCourseState.value.courses.none { it.id == selectedId }) {
                     mutableStageState.value = TrainingStageUiState()
+                    clearQuestion()
                 }
                 loadedCourseKey = key
                 activeCourseKey = null
@@ -115,7 +133,94 @@ class TrainingViewModel(
 
     fun clearSelectedCourse() {
         stageJob?.cancel()
+        clearQuestion()
         mutableStageState.value = TrainingStageUiState()
+    }
+
+    fun openStage(
+        userId: String,
+        stage: TrainingStage,
+    ) {
+        val course = mutableStageState.value.course ?: return
+        if (!stage.isUnlocked || stage.totalParts == 0) return
+        val page = restoredPageByStage[stage.id]?.coerceIn(1, stage.totalParts) ?: 1
+        loadQuestion(userId, course, stage, page)
+    }
+
+    fun previousQuestion(userId: String) {
+        val state = mutableQuestionState.value
+        val course = state.course ?: return
+        val stage = state.stage ?: return
+        if (state.isLoading || state.requestedPage <= 1) return
+        loadQuestion(userId, course, stage, state.requestedPage - 1)
+    }
+
+    fun nextQuestion(userId: String) {
+        val state = mutableQuestionState.value
+        val course = state.course ?: return
+        val stage = state.stage ?: return
+        if (state.isLoading || state.requestedPage >= stage.totalParts) return
+        loadQuestion(userId, course, stage, state.requestedPage + 1)
+    }
+
+    fun retryQuestion(userId: String) {
+        val state = mutableQuestionState.value
+        val course = state.course ?: return
+        val stage = state.stage ?: return
+        loadQuestion(userId, course, stage, state.requestedPage)
+    }
+
+    fun clearQuestion() {
+        questionJob?.cancel()
+        mutableQuestionState.value = TrainingQuestionUiState()
+    }
+
+    private fun loadQuestion(
+        userId: String,
+        course: TrainingCourse,
+        stage: TrainingStage,
+        page: Int,
+    ) {
+        if (page !in 1..stage.totalParts) return
+        questionJob?.cancel()
+        mutableQuestionState.value =
+            TrainingQuestionUiState(course = course, stage = stage, requestedPage = page, isLoading = true)
+        questionJob =
+            viewModelScope.launch {
+                mutableQuestionState.value =
+                    when (val result = repository.getQuestion(userId, course, stage, page)) {
+                        is TrainingQuestionResult.Success -> {
+                            restoredPageByStage[stage.id] = page
+                            TrainingQuestionUiState(
+                                course = course,
+                                stage = stage,
+                                requestedPage = page,
+                                question = result.question,
+                            )
+                        }
+                        TrainingQuestionResult.Empty ->
+                            TrainingQuestionUiState(
+                                course = course,
+                                stage = stage,
+                                requestedPage = page,
+                                isEmpty = true,
+                            )
+                        TrainingQuestionResult.InvalidResponse ->
+                            TrainingQuestionUiState(
+                                course = course,
+                                stage = stage,
+                                requestedPage = page,
+                                message = TrainingMessage.InvalidResponse,
+                            )
+                        is TrainingQuestionResult.Failure ->
+                            TrainingQuestionUiState(
+                                course = course,
+                                stage = stage,
+                                requestedPage = page,
+                                message = result.error.toTrainingMessage(),
+                            )
+                    }
+            }
     }
 
     companion object {

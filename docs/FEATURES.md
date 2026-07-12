@@ -10,6 +10,7 @@
 | 主壳 | 训练/康复/课程/资讯/我的 | 自适应主导航 | VERIFIED | Compact底部导航、Medium/Expanded导航轨、平板横竖屏和388dp-1150dp自由窗口动态缩放通过；`evidence/p3/p3.1-phone.png`、`p3.4-tablet-freeform-compact.png` |
 | 版本模式 | `child`/儿童版、`elder`/老人版 | 会话用户类型单一状态源驱动 | VERIFIED | 真实合成child账号登录与强停恢复均显示儿童版；旧会话可从受保护用户响应补齐模式；拒绝adult/old等无效值；Widget无可见切换入口，原生不新增切换 |
 | 课程 | 列表/详情/购买 | 课程列表与详情 | VERIFIED | 真实child账号加载56门课程、内网封面和详情成功；Compact全屏详情、Medium三列网格、Expanded双栏与选中项恢复通过；只读展示价格，不迁移购买或支付；`evidence/p3/p3.4-phone-compact-course.png`、`p3.4-tablet-course-list-detail.png`、`p3.4-tablet-portrait-course.png` |
+| 训练课程与题目 | 已购课程、阶段、11类题目、翻页和训练执行 | 原生结构化训练浏览与执行 | IN_PROGRESS | P7.2a课程/阶段及P7.2b单题契约、11模板解析、内网媒体、翻页/重试/返回恢复已验证；合成账号以标记测试订单在华为平板完成真实课程、阶段和两题翻页，见`evidence/p7/p7.2b-real-flow-tablet.png`。录放、分析、上传、记录和解锁留P7.2c，逐模板交互留P7.3。 |
 | 资讯 | 列表/详情/帮助 | 原生列表-详情 | VERIFIED | 真实 `newsID=0` 资讯、7张内网图、长正文、帮助和二维码通过；Compact全屏详情与Expanded列表-详情双栏通过；`evidence/p3/p3.2b-news-detail.png`、`p3.4-tablet-news-list-detail.png` |
 | 个人资料查看 | 查看头像、昵称、病种、性别、生日、地域 | 原生只读资料 | VERIFIED | 真实合成child账号资料GET成功；默认头像原样复用；加载/错误/超时/重试、严格内网头像和只读返回导航有测试；`evidence/p3/p3.3a-profile-home.png`、`p3.3a-profile-detail.png` |
 | 个人资料编辑 | 头像、昵称、病种、性别、生日、地域修改 | 原生资料编辑 | VERIFIED | P4.1头像与P4.2a/P4.2b普通资料均通过真实内网更新和回读；头像在华为平板完成选图、裁剪、上传和强停恢复，证据见 `evidence/p4/` |
@@ -25,7 +26,7 @@
 | 音强 | `ShowVoiceStrength` | NDK实现 | VERIFIED | 安静/正常/响亮及完整21样本矩阵绝对误差不超过1e-6；无有效语音时结构化失败 |
 | 声调 | `ShowTone` | NDK+模型 | VERIFIED | 四声合成轮廓与其余有效样本分类逐项精确等于旧ARM64结果；无音高输入受控失败 |
 | PLP | `hcopyCustom` | 本地重写PLP生成 | VERIFIED | 21个旧ARM64逐样本PLP全部通过，最坏`tone-4` RMSE 1.095e-4、最大偏差4.084e-4；门禁为1.5e-4/5e-4，ARM64/4 KB与x86_64/16 KB一致 |
-| 训练模板 | 动态 `stageEnName` | 显式模板注册表 | NOT_STARTED | P7.1已冻结11项训练标识；P7.2a已迁移已购课程/阶段目录、旧字段拼写、轮次、进度、解锁和未知模板错误态，真实合成账号空课程响应与平板状态UI通过；题目公共流程和逐模板页面仍待P7.2b/P7.2c/P7.3 |
+| 训练模板 | 动态 `stageEnName` | 显式模板注册表与原生模板页面 | IN_PROGRESS | P7.1已冻结11项训练标识；P7.2a课程/阶段及P7.2b结构化题目公共流程已验证，真实平板完成两题翻页。录放执行链路留P7.2c，各模板专属交互和反馈留P7.3。 |
 | 评估模板 | 动态模板 | 显式模板注册表 | NOT_STARTED | P7.1已冻结8项当前Widget支持的后端动态评估标识；`Accuracy_Eval`无Widget模板而拒绝，`Eval_Result`是P7.4本地汇总路由；页面仍待P7.4 |
 | 元音康复 | a/o/e/i/u/v | 原生媒体+录音+AI结果 | NOT_STARTED | 旧流程调用 `covertToMp3` 却写入 `.wav` 路径；P7.5先冻结AI上传格式，再实现必要转码、等待态与失败恢复 |
 | 头像裁剪 | `imageCrop`+旧七牛模块/本地路径 | Photo Picker+裁剪+安全上传 | VERIFIED | 系统Photo Picker无需存储权限；原生圆形预览支持平移/缩放，客户端生成512x512 JPEG并由后端再次验证、重编码和持久化；平板真实回读及强停恢复通过 |

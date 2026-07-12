@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -20,6 +21,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -41,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import com.yuanyin.children.R
 import com.yuanyin.children.core.stage.StageTemplate
 import com.yuanyin.children.training.model.TrainingCourse
+import com.yuanyin.children.training.model.TrainingQuestionContent
 import com.yuanyin.children.training.model.TrainingStage
 import com.yuanyin.children.ui.InternalMediaImage
 import com.yuanyin.children.ui.YuanyinLayout
@@ -56,9 +60,24 @@ fun TrainingCatalogScreen(
     onCourseRetry: () -> Unit,
     onStageRetry: (TrainingCourse) -> Unit,
     modifier: Modifier = Modifier,
+    questionState: TrainingQuestionUiState = TrainingQuestionUiState(),
+    onStageClick: (TrainingStage) -> Unit = {},
+    onQuestionBack: () -> Unit = {},
+    onQuestionPrevious: () -> Unit = {},
+    onQuestionNext: () -> Unit = {},
+    onQuestionRetry: () -> Unit = {},
 ) {
     LaunchedEffect(Unit) { onCoursesVisible() }
-    if (expanded) {
+    if (questionState.stage != null) {
+        TrainingQuestionScreen(
+            state = questionState,
+            onBack = onQuestionBack,
+            onPrevious = onQuestionPrevious,
+            onNext = onQuestionNext,
+            onRetry = onQuestionRetry,
+            modifier = modifier,
+        )
+    } else if (expanded) {
         LaunchedEffect(courseState.courses, stageState.course?.id) {
             if (stageState.course == null) courseState.courses.firstOrNull()?.let(onCourseClick)
         }
@@ -76,6 +95,7 @@ fun TrainingCatalogScreen(
                     showBack = false,
                     onBack = onCourseBack,
                     onRetry = onStageRetry,
+                    onStageClick = onStageClick,
                 )
             }
         }
@@ -85,6 +105,7 @@ fun TrainingCatalogScreen(
             showBack = true,
             onBack = onCourseBack,
             onRetry = onStageRetry,
+            onStageClick = onStageClick,
             modifier = modifier,
         )
     } else {
@@ -176,6 +197,7 @@ private fun TrainingStageList(
     showBack: Boolean,
     onBack: () -> Unit,
     onRetry: (TrainingCourse) -> Unit,
+    onStageClick: (TrainingStage) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val course = state.course
@@ -223,7 +245,7 @@ private fun TrainingStageList(
                     verticalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),
                 ) {
                     items(state.catalog.stages, key = TrainingStage::id) { stage ->
-                        TrainingStageRow(stage)
+                        TrainingStageRow(stage, onClick = { onStageClick(stage) })
                     }
                 }
         }
@@ -231,8 +253,13 @@ private fun TrainingStageList(
 }
 
 @Composable
-private fun TrainingStageRow(stage: TrainingStage) {
+private fun TrainingStageRow(
+    stage: TrainingStage,
+    onClick: () -> Unit,
+) {
     Card(
+        onClick = onClick,
+        enabled = stage.isUnlocked && stage.totalParts > 0,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(6.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -269,6 +296,135 @@ private fun TrainingStageRow(stage: TrainingStage) {
                     if (stage.isUnlocked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
             )
         }
+    }
+}
+
+@Composable
+private fun TrainingQuestionScreen(
+    state: TrainingQuestionUiState,
+    onBack: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onRetry: () -> Unit,
+    modifier: Modifier,
+) {
+    val stage = state.stage ?: return
+    Column(
+        modifier = modifier.fillMaxSize().widthIn(max = 840.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回训练阶段")
+            }
+            Text(
+                stage.title,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                "${state.requestedPage}/${stage.totalParts}",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        HorizontalDivider()
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            when {
+                state.isLoading -> CircularProgressIndicator()
+                state.message != null -> MessageState("训练题目加载失败。", onRetry, Modifier.fillMaxSize())
+                state.isEmpty -> MessageState("该题资源不存在。", onRetry, Modifier.fillMaxSize())
+                state.question != null -> QuestionContent(state.question.content)
+            }
+        }
+        HorizontalDivider()
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(
+                onClick = onPrevious,
+                enabled = !state.isLoading && state.requestedPage > 1,
+            ) {
+                Icon(Icons.Default.SkipPrevious, contentDescription = "上一题")
+            }
+            Text("第 ${state.requestedPage} 题", style = MaterialTheme.typography.labelLarge)
+            IconButton(
+                onClick = onNext,
+                enabled = !state.isLoading && state.requestedPage < stage.totalParts,
+            ) {
+                Icon(Icons.Default.SkipNext, contentDescription = "下一题")
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuestionContent(content: TrainingQuestionContent) {
+    when (content) {
+        is TrainingQuestionContent.Choice ->
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(150.dp),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(YuanyinLayout.sectionSpacing),
+                horizontalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),
+                verticalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),
+            ) {
+                items(content.options, key = { it.id }) { option ->
+                    Card(shape = RoundedCornerShape(6.dp)) {
+                        InternalMediaImage(
+                            imageUrl = option.imageUrl,
+                            contentDescription = option.label,
+                            modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                        )
+                        Text(
+                            option.label,
+                            modifier = Modifier.fillMaxWidth().padding(10.dp),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
+                }
+            }
+        is TrainingQuestionContent.Guided ->
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(YuanyinLayout.sectionSpacing),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),
+            ) {
+                item {
+                    Text(
+                        content.title,
+                        modifier = Modifier.fillMaxWidth(),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+                if (content.instruction.isNotBlank()) {
+                    item {
+                        Text(
+                            content.instruction,
+                            modifier = Modifier.fillMaxWidth(),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                    }
+                }
+                item {
+                    InternalMediaImage(
+                        imageUrl = content.imageUrl.ifBlank { content.posterUrl },
+                        contentDescription = content.title,
+                        modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp).aspectRatio(4f / 3f),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                    )
+                }
+            }
     }
 }
 

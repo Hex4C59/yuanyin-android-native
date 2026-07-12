@@ -4,9 +4,12 @@ import com.yuanyin.children.auth.model.UserMode
 import com.yuanyin.children.core.network.AppError
 import com.yuanyin.children.core.stage.StageTemplate
 import com.yuanyin.children.training.data.TrainingCourseListResult
+import com.yuanyin.children.training.data.TrainingQuestionResult
 import com.yuanyin.children.training.data.TrainingRepository
 import com.yuanyin.children.training.data.TrainingStageListResult
 import com.yuanyin.children.training.model.TrainingCourse
+import com.yuanyin.children.training.model.TrainingQuestion
+import com.yuanyin.children.training.model.TrainingQuestionContent
 import com.yuanyin.children.training.model.TrainingStage
 import com.yuanyin.children.training.model.TrainingStageCatalog
 import kotlinx.coroutines.Dispatchers
@@ -99,6 +102,70 @@ class TrainingViewModelTest {
             assertEquals(TrainingMessage.InvalidResponse, viewModel.stageState.value.message)
         }
 
+    @Test
+    fun `loads bounded question pages retries failures and restores last successful page`() =
+        runTest(dispatcher) {
+            repository.stageResult = TrainingStageListResult.Success(CATALOG)
+            viewModel.loadStages("1001", COURSE)
+            advanceUntilIdle()
+            val stage = CATALOG.stages.single()
+            repository.questionResult = successQuestion(page = 1)
+
+            viewModel.openStage("1001", stage)
+            advanceUntilIdle()
+            assertEquals(
+                1,
+                viewModel.questionState.value.question
+                    ?.page,
+            )
+
+            repository.questionResult = TrainingQuestionResult.Failure(AppError.Offline)
+            viewModel.nextQuestion("1001")
+            advanceUntilIdle()
+            assertEquals(2, viewModel.questionState.value.requestedPage)
+            assertEquals(TrainingMessage.Offline, viewModel.questionState.value.message)
+
+            repository.questionResult = successQuestion(page = 2)
+            viewModel.retryQuestion("1001")
+            advanceUntilIdle()
+            assertEquals(
+                2,
+                viewModel.questionState.value.question
+                    ?.page,
+            )
+
+            viewModel.nextQuestion("1001")
+            advanceUntilIdle()
+            assertEquals(3, repository.questionCalls)
+
+            viewModel.clearQuestion()
+            viewModel.openStage("1001", stage)
+            advanceUntilIdle()
+            assertEquals(2, viewModel.questionState.value.requestedPage)
+            assertEquals(4, repository.questionCalls)
+        }
+
+    private fun successQuestion(page: Int) =
+        TrainingQuestionResult.Success(
+            TrainingQuestion(
+                partId = 90 + page,
+                page = page,
+                totalPages = 2,
+                template = StageTemplate.BreathTraining,
+                content =
+                    TrainingQuestionContent.Guided(
+                        title = "呼吸训练",
+                        instruction = "",
+                        imageUrl = "",
+                        posterUrl = "http://10.10.16.135/poster.png",
+                        animationUrl = "http://10.10.16.135/action.webm",
+                        exampleAudioUrl = "",
+                        successAudioUrl = "",
+                        failedAudioUrl = "",
+                    ),
+            ),
+        )
+
     private companion object {
         val COURSE =
             TrainingCourse(
@@ -131,8 +198,10 @@ class TrainingViewModelTest {
 private class FakeTrainingRepository : TrainingRepository {
     var courseResult: TrainingCourseListResult = TrainingCourseListResult.Empty
     var stageResult: TrainingStageListResult = TrainingStageListResult.InvalidResponse
+    var questionResult: TrainingQuestionResult = TrainingQuestionResult.InvalidResponse
     var courseCalls = 0
     var stageCalls = 0
+    var questionCalls = 0
 
     override suspend fun getOwnedCourses(
         userId: String,
@@ -148,5 +217,15 @@ private class FakeTrainingRepository : TrainingRepository {
     ): TrainingStageListResult {
         stageCalls += 1
         return stageResult
+    }
+
+    override suspend fun getQuestion(
+        userId: String,
+        course: TrainingCourse,
+        stage: TrainingStage,
+        page: Int,
+    ): TrainingQuestionResult {
+        questionCalls += 1
+        return questionResult
     }
 }

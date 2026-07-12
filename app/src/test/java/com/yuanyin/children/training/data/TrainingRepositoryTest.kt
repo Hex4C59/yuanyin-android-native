@@ -251,6 +251,13 @@ private class FakeTrainingApi : TrainingApi {
         failure?.let { throw it }
         return stageResponse
     }
+
+    override suspend fun getQuestion(
+        userId: String,
+        courseId: Int,
+        stageId: Int,
+        page: Int,
+    ): TrainingPartResponse = TrainingPartResponse(result = "success", parts = emptyList())
 }
 
 private fun httpException(statusCode: Int): HttpException =

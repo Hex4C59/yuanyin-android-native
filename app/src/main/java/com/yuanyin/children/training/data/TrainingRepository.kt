@@ -8,10 +8,21 @@ import com.yuanyin.children.core.network.networkCall
 import com.yuanyin.children.core.stage.StageTemplateFamily
 import com.yuanyin.children.core.stage.StageTemplateRegistry
 import com.yuanyin.children.core.stage.StageTemplateResolution
+import com.yuanyin.children.training.model.TrainingChoiceFeedback
+import com.yuanyin.children.training.model.TrainingChoiceOption
 import com.yuanyin.children.training.model.TrainingCourse
+import com.yuanyin.children.training.model.TrainingFeedbackMedia
+import com.yuanyin.children.training.model.TrainingQuestion
+import com.yuanyin.children.training.model.TrainingQuestionContent
 import com.yuanyin.children.training.model.TrainingStage
 import com.yuanyin.children.training.model.TrainingStageCatalog
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import java.util.UUID
 
 interface TrainingRepository {
@@ -24,6 +35,13 @@ interface TrainingRepository {
         userId: String,
         course: TrainingCourse,
     ): TrainingStageListResult
+
+    suspend fun getQuestion(
+        userId: String,
+        course: TrainingCourse,
+        stage: TrainingStage,
+        page: Int,
+    ): TrainingQuestionResult
 }
 
 sealed interface TrainingCourseListResult {
@@ -56,9 +74,24 @@ sealed interface TrainingStageListResult {
     ) : TrainingStageListResult
 }
 
+sealed interface TrainingQuestionResult {
+    data class Success(
+        val question: TrainingQuestion,
+    ) : TrainingQuestionResult
+
+    data object Empty : TrainingQuestionResult
+
+    data object InvalidResponse : TrainingQuestionResult
+
+    data class Failure(
+        val error: AppError,
+    ) : TrainingQuestionResult
+}
+
 class DefaultTrainingRepository(
     private val api: TrainingApi,
     private val timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS,
+    private val json: Json = Json { ignoreUnknownKeys = false },
 ) : TrainingRepository {
     override suspend fun getOwnedCourses(
         userId: String,
@@ -85,6 +118,25 @@ class DefaultTrainingRepository(
         return when (result) {
             is NetworkResult.Success -> result.value.toResult()
             is NetworkResult.Failure -> TrainingStageListResult.Failure(result.error)
+        }
+    }
+
+    override suspend fun getQuestion(
+        userId: String,
+        course: TrainingCourse,
+        stage: TrainingStage,
+        page: Int,
+    ): TrainingQuestionResult {
+        if (!stage.isUnlocked || stage.totalParts == 0 || page !in 1..stage.totalParts) {
+            return TrainingQuestionResult.InvalidResponse
+        }
+        val result =
+            withTimeoutOrNull(timeoutMillis) {
+                networkCall { api.getQuestion(userId, course.id, stage.id, page) }
+            } ?: return TrainingQuestionResult.Failure(AppError.Timeout)
+        return when (result) {
+            is NetworkResult.Success -> result.value.toResult(stage, page)
+            is NetworkResult.Failure -> TrainingQuestionResult.Failure(result.error)
         }
     }
 
@@ -163,6 +215,140 @@ class DefaultTrainingRepository(
             lastCompletedAt = lastCompletedAt.orEmpty(),
         )
     }
+
+    private fun TrainingPartResponse.toResult(
+        stage: TrainingStage,
+        page: Int,
+    ): TrainingQuestionResult {
+        if (result != "success" || parts == null) return TrainingQuestionResult.InvalidResponse
+        if (parts.isEmpty()) return TrainingQuestionResult.Empty
+        if (parts.size != 1) return TrainingQuestionResult.InvalidResponse
+        val dto = parts.single()
+        val partId = dto.id?.takeIf { it > 0 } ?: return TrainingQuestionResult.InvalidResponse
+        val root =
+            runCatching { json.parseToJsonElement(dto.data.orEmpty()) as? JsonObject }
+                .getOrNull() ?: return TrainingQuestionResult.InvalidResponse
+        val content = root.toQuestionContent(stage.template) ?: return TrainingQuestionResult.InvalidResponse
+        return TrainingQuestionResult.Success(
+            TrainingQuestion(partId, page, stage.totalParts, stage.template, content),
+        )
+    }
+
+    private fun JsonObject.toQuestionContent(
+        template: com.yuanyin.children.core.stage.StageTemplate,
+    ): TrainingQuestionContent? =
+        when (template) {
+            com.yuanyin.children.core.stage.StageTemplate.AuditoryDiscrimination ->
+                choiceContent(withIdentificationFeedback = false)
+            com.yuanyin.children.core.stage.StageTemplate.AuditoryIdentification ->
+                choiceContent(withIdentificationFeedback = true)
+            com.yuanyin.children.core.stage.StageTemplate.BreathTraining,
+            com.yuanyin.children.core.stage.StageTemplate.DurationTraining,
+            com.yuanyin.children.core.stage.StageTemplate.PitchControl,
+            -> guidedContent(titleKey = "text", instructionKey = null)
+            com.yuanyin.children.core.stage.StageTemplate.NewBreathOneTraining,
+            com.yuanyin.children.core.stage.StageTemplate.NewBreathTwoTraining,
+            com.yuanyin.children.core.stage.StageTemplate.PronounceTraining,
+            com.yuanyin.children.core.stage.StageTemplate.SyllablePronunciation,
+            -> guidedContent(titleKey = "picture_text", instructionKey = "txt_url")
+            com.yuanyin.children.core.stage.StageTemplate.ToneTraining ->
+                guidedContent(titleKey = "title", instructionKey = null)
+            com.yuanyin.children.core.stage.StageTemplate.WordLearning ->
+                guidedContent(titleKey = "title", instructionKey = "text")
+            else -> null
+        }
+
+    private fun JsonObject.choiceContent(withIdentificationFeedback: Boolean): TrainingQuestionContent.Choice? {
+        val optionsJson = this["content"] as? JsonArray ?: return null
+        val options =
+            optionsJson.map { element ->
+                val item = element as? JsonObject ?: return null
+                val id = item.int("ID") ?: return null
+                val label = item.text("text")?.cleanMarkup()?.takeIf(String::isNotBlank) ?: return null
+                val image = item.media("picture_url", required = true) ?: return null
+                val audio = item.media("sound_url", required = false) ?: return null
+                val answer =
+                    if (withIdentificationFeedback) {
+                        when (item.text("feed_back")) {
+                            "success" -> true
+                            "failed" -> false
+                            else -> return null
+                        }
+                    } else {
+                        null
+                    }
+                TrainingChoiceOption(id, label, image, audio, answer)
+            }
+        if (options.map(TrainingChoiceOption::id).distinct().size != options.size) return null
+        val promptAudio = media("audiourl", required = withIdentificationFeedback) ?: return null
+        val feedback = if (withIdentificationFeedback) feedback() ?: return null else null
+        return runCatching { TrainingQuestionContent.Choice(promptAudio, options, feedback) }.getOrNull()
+    }
+
+    private fun JsonObject.feedback(): TrainingChoiceFeedback? {
+        val root = this["feed_back"] as? JsonObject ?: return null
+
+        fun JsonObject.mediaSet(): TrainingFeedbackMedia? {
+            val audio = media("sound_url", required = true) ?: return null
+            val image = media("picture_url", required = true) ?: return null
+            val poster = media("poster_url", required = false) ?: return null
+            return TrainingFeedbackMedia(audio, image, poster)
+        }
+        val success = (root["success"] as? JsonObject)?.mediaSet() ?: return null
+        val failed = (root["failed"] as? JsonObject)?.mediaSet() ?: return null
+        return TrainingChoiceFeedback(success, failed)
+    }
+
+    private fun JsonObject.guidedContent(
+        titleKey: String,
+        instructionKey: String?,
+    ): TrainingQuestionContent.Guided? {
+        val title = text(titleKey)?.cleanMarkup().orEmpty()
+        val instruction = instructionKey?.let { text(it) }?.cleanMarkup().orEmpty()
+        val image = media("picture_url", required = false) ?: return null
+        val poster = media("poster_url", required = false) ?: return null
+        val animation = media("animation_url", required = true) ?: return null
+        val exampleAudio = media("repeat_soundurl", required = false) ?: return null
+        val fallbackAudio = media("sound_url", required = false) ?: return null
+        val success =
+            (media("success", required = false) ?: return null).ifBlank {
+                media("success_sound", required = false) ?: return null
+            }
+        val failed = media("failed", required = false) ?: return null
+        return runCatching {
+            TrainingQuestionContent.Guided(
+                title = title,
+                instruction = instruction,
+                imageUrl = image,
+                posterUrl = poster,
+                animationUrl = animation,
+                exampleAudioUrl = exampleAudio.ifBlank { fallbackAudio },
+                successAudioUrl = success,
+                failedAudioUrl = failed,
+            )
+        }.getOrNull()
+    }
+
+    private fun JsonObject.text(key: String): String? {
+        val value = this[key] as? JsonPrimitive ?: return null
+        return value.contentOrNull.takeIf { value.isString }
+    }
+
+    private fun JsonObject.int(key: String): Int? = (this[key] as? JsonPrimitive)?.intOrNull
+
+    private fun JsonObject.media(
+        key: String,
+        required: Boolean,
+    ): String? {
+        val raw = text(key)
+        if (raw.isNullOrBlank()) return if (required) null else ""
+        return raw.trim().approvedInternalMediaUrlOrNull()
+    }
+
+    private fun String.cleanMarkup(): String =
+        replace(Regex("(?i)<br\\s*/?>"), "\n")
+            .replace(Regex("<[^>]+>"), "")
+            .trim()
 
     private fun String.isUuid(): Boolean = runCatching { UUID.fromString(this) }.isSuccess
 

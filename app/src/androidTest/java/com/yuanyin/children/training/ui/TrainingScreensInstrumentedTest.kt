@@ -1,19 +1,26 @@
 package com.yuanyin.children.training.ui
 
+import android.graphics.Bitmap
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.yuanyin.children.MainActivity
 import com.yuanyin.children.core.stage.StageTemplate
 import com.yuanyin.children.training.model.TrainingCourse
+import com.yuanyin.children.training.model.TrainingQuestion
+import com.yuanyin.children.training.model.TrainingQuestionContent
 import com.yuanyin.children.training.model.TrainingStage
 import com.yuanyin.children.training.model.TrainingStageCatalog
 import com.yuanyin.children.ui.theme.YuanyinTheme
@@ -21,6 +28,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
+import java.io.FileOutputStream
 
 @RunWith(AndroidJUnit4::class)
 class TrainingScreensInstrumentedTest {
@@ -105,6 +114,88 @@ class TrainingScreensInstrumentedTest {
         composeRule.onNodeWithText("课程包含当前版本不支持的训练类型。").assertIsDisplayed()
         composeRule.onNodeWithText("重试").performClick()
         assertEquals(1, retries)
+    }
+
+    @Test
+    fun browsesQuestionAndKeepsPagingControlsBounded() {
+        val course = trainingCourse()
+        val stage =
+            TrainingStage(
+                id = 7,
+                title = "呼吸训练",
+                learnedTimes = 2,
+                isUnlocked = true,
+                totalParts = 2,
+                template = StageTemplate.BreathTraining,
+                lastCompletedAt = "",
+            )
+        var previous = 0
+        var next = 0
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                TrainingCatalogScreen(
+                    courseState = TrainingCourseUiState(hasLoaded = true, courses = listOf(course)),
+                    stageState =
+                        TrainingStageUiState(
+                            course = course,
+                            catalog = TrainingStageCatalog("f9499c90-038f-4ee3-8567-407393234006", listOf(stage)),
+                        ),
+                    questionState =
+                        TrainingQuestionUiState(
+                            course = course,
+                            stage = stage,
+                            requestedPage = 1,
+                            question =
+                                TrainingQuestion(
+                                    91,
+                                    1,
+                                    2,
+                                    StageTemplate.BreathTraining,
+                                    TrainingQuestionContent.Guided(
+                                        title = "点击录音按钮，吹灭蜡烛",
+                                        instruction = "",
+                                        imageUrl = "",
+                                        posterUrl =
+                                            "http://10.10.16.135:5000/lansys/local-media/assets/common/image/blow.png",
+                                        animationUrl = "http://10.10.16.135/action.webm",
+                                        exampleAudioUrl = "",
+                                        successAudioUrl = "",
+                                        failedAudioUrl = "",
+                                    ),
+                                ),
+                        ),
+                    expanded = true,
+                    onCoursesVisible = {},
+                    onCourseClick = {},
+                    onCourseBack = {},
+                    onCourseRetry = {},
+                    onStageRetry = {},
+                    onQuestionPrevious = { previous += 1 },
+                    onQuestionNext = { next += 1 },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("点击录音按钮，吹灭蜡烛").assertIsDisplayed()
+        composeRule.onNodeWithText("1/2").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("上一题").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("下一题").performClick()
+        assertEquals(0, previous)
+        assertEquals(1, next)
+
+        Thread.sleep(1_500)
+        val output =
+            File(
+                InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null),
+                "p7.2b-question-tablet.png",
+            )
+        FileOutputStream(output).use { stream ->
+            composeRule
+                .onRoot()
+                .captureToImage()
+                .asAndroidBitmap()
+                .compress(Bitmap.CompressFormat.PNG, 100, stream)
+        }
     }
 
     private fun trainingCourse() =

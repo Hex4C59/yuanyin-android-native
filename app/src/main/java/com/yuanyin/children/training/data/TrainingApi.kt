@@ -21,6 +21,15 @@ interface TrainingApi {
         @Field("courseID") courseId: Int,
         @Field("templateID") templateId: Int,
     ): TrainingStageListResponse
+
+    @FormUrlEncoded
+    @POST("resource/getPartInfo")
+    suspend fun getQuestion(
+        @Field("userID") userId: String,
+        @Field("courseID") courseId: Int,
+        @Field("stageID") stageId: Int,
+        @Field("curpage") page: Int,
+    ): TrainingPartResponse
 }
 
 @Serializable
@@ -55,4 +64,16 @@ data class TrainingStageDto(
     @SerialName("partsTotal") val totalParts: Int? = null,
     @SerialName("stageEnName") val backendTemplateName: String? = null,
     @SerialName("endTime") val lastCompletedAt: String? = null,
+)
+
+@Serializable
+data class TrainingPartResponse(
+    val result: String? = null,
+    val parts: List<TrainingPartDto>? = null,
+)
+
+@Serializable
+data class TrainingPartDto(
+    @SerialName("partsID") val id: Int? = null,
+    val data: String? = null,
 )

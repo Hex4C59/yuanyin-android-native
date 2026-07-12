@@ -73,8 +73,10 @@ import com.yuanyin.children.settings.ui.AboutScreen
 import com.yuanyin.children.settings.ui.SettingsScreen
 import com.yuanyin.children.settings.ui.SettingsViewModel
 import com.yuanyin.children.training.model.TrainingCourse
+import com.yuanyin.children.training.model.TrainingStage
 import com.yuanyin.children.training.ui.TrainingCatalogScreen
 import com.yuanyin.children.training.ui.TrainingCourseUiState
+import com.yuanyin.children.training.ui.TrainingQuestionUiState
 import com.yuanyin.children.training.ui.TrainingStageUiState
 import com.yuanyin.children.training.ui.TrainingViewModel
 import com.yuanyin.children.ui.theme.YuanyinTheme
@@ -200,6 +202,7 @@ private fun AuthenticatedApp(
 ) {
     val trainingCourseState by trainingViewModel.courseState.collectAsState()
     val trainingStageState by trainingViewModel.stageState.collectAsState()
+    val trainingQuestionState by trainingViewModel.questionState.collectAsState()
     val courseListUiState by courseViewModel.listUiState.collectAsState()
     val courseDetailUiState by courseViewModel.detailUiState.collectAsState()
     val newsListUiState by newsViewModel.listUiState.collectAsState()
@@ -218,11 +221,17 @@ private fun AuthenticatedApp(
                 userMode = userMode,
                 trainingCourseState = trainingCourseState,
                 trainingStageState = trainingStageState,
+                trainingQuestionState = trainingQuestionState,
                 onTrainingVisible = { trainingViewModel.loadCourses(userId, userMode) },
                 onTrainingCourseClick = { course -> trainingViewModel.loadStages(userId, course) },
                 onTrainingCourseBack = trainingViewModel::clearSelectedCourse,
                 onTrainingCourseRetry = { trainingViewModel.loadCourses(userId, userMode, force = true) },
                 onTrainingStageRetry = { course -> trainingViewModel.loadStages(userId, course, force = true) },
+                onTrainingStageClick = { stage -> trainingViewModel.openStage(userId, stage) },
+                onTrainingQuestionBack = trainingViewModel::clearQuestion,
+                onTrainingQuestionPrevious = { trainingViewModel.previousQuestion(userId) },
+                onTrainingQuestionNext = { trainingViewModel.nextQuestion(userId) },
+                onTrainingQuestionRetry = { trainingViewModel.retryQuestion(userId) },
                 courseListUiState = courseListUiState,
                 courseDetailUiState = courseDetailUiState,
                 onCoursesVisible = { courseViewModel.loadCourses(userId, userMode) },
@@ -423,11 +432,17 @@ fun YuanyinMainShell(
     userMode: UserMode = UserMode.Elder,
     trainingCourseState: TrainingCourseUiState? = null,
     trainingStageState: TrainingStageUiState? = null,
+    trainingQuestionState: TrainingQuestionUiState? = null,
     onTrainingVisible: () -> Unit = {},
     onTrainingCourseClick: (TrainingCourse) -> Unit = {},
     onTrainingCourseBack: () -> Unit = {},
     onTrainingCourseRetry: () -> Unit = {},
     onTrainingStageRetry: (TrainingCourse) -> Unit = {},
+    onTrainingStageClick: (TrainingStage) -> Unit = {},
+    onTrainingQuestionBack: () -> Unit = {},
+    onTrainingQuestionPrevious: () -> Unit = {},
+    onTrainingQuestionNext: () -> Unit = {},
+    onTrainingQuestionRetry: () -> Unit = {},
     courseListUiState: CourseListUiState? = null,
     courseDetailUiState: CourseDetailUiState? = null,
     onCoursesVisible: () -> Unit = {},
@@ -478,11 +493,17 @@ fun YuanyinMainShell(
             userMode = userMode,
             trainingCourseState = trainingCourseState,
             trainingStageState = trainingStageState,
+            trainingQuestionState = trainingQuestionState,
             onTrainingVisible = onTrainingVisible,
             onTrainingCourseClick = onTrainingCourseClick,
             onTrainingCourseBack = onTrainingCourseBack,
             onTrainingCourseRetry = onTrainingCourseRetry,
             onTrainingStageRetry = onTrainingStageRetry,
+            onTrainingStageClick = onTrainingStageClick,
+            onTrainingQuestionBack = onTrainingQuestionBack,
+            onTrainingQuestionPrevious = onTrainingQuestionPrevious,
+            onTrainingQuestionNext = onTrainingQuestionNext,
+            onTrainingQuestionRetry = onTrainingQuestionRetry,
             courseListUiState = courseListUiState,
             courseDetailUiState = courseDetailUiState,
             onCoursesVisible = onCoursesVisible,
@@ -523,11 +544,17 @@ private fun DestinationScreen(
     userMode: UserMode,
     trainingCourseState: TrainingCourseUiState?,
     trainingStageState: TrainingStageUiState?,
+    trainingQuestionState: TrainingQuestionUiState?,
     onTrainingVisible: () -> Unit,
     onTrainingCourseClick: (TrainingCourse) -> Unit,
     onTrainingCourseBack: () -> Unit,
     onTrainingCourseRetry: () -> Unit,
     onTrainingStageRetry: (TrainingCourse) -> Unit,
+    onTrainingStageClick: (TrainingStage) -> Unit,
+    onTrainingQuestionBack: () -> Unit,
+    onTrainingQuestionPrevious: () -> Unit,
+    onTrainingQuestionNext: () -> Unit,
+    onTrainingQuestionRetry: () -> Unit,
     courseListUiState: CourseListUiState?,
     courseDetailUiState: CourseDetailUiState?,
     onCoursesVisible: () -> Unit,
@@ -593,12 +620,18 @@ private fun DestinationScreen(
                         TrainingCatalogScreen(
                             courseState = trainingCourseState,
                             stageState = trainingStageState,
+                            questionState = trainingQuestionState ?: TrainingQuestionUiState(),
                             expanded = useListDetail,
                             onCoursesVisible = onTrainingVisible,
                             onCourseClick = onTrainingCourseClick,
                             onCourseBack = onTrainingCourseBack,
                             onCourseRetry = onTrainingCourseRetry,
                             onStageRetry = onTrainingStageRetry,
+                            onStageClick = onTrainingStageClick,
+                            onQuestionBack = onTrainingQuestionBack,
+                            onQuestionPrevious = onTrainingQuestionPrevious,
+                            onQuestionNext = onTrainingQuestionNext,
+                            onQuestionRetry = onTrainingQuestionRetry,
                         )
                     }
                     destination == TopLevelDestination.Courses && courseListUiState != null -> {

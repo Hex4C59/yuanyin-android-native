@@ -269,6 +269,13 @@ class NetworkModuleTest {
                         """{"result":"success","turn":"f9499c90-038f-4ee3-8567-407393234006","courses":[{"stageID":7,"stageName":"呼吸训练","stageLearnedTimes":2,"stageStatus":1,"partsTotal":4,"stageEnName":"Breath_training","endTime":"2026-07-12"}]}""",
                     ),
             )
+            server.enqueue(
+                MockResponse()
+                    .setHeader("Content-Type", "application/json")
+                    .setBody(
+                        """{"result":"success","parts":[{"partsID":91,"data":"{\"text\":\"吹灭蜡烛\"}"}]}""",
+                    ),
+            )
             val api =
                 NetworkModule(
                     baseUrl = server.url("/lansys/").toString(),
@@ -277,16 +284,24 @@ class NetworkModuleTest {
 
             val courses = api.getOwnedCourses(userId = "1001", roleType = "child")
             val stages = api.getStages(userId = "1001", courseId = 2001, templateId = 31)
+            val question = api.getQuestion(userId = "1001", courseId = 2001, stageId = 7, page = 2)
             val coursesRequest = server.takeRequest()
             val stagesRequest = server.takeRequest()
+            val questionRequest = server.takeRequest()
 
             assertEquals(31, courses.courses?.single()?.templateId)
             assertEquals(1, courses.courses?.single()?.learnedStageCount)
             assertEquals("Breath_training", stages.courses?.single()?.backendTemplateName)
+            assertEquals(91, question.parts?.single()?.id)
             assertEquals("/lansys/user/getMycourses", coursesRequest.path)
             assertEquals("userID=1001&roletype=child", coursesRequest.body.readUtf8())
             assertEquals("/lansys/course/getCourseStage", stagesRequest.path)
             assertEquals("userID=1001&courseID=2001&templateID=31", stagesRequest.body.readUtf8())
+            assertEquals("/lansys/resource/getPartInfo", questionRequest.path)
+            assertEquals(
+                "userID=1001&courseID=2001&stageID=7&curpage=2",
+                questionRequest.body.readUtf8(),
+            )
         }
 
     @Test

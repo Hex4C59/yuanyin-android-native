@@ -7,6 +7,12 @@ import com.yuanyin.children.auth.data.AuthRepository
 import com.yuanyin.children.auth.data.DefaultAuthRepository
 import com.yuanyin.children.auth.session.AndroidKeystoreSessionStorage
 import com.yuanyin.children.auth.session.SessionManager
+import com.yuanyin.children.core.audio.AndroidAudioFileStore
+import com.yuanyin.children.core.audio.AndroidAudioPermissionChecker
+import com.yuanyin.children.core.audio.AndroidAudioRecordDriverFactory
+import com.yuanyin.children.core.audio.AudioFileStore
+import com.yuanyin.children.core.audio.DefaultAudioCapture
+import com.yuanyin.children.core.audio.InterruptibleAudioCapture
 import com.yuanyin.children.core.network.AndroidNetworkLogSink
 import com.yuanyin.children.core.network.AndroidWifiConnectionChecker
 import com.yuanyin.children.core.network.BackendHealthApi
@@ -26,10 +32,16 @@ import com.yuanyin.children.profile.data.ProfileRepository
 import com.yuanyin.children.profile.data.RegionRepository
 import com.yuanyin.children.settings.data.DefaultSettingsRepository
 import com.yuanyin.children.settings.data.SettingsRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import java.util.concurrent.Executors
 
 class AppContainer(
     context: Context,
 ) {
+    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val audioCallbackExecutor = Executors.newSingleThreadExecutor()
     private val logSink: NetworkLogSink =
         if (BuildConfig.DEBUG) {
             AndroidNetworkLogSink
@@ -44,6 +56,14 @@ class AppContainer(
         )
 
     val settingsRepository: SettingsRepository = DefaultSettingsRepository(context)
+    val audioFileStore: AudioFileStore = AndroidAudioFileStore(context)
+    val audioCapture: InterruptibleAudioCapture =
+        DefaultAudioCapture(
+            fileStore = audioFileStore,
+            permissionChecker = AndroidAudioPermissionChecker(context),
+            driverFactory = AndroidAudioRecordDriverFactory(context, audioCallbackExecutor),
+            scope = applicationScope,
+        )
 
     private val networkModule =
         NetworkModule(

@@ -81,6 +81,13 @@ class AudioContractsTest {
     @Test
     fun `recording rejects mismatched duration and non pcm file`() {
         assertThrows(IllegalArgumentException::class.java) {
+            AudioRecording.fromBytes(
+                file = recordingFile(),
+                format = PcmAudioFormat.SpeechAnalysis,
+                byteCount = 0,
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
             AudioRecording(
                 file = recordingFile(),
                 format = PcmAudioFormat.SpeechAnalysis,

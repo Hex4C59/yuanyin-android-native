@@ -1,5 +1,6 @@
 package com.yuanyin.children.core.audio
 
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
 sealed interface AudioError {
@@ -14,6 +15,10 @@ sealed interface AudioError {
     data object AudioFocusDenied : AudioError
 
     data object Interrupted : AudioError
+
+    data object InputDeviceChanged : AudioError
+
+    data object AppBackgrounded : AudioError
 
     data object FileIo : AudioError
 
@@ -44,7 +49,7 @@ data class AudioRecording(
 ) {
     init {
         require(file.container == AudioContainer.RawPcm)
-        require(byteCount >= 0 && byteCount % format.bytesPerFrame == 0L)
+        require(byteCount > 0 && byteCount % format.bytesPerFrame == 0L)
         require(durationMillis == format.durationMillis(byteCount))
     }
 
@@ -74,8 +79,19 @@ sealed interface AudioCaptureState {
     ) : AudioCaptureState
 }
 
+sealed interface AudioCaptureEvent {
+    data class Completed(
+        val recording: AudioRecording,
+    ) : AudioCaptureEvent
+
+    data class Interrupted(
+        val error: AudioError,
+    ) : AudioCaptureEvent
+}
+
 interface AudioCapture {
     val state: StateFlow<AudioCaptureState>
+    val events: Flow<AudioCaptureEvent>
 
     suspend fun start(
         target: AudioFile,
@@ -85,4 +101,8 @@ interface AudioCapture {
     suspend fun stop(): AudioOperationResult
 
     suspend fun cancel(): AudioOperationResult
+}
+
+interface InterruptibleAudioCapture : AudioCapture {
+    suspend fun interrupt(error: AudioError): AudioOperationResult
 }

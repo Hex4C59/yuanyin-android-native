@@ -5,7 +5,8 @@ param(
     [ValidateSet('arm64-v8a', 'x86_64')]
     [string]$Abi = 'arm64-v8a',
     [string]$WidgetRoot = 'D:\Users\hex4c59\Projects\Python\frontend\widget',
-    [string]$AndroidSdk = 'D:\APP\code\Android\Sdk'
+    [string]$AndroidSdk = 'D:\APP\code\Android\Sdk',
+    [string]$PullOutputDirectory
 )
 
 $ErrorActionPreference = 'Stop'
@@ -69,6 +70,15 @@ try {
     Invoke-Checked {
         & $adb -s $Serial shell "sha256sum $remote/test.pcm $remote/test.wav $remote/test.plp $remote/libmyJNI.so $remote/libhello-jni.so"
     } 'Unable to hash probe outputs'
+    if ($PullOutputDirectory) {
+        New-Item -ItemType Directory -Path $PullOutputDirectory -Force | Out-Null
+        Invoke-Checked {
+            & $adb -s $Serial pull "$remote/test.wav" (Join-Path $PullOutputDirectory 'legacy-test.wav') | Out-Null
+        } 'Unable to pull legacy WAV output'
+        Invoke-Checked {
+            & $adb -s $Serial pull "$remote/test.plp" (Join-Path $PullOutputDirectory 'legacy-test.plp') | Out-Null
+        } 'Unable to pull legacy PLP output'
+    }
 }
 finally {
     if (Test-Path -LiteralPath $adb) {

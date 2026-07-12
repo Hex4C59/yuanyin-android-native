@@ -19,8 +19,10 @@ import com.yuanyin.children.core.audio.DefaultAudioSourceResolver
 import com.yuanyin.children.core.audio.InterruptibleAudioCapture
 import com.yuanyin.children.core.audio.Media3PlaybackEngine
 import com.yuanyin.children.core.audio.analysis.AndroidToneAnalysisFiles
+import com.yuanyin.children.core.audio.analysis.DefaultPlpExtractor
 import com.yuanyin.children.core.audio.analysis.DefaultVoiceAnalyzer
 import com.yuanyin.children.core.audio.analysis.JniVoiceAnalysisBindings
+import com.yuanyin.children.core.audio.analysis.PlpExtractor
 import com.yuanyin.children.core.audio.analysis.VoiceAnalyzer
 import com.yuanyin.children.core.network.AndroidNetworkLogSink
 import com.yuanyin.children.core.network.AndroidWifiConnectionChecker
@@ -85,6 +87,9 @@ class AppContainer(
             bindings = JniVoiceAnalysisBindings(),
             toneFiles = AndroidToneAnalysisFiles(context),
         )
+    }
+    val plpExtractor: PlpExtractor by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        DefaultPlpExtractor(context, audioFileStore)
     }
 
     private val networkModule =

@@ -67,7 +67,7 @@ P6.1从归档 `libdetecttone/android-module-source` 迁入Praat衍生音频、Pi
 .\tools\audio\Invoke-NativeAudioCoreProbe.ps1 -Serial emulator-5554
 ```
 
-该脚本零警告构建arm64-v8a/x86_64、检查所有ELF LOAD段至少 `0x4000` 对齐、在设备ABI上运行黄金与异常探针并清理设备临时文件。2026-07-12在API 35 x86_64的4 KB与16 KB模拟器均通过；P6.4仍须覆盖JNI、PLP和ARM64真机路径。SVM代码仍含全局工作状态，P6.2必须在Kotlin网关串行调用，不允许并发进入Native核心。
+该脚本零警告构建arm64-v8a/x86_64、检查所有ELF LOAD段至少 `0x4000` 对齐、在设备ABI上运行黄金与异常探针并清理设备临时文件。2026-07-12在API 35 x86_64的4 KB与16 KB模拟器均通过；P6.2 JNI随后在两种页大小通过，P6.3又在ARM64/4 KB平板与x86_64/16 KB环境完成PLP/JNI联合验证。P6.4负责汇总完整原生清单和门禁证据。SVM代码仍含全局工作状态，所有入口必须经Kotlin与Native双层串行化，不允许并发进入Native核心。
 
 Praat衍生文件保留GPL-2.0-or-later版权头。P6.1只证明技术迁移，任何APK分发前仍须关闭R-015许可合规风险。
 
@@ -83,7 +83,9 @@ Kotlin网关只接受 `AudioFileStore` 管理、声明为WAV且达到最小头�
 
 ## `hcopyCustom`本地重写
 
-采用客户端本地新实现生成PLP，不封装旧无源码 `libhello-jni.so`，也不新增后端PLP服务。P6先冻结旧包装器的WAV转换、`config-plp`、输出格式和错误行为，再用可维护源码重写；P6.5必须通过完整黄金矩阵并批准误差阈值。在验证完成前该功能保持 `NOT_STARTED` 或 `IN_PROGRESS`，不得因能生成文件就标记 `VERIFIED`。
+采用客户端纯Kotlin本地实现生成PLP，不封装旧无源码 `libhello-jni.so`，也不新增后端PLP服务。P6.3已冻结旧包装器WAV、`config-plp`和HTK 3.4.1输出契约：16 kHz单声道16-bit PCM WAV、25 ms窗、10 ms帧移、预加重0.97、Hamming、24通道功率滤波器、12阶LPC、12个倒谱系数、C0与归一化能量，共14维；输出为大端压缩 `PLP_0_E_C_K`，含A/B向量和CRC。
+
+固定旧ARM64样本产生830帧，旧PLP SHA-256为 `e815f6bc6cccffcaee48e784a88897098c9cd77310d99d657e5dec5f27127dee`。原生实现对全部830x14解压值的RMSE为 `6.36e-5`、最大绝对偏差 `6.21e-4`，门禁固定为RMSE `<1e-4`且最大偏差 `<1e-3`；ARM64/4 KB平板与x86_64/16 KB模拟器均通过。P6.5仍须用静音、噪声及边界样本扩充矩阵，不能由单一样本推断完整等价。
 
 ## 16 KB页大小
 

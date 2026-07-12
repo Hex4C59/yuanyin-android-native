@@ -23,7 +23,7 @@
 | 音长 | `ShowToneDuration` | NDK实现 | NOT_STARTED | P6.1纯C++核心单一样本已等价；等待P6.2 JNI和P6.5完整矩阵 |
 | 音强 | `ShowVoiceStrength` | NDK实现 | NOT_STARTED | P6.1按旧ARM64发布二进制恢复最大窗能量算法并单样本等价；等待P6.2/P6.5 |
 | 声调 | `ShowTone` | NDK+模型 | NOT_STARTED | P6.1纯C++核心和模型单样本已等价；等待P6.2 JNI和P6.5四声矩阵 |
-| PLP | `hcopyCustom` | 本地重写PLP生成 | NOT_STARTED | P6.5与旧Loader黄金对比 |
+| PLP | `hcopyCustom` | 本地重写PLP生成 | IN_PROGRESS | P6.3纯Kotlin最小实现已通过固定旧ARM64样本830x14逐帧对比，RMSE 6.36e-5、最大偏差6.21e-4；P6.5继续静音、噪声和边界矩阵 |
 | 训练模板 | 动态 `stageEnName` | 显式模板注册表 | NOT_STARTED | 逐模板验收 |
 | 评估模板 | 动态模板 | 显式模板注册表 | NOT_STARTED | 逐模板验收 |
 | 元音康复 | a/o/e/i/u/v | 原生媒体+录音+AI结果 | NOT_STARTED | 旧流程调用 `covertToMp3` 却写入 `.wav` 路径；P7.5先冻结AI上传格式，再实现必要转码、等待态与失败恢复 |
@@ -58,7 +58,7 @@
 | `mediaCollector` | 当前源码无模块调用 | 头像需要时使用系统Photo Picker/相机Intent | 否；P4.1只迁移已证实的头像结果 |
 | `fs` | 模型、录音和临时文件 | 应用私有存储与受控文件仓库 | 是，P5已建立，P6/P7继续复用 |
 | `libdetecttone` | 静音、音高、音长、音强和声调 | NDK r28纯C++加窄JNI | 是，P6.1已VERIFIED，P6.2/P6.5继续 |
-| `hcopyCustom` | PLP特征生成 | 本地可维护源码重写 | 是，P6.3/P6.5 |
+| `hcopyCustom` | PLP特征生成 | 纯Kotlin本地可维护实现 | 是，P6.3已VERIFIED，P6.5继续完整矩阵 |
 | `audioRecorder` | PCM录音及元音康复转码 | AudioRecord；必要转码由P7.5契约决定 | 是，P5平台及P5.4b1已实现；P5.4b2/P7.5继续 |
 
 源码中 `downloadManager`、`ipAddress`、`phoneInfo`、`UIBarChart` 只出现在注释，旧APK模块清单也没有登记，不能列为迁移需求。APICloud窗口、网络、文件、日期选择、图片选择等运行时API按Navigation Compose、Retrofit、应用私有存储和Android系统契约迁移，不复刻APICloud容器。

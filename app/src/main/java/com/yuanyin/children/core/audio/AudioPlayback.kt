@@ -69,6 +69,7 @@ sealed interface AudioPlaybackEvent {
 
     data class Interrupted(
         val source: AudioSource,
+        val error: AudioError,
     ) : AudioPlaybackEvent
 }
 
@@ -85,6 +86,8 @@ interface AudioPlayback {
     suspend fun seekTo(positionMillis: Long): AudioOperationResult
 
     suspend fun stop(): AudioOperationResult
+
+    suspend fun clearCache(): AudioOperationResult
 
     fun release()
 }

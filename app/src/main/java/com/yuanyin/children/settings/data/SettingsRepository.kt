@@ -26,6 +26,7 @@ interface SettingsRepository {
 class DefaultSettingsRepository(
     context: Context,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val beforeCacheClear: suspend () -> Boolean = { true },
 ) : SettingsRepository {
     private val appContext = context.applicationContext
     private val preferences = appContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
@@ -48,6 +49,7 @@ class DefaultSettingsRepository(
     override suspend fun clearCache(): Boolean =
         withContext(dispatcher) {
             runCatching {
+                val externalCachesCleared = beforeCacheClear()
                 SingletonImageLoader.get(appContext).apply {
                     memoryCache?.clear()
                     diskCache?.clear()
@@ -56,7 +58,7 @@ class DefaultSettingsRepository(
                     .listFiles()
                     .orEmpty()
                     .forEach(File::deleteRecursively)
-                appContext.cacheDir.totalSizeBytes() == 0L
+                externalCachesCleared && appContext.cacheDir.totalSizeBytes() == 0L
             }.getOrDefault(false)
         }
 

@@ -37,6 +37,12 @@ P5.1已冻结原生平台契约：16 kHz、单声道、Signed 16-bit、Little En
 
 P5.2使用 `AudioRecord` 的 `VOICE_RECOGNITION`源实现上述格式，文件只写入应用私有 `cache/audio`。API 35手机模拟器已生成10秒、320000字节的 `.pcm`；取消、系统静音、输入设备变化和应用退后台均删除半成品。`VOICE_RECOGNITION`在目标厂商设备上的实际处理链与录音质量仍由P5.4验证，证据不符时必须调整来源配置。
 
+## 播放平台
+
+P5.3锁定Media3 1.10.1。`AudioPlayback`只接受 `AudioFileStore`管理的非空本地文件或现有内网URL校验器批准的 `http://10.10.16.135` 资源；WAV先校验RIFF/WAVE头，Raw PCM按ADR-036格式写入临时WAV后播放并在完成、停止、替换或失败时删除。内网媒体复用业务OkHttp的会话、脱敏日志和仅Wi-Fi拦截器。
+
+Media3的64 MiB LRU缓存只用于远端资源，本地文件不复制到媒体缓存。设置页清缓存先停止播放器并释放 `SimpleCache`，再删除应用缓存；后续播放必须能重新创建播放器和缓存。可见Activity退后台时暂停，不提供后台持续播放。API 35模拟器已验证10秒PCM本地完成、暂停/继续、退后台暂停、内网MP3首次缓存、飞行模式离线复播、清空后重建缓存及错误恢复；真实扬声器、耳机、锁屏和来电仍由P5.4关闭。
+
 ## `libdetecttone`方案
 
 1. 将纯C++算法与JNI入口分离。

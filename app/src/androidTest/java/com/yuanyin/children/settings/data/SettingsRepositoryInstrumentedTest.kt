@@ -12,6 +12,25 @@ import java.io.File
 @RunWith(AndroidJUnit4::class)
 class SettingsRepositoryInstrumentedTest {
     @Test
+    fun cacheClearRunsExternalCleanerBeforeDeletingCacheDirectory() =
+        runBlocking {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            var cleanerCalled = false
+            val repository =
+                DefaultSettingsRepository(
+                    context = context,
+                    beforeCacheClear = {
+                        cleanerCalled = true
+                        true
+                    },
+                )
+            File(context.cacheDir, "external-cache-test.bin").writeBytes(byteArrayOf(1))
+
+            assertTrue(repository.clearCache())
+            assertTrue(cleanerCalled)
+        }
+
+    @Test
     fun persistsWifiPreferenceAndClearsRealCacheDirectory() =
         runBlocking {
             val context = InstrumentationRegistry.getInstrumentation().targetContext

@@ -5,7 +5,7 @@
 ## 当前状态
 
 - 当前阶段：P5 音频平台层；P4.1头像因外部安全上传能力保持BLOCKED。
-- 当前任务：P5.3 实现本地/网络播放、音频焦点、缓存、生命周期和错误恢复。
+- 当前任务：P5.4 在Android 12最低版本和当前版本目标设备验证音频格式、真实输入输出及硬件中断。
 - 总体状态：`IN_PROGRESS`。
 - Android工程：P1工程底座、P2认证与用户会话、P3原生主壳与只读业务、P4普通资料编辑与设置已完成。
 - 当前阻塞：P4.1头像上传尚无不向客户端下发长期Secret的后端路径，状态为BLOCKED；不阻塞P5/P6。完整语音矩阵在P6前关闭。
@@ -56,13 +56,13 @@
 | 2026-07-12 | P4.3 | 实现仅Wi-Fi网络策略、缓存统计/确认/清理和Widget品牌关于页，移除范围外设置 | 三变体各80项单测、25项仪器测试、`qualityGate`、`evidence/p4/` |
 | 2026-07-12 | P5.1 | 定义显式PCM格式、录音、播放和临时音频文件契约，固定训练录音格式与状态错误边界 | `AudioContractsTest` 9项、Debug共89项单测、`docs/guides/native-audio.md`、ADR-036 |
 | 2026-07-12 | P5.2 | 实现AudioRecord录音、运行时权限、并发/中断状态机、可见生命周期边界和应用私有音频文件存储 | 三变体各97项单测、手机模拟器27项仪器测试、10秒/320000字节实际录音、`evidence/p5/p5.2-recording-complete.png` |
+| 2026-07-12 | P5.3 | 实现Media3本地/内网播放、PCM临时WAV封装、焦点与可见生命周期、远端缓存和设置清缓存联动 | 三变体各107项单测、手机模拟器29项仪器测试、真实内网首次/离线/清除重建播放、`evidence/p5/p5.3-playback-paused.png` |
 
 ## 下一步（严格顺序）
 
-1. P5.3 实现本地/网络播放、音频焦点、缓存、生命周期和错误恢复。
-2. P5.4 在目标设备验证录音格式、真实麦克风和硬件中断场景。
-3. P6.1迁移有源码的语音算法核心。
-4. 后端提供安全头像上传能力后回到P4.1。
+1. P5.4 在目标设备验证录放格式、真实输入输出和硬件中断场景。
+2. P6.1迁移有源码的语音算法核心。
+3. 后端提供安全头像上传能力后回到P4.1。
 
 ## 会话记录模板
 
@@ -522,5 +522,20 @@
 风险：R-009继续IN_PROGRESS；模拟器证明平台格式与状态机，不代表真实设备输入质量或旧算法等价，P5.4和P6仍须完成
 未完成：P5.3播放、P5.4目标设备音频验证、P6语音等价
 下一步：执行P5.3
+提交：见包含本记录的本地Git提交
+```
+
+```text
+日期：2026-07-12
+任务：P5.3
+修改：锁定Media3 1.10.1并实现本地/内网AudioPlayback状态机、播放/暂停/继续/seek/停止/替换、完成和受控中断；仅接受AudioFileStore文件或批准内网URL，校验WAV头并将Raw PCM临时封装标准WAV；内网媒体共用业务OkHttp会话、仅Wi-Fi策略和脱敏日志，仅远端进入64 MiB LRU缓存；Activity退后台暂停，设置清缓存先释放播放器和SimpleCache；扩展Debug音频验收页并将并发Flow状态改为原子更新；按用户要求在AGENTS入口固化合成账号和普通资料由Codex代办的边界
+验证：最终ktlintFormat、testDebugUnitTest和qualityGate共176个Gradle任务通过；Debug/Staging/Release各107项JVM测试、0失败；yuanyin_phone_api35执行29项仪器测试、0失败；真实后端课程阶段/模板抽样180个part得到67个批准内网音频URL，受控MP3 URL仅记录SHA-256 D69CE6AA55F869E15C90E6558EE1F326A6B357192D5D7AE5FEDC0FA78ACF2551，匿名和认证Range均返回HTTP 206；真实MP3首次播放完成并生成37660字节缓存，飞行模式离线复播完成，清除后缓存目录为空且联网复播可重建；10秒/320000字节PCM本地播放、暂停/继续、退后台暂停和临时WAV删除通过；三变体SDK 31/36/36、ABI和16 KB APK对齐通过；公开截图SHA-256为9D2C841B27C89088E258B7E7DF90B390BEC35793DDF7D3E8E0E0EDCB2B14FA52
+清理：Media3缓存只保存远端内容，删除本地文件曾产生的重复媒体缓存；最终设备cache目录为空；设备UI层级、真实URL和合成凭据只在Git忽略的private证据中，公开截图不含URL、账号或录音内容；未提交录音、媒体文件、会话、构建产物、临时WAV或一次性文档；Debug验收页仍按P7接入真实训练页后删除
+计划偏差：最初把OkHttpDataSource直接作为CacheDataSource上游导致file URI被当作HTTP URL而失败，本地文件也曾被重复写入远端缓存；调试页多个Flow收集器的非原子读改写覆盖了已完成录音状态；Media3缓存API要求AndroidX实验性注解而非Kotlin RequiresOptIn
+计划调整：用DefaultDataSource在本地文件与OkHttp间按scheme路由，只对HTTP创建CacheDataSource；调试状态统一使用MutableStateFlow.update；用androidx.annotation.OptIn把Media3不稳定API限制在唯一适配器；P5.3标记VERIFIED并进入P5.4目标真机验收
+决策：采用ADR-037；账号资料代办边界补充到ADR-027和AGENTS.md，不新增客户端注册功能
+风险：R-009继续IN_PROGRESS；模拟器证明格式、状态机和网络缓存，不代表目标真机扬声器、麦克风、耳机、锁屏或来电行为，P5.4必须补齐
+未完成：P5.4目标设备音频验证、P6语音等价；P4.1安全头像上传仍BLOCKED
+下一步：执行P5.4，在现有Android 12平板和可用当前版本设备验证真实输入输出与硬件中断；无USB真机时先完成可在模拟器执行的API31兼容部分但不得将真机项标记VERIFIED
 提交：见包含本记录的本地Git提交
 ```

@@ -84,6 +84,8 @@ P3.4性能数据仅作为Debug模拟器后续回归基线：手机AVD强制 `-gp
 
 2026-07-12 P4.3在 `yuanyin_phone_api35` 执行25个仪器测试、0失败。仅Wi-Fi偏好强停后保持，模拟器Wi-Fi下会话恢复成功，测试结束恢复关闭；非Wi-Fi发包前阻断由MockWebServer验证。真实cacheDir写入、统计、确认清理通过。APK新增普通权限 `ACCESS_NETWORK_STATE`，未新增运行时、存储、短信或推送权限；公开截图位于 `evidence/p4/p4.3-*.png`。
 
+2026-07-12 P5.3锁定Media3 1.10.1并在 `yuanyin_phone_api35` 验证10秒/320000字节PCM的本地播放、暂停/继续和退后台暂停。真实内网MP3首次播放生成37660字节媒体缓存，飞行模式下从缓存完成复播，设置清理后目录为空且再次联网播放可重建缓存。最终29项仪器测试、0失败；公开暂停截图 `evidence/p5/p5.3-playback-paused.png` 的SHA-256为 `9D2C841B27C89088E258B7E7DF90B390BEC35793DDF7D3E8E0E0EDCB2B14FA52`，不包含内网URL、账号或录音内容。
+
 ## 已创建模拟器
 
 | AVD | 用途 | 镜像 |

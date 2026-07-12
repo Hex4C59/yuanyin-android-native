@@ -9,9 +9,40 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
 @RunWith(AndroidJUnit4::class)
 class AndroidAudioFileStoreInstrumentedTest {
+    @Test
+    fun rawPcmIsWrappedAsTemporaryWavAndCleanedAfterPlayback() =
+        runBlocking {
+            val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+            val store = AndroidAudioFileStore(context)
+            val raw =
+                (
+                    store.createTemporary(
+                        AudioFilePurpose.Recording,
+                        AudioContainer.RawPcm,
+                    ) as AudioFileResult.Success
+                ).file
+            File(raw.absolutePath).writeBytes(ByteArray(32_000) { index -> (index % 127).toByte() })
+            val resolver = DefaultAudioSourceResolver(store)
+
+            val resolved = resolver.resolve(AudioSource.Local(raw)) as AudioSourceResolutionResult.Success
+            val generated = checkNotNull(resolved.source.generatedFile)
+            val wav = File(generated.absolutePath)
+            val bytes = wav.readBytes()
+            assertEquals(32_044, bytes.size)
+            assertEquals("RIFF", bytes.copyOfRange(0, 4).toString(Charsets.US_ASCII))
+            assertEquals(32_000, ByteBuffer.wrap(bytes, 40, 4).order(ByteOrder.LITTLE_ENDIAN).int)
+            assertTrue(bytes.copyOfRange(44, bytes.size).contentEquals(File(raw.absolutePath).readBytes()))
+
+            resolver.cleanup(resolved.source)
+            assertFalse(wav.exists())
+            assertEquals(AudioOperationResult.Accepted, store.delete(raw))
+        }
+
     @Test
     fun temporaryFileIsPrivateInspectableAndCleanedByPurpose() =
         runBlocking {

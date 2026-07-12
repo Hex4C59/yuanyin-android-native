@@ -22,6 +22,8 @@ sealed interface AudioError {
 
     data object FileIo : AudioError
 
+    data object Network : AudioError
+
     data object UnsupportedFormat : AudioError
 
     data object InvalidState : AudioError

@@ -11,8 +11,13 @@ import com.yuanyin.children.core.audio.AndroidAudioFileStore
 import com.yuanyin.children.core.audio.AndroidAudioPermissionChecker
 import com.yuanyin.children.core.audio.AndroidAudioRecordDriverFactory
 import com.yuanyin.children.core.audio.AudioFileStore
+import com.yuanyin.children.core.audio.AudioOperationResult
+import com.yuanyin.children.core.audio.AudioPlayback
 import com.yuanyin.children.core.audio.DefaultAudioCapture
+import com.yuanyin.children.core.audio.DefaultAudioPlayback
+import com.yuanyin.children.core.audio.DefaultAudioSourceResolver
 import com.yuanyin.children.core.audio.InterruptibleAudioCapture
+import com.yuanyin.children.core.audio.Media3PlaybackEngine
 import com.yuanyin.children.core.network.AndroidNetworkLogSink
 import com.yuanyin.children.core.network.AndroidWifiConnectionChecker
 import com.yuanyin.children.core.network.BackendHealthApi
@@ -40,6 +45,7 @@ import java.util.concurrent.Executors
 class AppContainer(
     context: Context,
 ) {
+    private lateinit var playbackCacheCleaner: suspend () -> Boolean
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val audioCallbackExecutor = Executors.newSingleThreadExecutor()
     private val logSink: NetworkLogSink =
@@ -55,7 +61,10 @@ class AppContainer(
             storage = AndroidKeystoreSessionStorage(context),
         )
 
-    val settingsRepository: SettingsRepository = DefaultSettingsRepository(context)
+    val settingsRepository: SettingsRepository =
+        DefaultSettingsRepository(context) {
+            if (::playbackCacheCleaner.isInitialized) playbackCacheCleaner() else true
+        }
     val audioFileStore: AudioFileStore = AndroidAudioFileStore(context)
     val audioCapture: InterruptibleAudioCapture =
         DefaultAudioCapture(
@@ -76,6 +85,17 @@ class AppContainer(
                     connectionChecker = AndroidWifiConnectionChecker(context),
                 ),
         )
+
+    val audioPlayback: AudioPlayback =
+        DefaultAudioPlayback(
+            resolver = DefaultAudioSourceResolver(audioFileStore),
+            engine = Media3PlaybackEngine(context, networkModule.okHttpClient),
+            scope = applicationScope,
+        )
+
+    init {
+        playbackCacheCleaner = { audioPlayback.clearCache() == AudioOperationResult.Accepted }
+    }
 
     val backendHealthApi: BackendHealthApi = networkModule.backendHealthApi
     val authRepository: AuthRepository = DefaultAuthRepository(networkModule.authApi, sessionManager)

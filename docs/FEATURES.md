@@ -16,7 +16,7 @@
 | 评估记录 | 列表与结果 | 原生只读记录 | VERIFIED | 真实合成账号固定模板4返回400 `err_empty_eval_result`并精确映射“没有记录项”；其他400不吞掉，成功字段、分数、旋转恢复有测试；结果图表留P7；`evidence/p3/p3.3b-evaluation-empty.png` |
 | 设置 | 网络/推送/缓存/升级/关于/退出应用 | 仅Wi-Fi联网、缓存、关于和登录退出 | VERIFIED | Wi-Fi偏好持久化并在非Wi-Fi时于发包前阻断；真实缓存目录统计/确认/清理和Widget品牌关于页通过；P2.2登录退出已通过；不迁移推送、在线升级或“退出应用” |
 | 密码修改 | 短信验证码后调用 `forgetPassword` | 当前不提供 | VERIFIED | Widget没有当前密码换新密码契约；短信已由ADR-017排除，不复制依赖短信供应商的重置页 |
-| 音频播放 | `audioStreamer` | Media3/音频焦点 | IN_PROGRESS | P5.1播放契约通过，当前执行P5.3实现与设备验收 |
+| 音频播放 | `audioStreamer` | Media3/音频焦点 | IN_PROGRESS | P5.3平台实现通过：本地PCM/WAV、内网MP3/WAV、暂停/继续/seek/停止、焦点中断、退后台暂停、64 MiB远端缓存、离线复播和清缓存均有测试与API35模拟器证据；P5.4仍需目标真机输出、耳机、锁屏和来电验收 |
 | PCM录音 | `audioRecorder` | AudioRecord | IN_PROGRESS | P5.2平台实现和API35模拟器10秒/320000字节录音通过；P5.4仍需Android 12/当前版本真机验证麦克风与硬件中断 |
 | 静音检测 | `libdetecttone.isSilence` | NDK实现 | NOT_STARTED | 单一样本已固定，完整黄金矩阵缺失 |
 | 音高 | `ShowVoicePitch` | NDK实现 | NOT_STARTED | 单一样本已固定，完整黄金矩阵缺失 |

@@ -28,7 +28,7 @@ class NetworkModule(
             isLenient = false
         }
 
-    private val okHttpClient =
+    val okHttpClient: OkHttpClient =
         OkHttpClient
             .Builder()
             .apply { networkPolicyInterceptor?.let(::addInterceptor) }

@@ -8,6 +8,7 @@ import androidx.activity.viewModels
 import androidx.lifecycle.lifecycleScope
 import com.yuanyin.children.auth.ui.LoginViewModel
 import com.yuanyin.children.core.audio.VisibleAudioCaptureBoundary
+import com.yuanyin.children.core.audio.VisibleAudioPlaybackBoundary
 import com.yuanyin.children.course.ui.CourseViewModel
 import com.yuanyin.children.history.ui.HistoryViewModel
 import com.yuanyin.children.news.ui.NewsViewModel
@@ -19,6 +20,12 @@ class MainActivity : ComponentActivity() {
     private val audioCaptureBoundary: VisibleAudioCaptureBoundary by lazy {
         VisibleAudioCaptureBoundary(
             audioCapture = (application as YuanyinApplication).appContainer.audioCapture,
+            scope = lifecycleScope,
+        )
+    }
+    private val audioPlaybackBoundary: VisibleAudioPlaybackBoundary by lazy {
+        VisibleAudioPlaybackBoundary(
+            audioPlayback = (application as YuanyinApplication).appContainer.audioPlayback,
             scope = lifecycleScope,
         )
     }
@@ -46,6 +53,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         lifecycle.addObserver(audioCaptureBoundary)
+        lifecycle.addObserver(audioPlaybackBoundary)
         enableEdgeToEdge()
         setContent {
             YuanyinApp(

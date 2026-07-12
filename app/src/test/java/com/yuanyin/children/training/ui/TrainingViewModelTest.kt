@@ -237,6 +237,11 @@ class TrainingViewModelTest {
             assertEquals(null, viewModel.questionState.value.identification.successFeedbackVideoUrl)
             playback.complete()
             advanceUntilIdle()
+            assertEquals(AudioSource.Remote(PROMPT_AUDIO), playback.played.last())
+            assertEquals(true, viewModel.questionState.value.identification.isPromptPlaying)
+            assertEquals(false, viewModel.questionState.value.identification.isSelectionEnabled)
+            playback.complete()
+            advanceUntilIdle()
             assertEquals(true, viewModel.questionState.value.identification.isSelectionEnabled)
 
             viewModel.chooseAuditoryIdentification(1)

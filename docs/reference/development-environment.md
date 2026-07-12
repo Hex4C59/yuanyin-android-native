@@ -114,6 +114,8 @@ Physical density: 360
 
 该设备用于平板布局、厂商权限、ARM64、录音、播放和JNI真机验证。模拟器结果不能替代音频真机证据。
 
+当前平板上的 `com.yuanyin.children.debug` 沿用早期本机 `C:\Users\hex4c59\.android\debug.keystore` 调试证书，SHA-256为 `A2AA7DBE50DFC8F73FA1D3B2B3C44A4B6D6C68DF8B9B2623CBACD5B142DC3B3E`；D盘 `Android\UserHome` 后生成的默认调试证书不同。为保留已装Debug应用及其数据，平板覆盖构建必须通过AGP注入参数使用前者，禁止因 `INSTALL_FAILED_UPDATE_INCOMPATIBLE` 直接卸载主应用；测试包可在验收后单独卸载。该证书只用于Debug，不是旧正式签名或本地交付Release密钥。
+
 2026-07-12 P5.4b1在该设备完成基础硬件切片：`verifyDeviceCompatibility`确认API 31、ARM64和4 KB页；3.1秒真实麦克风录音生成99200字节PCM，符合16000 Hz、单声道、16-bit的32000字节/秒；本地播放进入播放态并自然完成；录制中退后台后未完成文件被删除，清缓存后 `cache/audio` 为空；P6.2 JNI测试2项通过，整套仪器测试33项、0失败。耳机、锁屏、来电和目标手机听感仍属于P5.4b2。
 
 ## 产品支持基线

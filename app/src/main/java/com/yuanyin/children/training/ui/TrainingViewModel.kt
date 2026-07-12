@@ -132,7 +132,10 @@ class TrainingViewModel(
                         }
                     }
                     is AudioPlaybackEvent.Interrupted -> {
-                        handlePlaybackFailure(activePlayback)
+                        val playback = activePlayback
+                        if (event.source == playback.source) {
+                            handlePlaybackFailure(playback)
+                        }
                     }
                 }
             }
@@ -302,7 +305,14 @@ class TrainingViewModel(
                         successFeedbackPosterUrl = if (isCorrect) media.posterUrl else null,
                     ),
             )
-        playAudio(media.audioUrl, TrainingPlaybackPurpose.IdentificationFeedback)
+        playAudio(
+            media.audioUrl,
+            if (isCorrect) {
+                TrainingPlaybackPurpose.IdentificationSuccessFeedback
+            } else {
+                TrainingPlaybackPurpose.IdentificationFailedFeedback
+            },
+        )
     }
 
     fun completeAuditoryChoice(userId: String) {
@@ -383,12 +393,13 @@ class TrainingViewModel(
                     mutableQuestionState.value.copy(
                         identification = TrainingIdentificationUiState(isSelectionEnabled = true),
                     )
-            TrainingPlaybackPurpose.IdentificationFeedback ->
+            TrainingPlaybackPurpose.IdentificationSuccessFeedback ->
                 mutableQuestionState.value =
                     mutableQuestionState.value.copy(
                         identification =
                             mutableQuestionState.value.identification.copy(isSelectionEnabled = true),
                     )
+            TrainingPlaybackPurpose.IdentificationFailedFeedback -> replayIdentificationPrompt()
             TrainingPlaybackPurpose.Choice,
             TrainingPlaybackPurpose.None,
             -> Unit
@@ -403,7 +414,9 @@ class TrainingViewModel(
             TrainingPlaybackPurpose.IdentificationPrompt ->
                 mutableQuestionState.value =
                     mutableQuestionState.value.copy(identification = TrainingIdentificationUiState())
-            TrainingPlaybackPurpose.IdentificationFeedback ->
+            TrainingPlaybackPurpose.IdentificationSuccessFeedback,
+            TrainingPlaybackPurpose.IdentificationFailedFeedback,
+            ->
                 mutableQuestionState.value =
                     mutableQuestionState.value.copy(
                         identification =
@@ -414,6 +427,23 @@ class TrainingViewModel(
             TrainingPlaybackPurpose.None,
             -> Unit
         }
+    }
+
+    private fun replayIdentificationPrompt() {
+        val promptAudioUrl = auditoryIdentificationContent()?.promptAudioUrl.orEmpty()
+        if (promptAudioUrl.isBlank()) {
+            mutableQuestionState.value =
+                mutableQuestionState.value.copy(
+                    identification =
+                        mutableQuestionState.value.identification.copy(isSelectionEnabled = true),
+                )
+            return
+        }
+        mutableQuestionState.value =
+            mutableQuestionState.value.copy(
+                identification = TrainingIdentificationUiState(isPromptPlaying = true),
+            )
+        playAudio(promptAudioUrl, TrainingPlaybackPurpose.IdentificationPrompt)
     }
 
     private fun playNextQueuedAudio() {
@@ -434,7 +464,10 @@ class TrainingViewModel(
         if (playback.purpose == TrainingPlaybackPurpose.IdentificationPrompt) {
             mutableQuestionState.value =
                 mutableQuestionState.value.copy(identification = TrainingIdentificationUiState())
-        } else if (playback.purpose == TrainingPlaybackPurpose.IdentificationFeedback) {
+        } else if (
+            playback.purpose == TrainingPlaybackPurpose.IdentificationSuccessFeedback ||
+            playback.purpose == TrainingPlaybackPurpose.IdentificationFailedFeedback
+        ) {
             mutableQuestionState.value =
                 mutableQuestionState.value.copy(
                     identification =
@@ -517,7 +550,8 @@ private enum class TrainingPlaybackPurpose {
     Choice,
     Sequence,
     IdentificationPrompt,
-    IdentificationFeedback,
+    IdentificationSuccessFeedback,
+    IdentificationFailedFeedback,
 }
 
 private data class ActiveTrainingPlayback(

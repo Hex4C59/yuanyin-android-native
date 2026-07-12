@@ -2,6 +2,8 @@ package com.yuanyin.children.training.ui
 
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -90,6 +92,16 @@ class RealTrainingFlowInstrumentedTest {
             composeRule.onNodeWithText(answer).performClick()
             composeRule.waitUntil(timeoutMillis = 15_000) {
                 composeRule.onAllNodesWithContentDescription("正确反馈动画").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.waitUntil(timeoutMillis = 15_000) {
+                composeRule
+                    .onAllNodes(
+                        SemanticsMatcher.expectValue(
+                            SemanticsProperties.StateDescription,
+                            "视频已开始播放",
+                        ),
+                    ).fetchSemanticsNodes()
+                    .isNotEmpty()
             }
 
             if (page == 1) captureEvidence("p7.3b-real-identification-tablet.png")

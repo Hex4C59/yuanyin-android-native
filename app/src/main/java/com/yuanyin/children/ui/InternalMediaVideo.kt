@@ -4,15 +4,23 @@ import android.view.ViewGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
@@ -34,6 +42,7 @@ fun InternalMediaVideo(
     val approvedUrl = requireNotNull(videoUrl.approvedInternalMediaUrlOrNull()?.takeIf(String::isNotBlank))
     val context = LocalContext.current.applicationContext
     val lifecycleOwner = LocalLifecycleOwner.current
+    var videoState by remember(approvedUrl) { mutableStateOf(InternalVideoState.Loading) }
     val videoPlayer =
         remember(context, approvedUrl, okHttpClient) {
             ExoPlayer
@@ -45,6 +54,17 @@ fun InternalMediaVideo(
                     setMediaSource(
                         DefaultMediaSourceFactory(OkHttpDataSource.Factory(okHttpClient))
                             .createMediaSource(MediaItem.fromUri(approvedUrl)),
+                    )
+                    addListener(
+                        object : Player.Listener {
+                            override fun onRenderedFirstFrame() {
+                                videoState = InternalVideoState.Playing
+                            }
+
+                            override fun onPlayerError(error: PlaybackException) {
+                                videoState = InternalVideoState.Failed
+                            }
+                        },
                     )
                     prepare()
                     playWhenReady = true
@@ -76,10 +96,21 @@ fun InternalMediaVideo(
                 useController = false
                 setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
                 player = videoPlayer
-                contentDescription = mediaDescription
             }
         },
-        modifier = modifier,
+        modifier =
+            modifier.semantics {
+                contentDescription = mediaDescription
+                stateDescription = videoState.description
+            },
         update = { it.player = videoPlayer },
     )
+}
+
+private enum class InternalVideoState(
+    val description: String,
+) {
+    Loading("视频加载中"),
+    Playing("视频已开始播放"),
+    Failed("视频播放失败"),
 }

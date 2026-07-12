@@ -9,7 +9,7 @@
 | 用户注册 | 手机号、短信验证码、密码、角色、协议 | 内网固定开发码注册 | VERIFIED | P2.4按Widget页面迁移并原样复用完整协议；真实后端完成获取码、123456验证、child账号创建、密码登录、资料与头像补全及回读；不引入短信SDK、权限或供应商凭据；`evidence/p2/p2.4-registration-tablet.png` |
 | 主壳 | 训练/康复/课程/资讯/我的 | 自适应主导航 | IN_PROGRESS | Compact底部导航、Medium/Expanded导航轨、平板横竖屏和388dp-1150dp自由窗口动态缩放已验证；用户在华为平板横屏发现导航轨五入口顶对齐，与旧版功能区落在左下方的视觉基线不符。P3.5待将导航轨入口组底部对齐并重新验收。 |
 | 版本模式 | `child`/儿童版、`elder`/老人版 | 会话用户类型单一状态源驱动 | VERIFIED | 真实合成child账号登录与强停恢复均显示儿童版；旧会话可从受保护用户响应补齐模式；拒绝adult/old等无效值；Widget无可见切换入口，原生不新增切换 |
-| 课程 | 列表/详情/购买 | 课程列表与详情 | VERIFIED | 真实child账号加载56门课程、内网封面和详情成功；Compact全屏详情、Medium三列网格、Expanded双栏与选中项恢复通过；只读展示价格，不迁移购买或支付；`evidence/p3/p3.4-phone-compact-course.png`、`p3.4-tablet-course-list-detail.png`、`p3.4-tablet-portrait-course.png` |
+| 课程 | 列表/详情/购买 | 课程列表与详情 | IN_PROGRESS | 真实child账号加载56门课程、内网封面和详情成功；Compact全屏详情、Medium三列网格已验证。用户在平板发现Expanded首次进入即自动选中首项并显示详情，偏离“点击课程后进入详情”的操作顺序。P3.6待改为首次全宽浏览、点击后才分栏详情并支持关闭；只读展示价格，不迁移购买或支付。 |
 | 训练课程与题目 | 已购课程、阶段、11类题目、翻页和训练执行 | 原生结构化训练浏览与执行 | IN_PROGRESS | P7.2a/P7.2b已验证课程、阶段、11模板解析、内网媒体、翻页/重试/返回恢复；P7.3a听觉分辨已在华为平板以真实两项资源验证单项/顺序播放、首学帮助和末页完成，完成记录为最终题、空`voiceURL`、当前`turn`、`status=2`，副作用已回滚，见`evidence/p7/p7.3a-real-auditory-tablet.png`。录音、分析、安全上传、其余模板和解锁留P7.2c/P7.3。 |
 | 资讯 | 列表/详情/帮助 | 原生列表-详情 | VERIFIED | 真实 `newsID=0` 资讯、7张内网图、长正文、帮助和二维码通过；Compact全屏详情与Expanded列表-详情双栏通过；`evidence/p3/p3.2b-news-detail.png`、`p3.4-tablet-news-list-detail.png` |
 | 个人资料查看 | 查看头像、昵称、病种、性别、生日、地域 | 原生只读资料 | VERIFIED | 真实合成child账号资料GET成功；默认头像原样复用；加载/错误/超时/重试、严格内网头像和只读返回导航有测试；`evidence/p3/p3.3a-profile-home.png`、`p3.3a-profile-detail.png` |

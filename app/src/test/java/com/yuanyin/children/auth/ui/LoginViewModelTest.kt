@@ -3,6 +3,9 @@ package com.yuanyin.children.auth.ui
 import com.yuanyin.children.auth.data.AuthRepository
 import com.yuanyin.children.auth.data.AuthResult
 import com.yuanyin.children.auth.data.LogoutResult
+import com.yuanyin.children.auth.data.RegistrationCodeResult
+import com.yuanyin.children.auth.data.RegistrationRequest
+import com.yuanyin.children.auth.data.RegistrationResult
 import com.yuanyin.children.auth.data.SessionRestoreResult
 import com.yuanyin.children.auth.model.UserMode
 import com.yuanyin.children.core.network.AppError
@@ -54,6 +57,72 @@ class LoginViewModelTest {
         assertEquals(LoginMessage.InvalidPassword, viewModel.uiState.value.message)
         assertEquals(0, repository.callCount)
     }
+
+    @Test
+    fun validatesRegistrationBeforeCreatingAnAccount() {
+        viewModel.showRegistration()
+        viewModel.register()
+        assertEquals(RegistrationMessage.InvalidPhoneNumber, viewModel.uiState.value.registration.message)
+
+        viewModel.updateRegistrationPhoneNumber("13800138000")
+        viewModel.updateRegistrationCode("123456")
+        viewModel.updateRegistrationPassword("abc123")
+        viewModel.updateRegistrationConfirmation("abc124")
+        viewModel.register()
+        assertEquals(RegistrationMessage.PasswordMismatch, viewModel.uiState.value.registration.message)
+
+        viewModel.updateRegistrationConfirmation("abc123")
+        viewModel.register()
+        assertEquals(RegistrationMessage.AgreementRequired, viewModel.uiState.value.registration.message)
+        assertEquals(0, repository.registrationCallCount)
+    }
+
+    @Test
+    fun requestsTheDevelopmentCodeAndAuthenticatesAfterRegistration() =
+        runTest(dispatcher) {
+            viewModel.showRegistration()
+            viewModel.updateRegistrationPhoneNumber("13800138000")
+            viewModel.requestRegistrationCode()
+            viewModel.requestRegistrationCode()
+            advanceUntilIdle()
+
+            assertEquals(1, repository.registrationCodeCallCount)
+            assertEquals(RegistrationMessage.CodeReady, viewModel.uiState.value.registration.message)
+
+            repository.registrationResult = RegistrationResult.Success("1001", UserMode.Child)
+            viewModel.updateRegistrationCode("123456")
+            viewModel.updateRegistrationPassword("abc123")
+            viewModel.updateRegistrationConfirmation("abc123")
+            viewModel.updateRegistrationAgreement(true)
+            viewModel.register()
+            viewModel.register()
+            advanceUntilIdle()
+
+            assertEquals(1, repository.registrationCallCount)
+            assertEquals("123456", repository.registrationRequest?.verificationCode)
+            assertTrue(viewModel.uiState.value.isAuthenticated)
+            assertEquals("1001", viewModel.uiState.value.userId)
+        }
+
+    @Test
+    fun keepsARecoverableLoginPathWhenRegistrationSucceededButSignInFailed() =
+        runTest(dispatcher) {
+            repository.registrationResult = RegistrationResult.RegisteredButSignInFailed
+            viewModel.showRegistration()
+            viewModel.updateRegistrationPhoneNumber("13800138000")
+            viewModel.updateRegistrationCode("123456")
+            viewModel.updateRegistrationPassword("abc123")
+            viewModel.updateRegistrationConfirmation("abc123")
+            viewModel.updateRegistrationAgreement(true)
+
+            viewModel.register()
+            advanceUntilIdle()
+
+            assertEquals(AuthPage.SignIn, viewModel.uiState.value.page)
+            assertEquals(LoginMessage.RegistrationComplete, viewModel.uiState.value.message)
+            assertEquals("", viewModel.uiState.value.password)
+            assertFalse(viewModel.uiState.value.isAuthenticated)
+        }
 
     @Test
     fun authenticatesOnceAndClearsPassword() =
@@ -197,6 +266,11 @@ private class FakeAuthRepository : AuthRepository {
     var logoutCallCount = 0
     var phoneNumber: String? = null
     var password: String? = null
+    var registrationCodeResult: RegistrationCodeResult = RegistrationCodeResult.Success
+    var registrationResult: RegistrationResult = RegistrationResult.InvalidResponse
+    var registrationCodeCallCount = 0
+    var registrationCallCount = 0
+    var registrationRequest: RegistrationRequest? = null
 
     override suspend fun signIn(
         phoneNumber: String,
@@ -207,6 +281,22 @@ private class FakeAuthRepository : AuthRepository {
         this.password = password
         return result.also {
             if (it is AuthResult.Success) {
+                mutableAuthenticatedUserId.value = it.userId
+                mutableAuthenticatedUserMode.value = it.userMode
+            }
+        }
+    }
+
+    override suspend fun requestRegistrationCode(phoneNumber: String): RegistrationCodeResult {
+        registrationCodeCallCount += 1
+        return registrationCodeResult
+    }
+
+    override suspend fun register(request: RegistrationRequest): RegistrationResult {
+        registrationCallCount += 1
+        registrationRequest = request
+        return registrationResult.also {
+            if (it is RegistrationResult.Success) {
                 mutableAuthenticatedUserId.value = it.userId
                 mutableAuthenticatedUserMode.value = it.userMode
             }

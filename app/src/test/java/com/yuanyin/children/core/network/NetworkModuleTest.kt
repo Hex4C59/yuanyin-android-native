@@ -125,6 +125,43 @@ class NetworkModuleTest {
         }
 
     @Test
+    fun registrationUsesTheCurrentBackendDevelopmentCodeContracts() =
+        runTest {
+            server.enqueue(
+                MockResponse()
+                    .setHeader("Content-Type", "application/json")
+                    .setBody("""{"result":"success","msg":"ok"}"""),
+            )
+            server.enqueue(
+                MockResponse()
+                    .setHeader("Content-Type", "application/json")
+                    .setBody("""{"result":"success","msg":"ok","id":101}"""),
+            )
+            val api =
+                NetworkModule(
+                    baseUrl = server.url("/lansys/").toString(),
+                    logSink = logs::add,
+                ).authApi
+
+            val codeResponse = api.requestRegistrationCode("13800138000")
+            val registrationResponse = api.register("13800138000", "123456", "abc123", "elder")
+            val codeRequest = server.takeRequest()
+            val registrationRequest = server.takeRequest()
+
+            assertEquals("ok", codeResponse.body()?.msg)
+            assertEquals(101, registrationResponse.body()?.id)
+            assertEquals("/lansys/user/sendMobileCode", codeRequest.path)
+            assertEquals("phoneNum=13800138000", codeRequest.body.readUtf8())
+            assertEquals("/lansys/user/mobileSignUp", registrationRequest.path)
+            assertEquals(
+                "phoneNum=13800138000&code=123456&password=abc123&type=elder",
+                registrationRequest.body.readUtf8(),
+            )
+            assertFalse(logs.joinToString().contains("123456"))
+            assertFalse(logs.joinToString().contains("13800138000"))
+        }
+
+    @Test
     fun passwordSignInMapsRealUnauthorizedShapeAndRetriesOneServerFailure() =
         runBlocking {
             server.enqueue(

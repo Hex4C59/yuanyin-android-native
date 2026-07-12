@@ -166,6 +166,18 @@ fun YuanyinApp(
                     onPasswordChange = loginViewModel::updatePassword,
                     onTogglePasswordVisibility = loginViewModel::togglePasswordVisibility,
                     onSignIn = loginViewModel::signIn,
+                    onShowRegistration = loginViewModel::showRegistration,
+                    onShowSignIn = loginViewModel::showSignIn,
+                    onRegistrationPhoneChange = loginViewModel::updateRegistrationPhoneNumber,
+                    onRegistrationCodeChange = loginViewModel::updateRegistrationCode,
+                    onRegistrationPasswordChange = loginViewModel::updateRegistrationPassword,
+                    onRegistrationConfirmationChange = loginViewModel::updateRegistrationConfirmation,
+                    onRegistrationUserModeChange = loginViewModel::updateRegistrationUserMode,
+                    onRegistrationAgreementChange = loginViewModel::updateRegistrationAgreement,
+                    onRequestRegistrationCode = loginViewModel::requestRegistrationCode,
+                    onRegister = loginViewModel::register,
+                    onShowAgreement = loginViewModel::showAgreement,
+                    onHideAgreement = loginViewModel::hideAgreement,
                 )
         }
     }

@@ -15,9 +15,99 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
+import retrofit2.Response
 import java.net.UnknownHostException
 
 class AuthRepositoryTest {
+    @Test
+    fun requestsTheBackendDevelopmentCodeAndMapsBusinessFailures() =
+        runTest {
+            val api = FakeAuthApi(SignInResponse())
+            val repository = DefaultAuthRepository(api, SessionManager(BASE_URL, FakeSessionStorage()))
+
+            assertEquals(RegistrationCodeResult.Success, repository.requestRegistrationCode("13800138000"))
+
+            api.registrationCodeResponse =
+                Response.error(
+                    400,
+                    """{"result":"fail","msg":"err_verification_required"}""".toResponseBody(),
+                )
+            assertEquals(
+                RegistrationCodeResult.VerificationUnavailable,
+                repository.requestRegistrationCode("13800138000"),
+            )
+
+            api.registrationCodeResponse = Response.error(429, "".toResponseBody())
+            assertEquals(RegistrationCodeResult.RateLimited, repository.requestRegistrationCode("13800138000"))
+        }
+
+    @Test
+    fun registersThenUsesPasswordSignInToCreateTheRealSession() =
+        runTest {
+            val api =
+                FakeAuthApi(
+                    SignInResponse(msg = "ok", userId = JsonPrimitive(101), userType = "elder"),
+                )
+            api.registrationResponse = Response.success(UserSignUpResponse("success", "ok", 101))
+            val storage = FakeSessionStorage()
+            val manager = SessionManager(BASE_URL, storage)
+            api.onSuccessfulSignIn = { manager.receiveSessionCookie("registered-session") }
+            val repository = DefaultAuthRepository(api, manager)
+
+            assertEquals(
+                RegistrationResult.Success("101", UserMode.Elder),
+                repository.register(
+                    RegistrationRequest("13800138000", "123456", "abc123", UserMode.Elder),
+                ),
+            )
+            assertEquals(1, api.registrationCallCount)
+            assertEquals(1, api.signInCallCount)
+            assertEquals("123456", api.verificationCode)
+            assertEquals("elder", api.registrationUserType)
+            assertEquals(PersistedSession("101", "registered-session", "elder"), storage.session)
+        }
+
+    @Test
+    fun mapsRegistrationErrorsWithoutRetryingTheWrite() =
+        runTest {
+            val api = FakeAuthApi(SignInResponse())
+            val repository = DefaultAuthRepository(api, SessionManager(BASE_URL, FakeSessionStorage()))
+            val request = RegistrationRequest("13800138000", "000000", "abc123", UserMode.Child)
+
+            api.registrationResponse =
+                Response.error(
+                    400,
+                    """{"result":"fail","msg":"err_verification_required"}""".toResponseBody(),
+                )
+            assertEquals(RegistrationResult.VerificationRejected, repository.register(request))
+
+            api.registrationResponse =
+                Response.error(
+                    400,
+                    """{"result":"fail","msg":"err_registration_fail"}""".toResponseBody(),
+                )
+            assertEquals(RegistrationResult.AlreadyRegistered, repository.register(request))
+            assertEquals(2, api.registrationCallCount)
+            assertEquals(0, api.signInCallCount)
+        }
+
+    @Test
+    fun reportsCreatedAccountWhenTheFollowUpSignInCannotBeConfirmed() =
+        runTest {
+            val api = FakeAuthApi(SignInResponse(msg = "err_auth_failure"))
+            api.registrationResponse = Response.success(UserSignUpResponse("success", "ok", 101))
+            val storage = FakeSessionStorage()
+            val repository = DefaultAuthRepository(api, SessionManager(BASE_URL, storage))
+
+            assertEquals(
+                RegistrationResult.RegisteredButSignInFailed,
+                repository.register(
+                    RegistrationRequest("13800138000", "123456", "abc123", UserMode.Child),
+                ),
+            )
+            assertNull(storage.session)
+        }
+
     @Test
     fun mapsSuccessfulAndRejectedCredentials() =
         runTest {
@@ -220,6 +310,11 @@ private class FakeAuthApi(
     var logoutResponse = SimpleResponse("ok")
     var logoutFailure: Exception? = null
     var onSuccessfulSignIn: (() -> Unit)? = null
+    var registrationCodeResponse: Response<SimpleResponse> = Response.success(SimpleResponse("ok", "success"))
+    var registrationResponse: Response<UserSignUpResponse> = Response.success(UserSignUpResponse())
+    var registrationCallCount = 0
+    var verificationCode: String? = null
+    var registrationUserType: String? = null
 
     override suspend fun signIn(
         phoneNumber: String,
@@ -231,6 +326,21 @@ private class FakeAuthApi(
         failure?.let { throw it }
         if (response.msg == "ok") onSuccessfulSignIn?.invoke()
         return response
+    }
+
+    override suspend fun requestRegistrationCode(phoneNumber: String): Response<SimpleResponse> =
+        registrationCodeResponse
+
+    override suspend fun register(
+        phoneNumber: String,
+        verificationCode: String,
+        password: String,
+        userType: String,
+    ): Response<UserSignUpResponse> {
+        registrationCallCount += 1
+        this.verificationCode = verificationCode
+        registrationUserType = userType
+        return registrationResponse
     }
 
     override suspend fun getUser(userId: String): SessionUserResponse {

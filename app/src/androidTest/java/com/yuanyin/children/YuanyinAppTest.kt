@@ -117,7 +117,7 @@ class YuanyinAppTest {
     }
 
     @Test
-    fun showsOnlyTheApprovedPasswordLoginScope() {
+    fun showsPasswordLoginAndTheRestoredRegistrationEntry() {
         showLoginScreen()
 
         composeRule.onNodeWithText("言语康复专家").assertIsDisplayed()
@@ -125,7 +125,83 @@ class YuanyinAppTest {
         composeRule.onNodeWithText("请输入手机号码").assertIsDisplayed()
         composeRule.onNodeWithText("请输入密码").assertIsDisplayed()
         composeRule.onNodeWithText("手机号码快速登录").assertDoesNotExist()
-        composeRule.onNodeWithText("用户注册").assertDoesNotExist()
+        composeRule.onNodeWithText("用户注册").assertIsDisplayed()
+        composeRule.onNodeWithText("找回密码").assertDoesNotExist()
+    }
+
+    @Test
+    fun showsTheLegacyRegistrationFormAndDevelopmentCodeState() {
+        var codeRequests = 0
+        var registrations = 0
+        var directLoginClicks = 0
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                LoginScreen(
+                    uiState =
+                        LoginUiState(
+                            isRestoringSession = false,
+                            page = com.yuanyin.children.auth.ui.AuthPage.Registration,
+                            registration =
+                                com.yuanyin.children.auth.ui.RegistrationUiState(
+                                    phoneNumber = "13800138000",
+                                    verificationCode = "123456",
+                                    password = "abc123",
+                                    confirmation = "abc123",
+                                    message = com.yuanyin.children.auth.ui.RegistrationMessage.CodeReady,
+                                ),
+                        ),
+                    onPhoneNumberChange = {},
+                    onPasswordChange = {},
+                    onTogglePasswordVisibility = {},
+                    onSignIn = {},
+                    onShowSignIn = { directLoginClicks += 1 },
+                    onRequestRegistrationCode = { codeRequests += 1 },
+                    onRegister = { registrations += 1 },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("请输入手机号").assertIsDisplayed()
+        composeRule.onNodeWithText("短信验证码").assertIsDisplayed()
+        composeRule.onNodeWithText("请输入密码（6-16位字符）").assertIsDisplayed()
+        composeRule.onNodeWithText("请再次输入确认密码").assertIsDisplayed()
+        composeRule.onNodeWithText("儿童").assertIsDisplayed()
+        composeRule.onNodeWithText("老人").assertIsDisplayed()
+        composeRule.onNodeWithText("验证码已生成，请输入 123456。").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("获取验证码").performClick()
+        composeRule.onAllNodes(hasText("注册") and hasClickAction())[0].performScrollTo().performClick()
+        composeRule.onNodeWithText("直接登录").performScrollTo().performClick()
+
+        assertEquals(1, codeRequests)
+        assertEquals(1, registrations)
+        assertEquals(1, directLoginClicks)
+    }
+
+    @Test
+    fun displaysTheCurrentWidgetAgreementAsNativeText() {
+        var dismissals = 0
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                LoginScreen(
+                    uiState =
+                        LoginUiState(
+                            isRestoringSession = false,
+                            page = com.yuanyin.children.auth.ui.AuthPage.Registration,
+                            isAgreementVisible = true,
+                        ),
+                    onPhoneNumberChange = {},
+                    onPasswordChange = {},
+                    onTogglePasswordVisibility = {},
+                    onSignIn = {},
+                    onHideAgreement = { dismissals += 1 },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("缘音app用户注册协议", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("一、特别提示", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("关闭").performClick()
+        assertEquals(1, dismissals)
     }
 
     @Test

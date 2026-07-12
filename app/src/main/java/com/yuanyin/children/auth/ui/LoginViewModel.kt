@@ -6,6 +6,9 @@ import androidx.lifecycle.viewModelScope
 import com.yuanyin.children.auth.data.AuthRepository
 import com.yuanyin.children.auth.data.AuthResult
 import com.yuanyin.children.auth.data.LogoutResult
+import com.yuanyin.children.auth.data.RegistrationCodeResult
+import com.yuanyin.children.auth.data.RegistrationRequest
+import com.yuanyin.children.auth.data.RegistrationResult
 import com.yuanyin.children.auth.data.SessionRestoreResult
 import com.yuanyin.children.auth.model.UserMode
 import com.yuanyin.children.core.network.AppError
@@ -26,6 +29,26 @@ data class LoginUiState(
     val userId: String? = null,
     val userMode: UserMode? = null,
     val message: LoginMessage? = null,
+    val page: AuthPage = AuthPage.SignIn,
+    val registration: RegistrationUiState = RegistrationUiState(),
+    val isAgreementVisible: Boolean = false,
+)
+
+enum class AuthPage {
+    SignIn,
+    Registration,
+}
+
+data class RegistrationUiState(
+    val phoneNumber: String = "",
+    val verificationCode: String = "",
+    val password: String = "",
+    val confirmation: String = "",
+    val userMode: UserMode = UserMode.Child,
+    val hasAcceptedAgreement: Boolean = false,
+    val isRequestingCode: Boolean = false,
+    val isSubmitting: Boolean = false,
+    val message: RegistrationMessage? = null,
 )
 
 enum class LoginMessage {
@@ -38,6 +61,24 @@ enum class LoginMessage {
     InvalidResponse,
     Unexpected,
     LogoutNotConfirmed,
+    RegistrationComplete,
+}
+
+enum class RegistrationMessage {
+    InvalidPhoneNumber,
+    InvalidVerificationCode,
+    InvalidPassword,
+    PasswordMismatch,
+    AgreementRequired,
+    CodeReady,
+    VerificationRejected,
+    VerificationUnavailable,
+    AlreadyRegistered,
+    RateLimited,
+    Offline,
+    Timeout,
+    InvalidResponse,
+    Unexpected,
 }
 
 class LoginViewModel(
@@ -95,6 +136,129 @@ class LoginViewModel(
         mutableUiState.update { it.copy(isPasswordVisible = !it.isPasswordVisible) }
     }
 
+    fun showRegistration() {
+        val state = mutableUiState.value
+        if (state.isSubmitting) return
+        mutableUiState.update {
+            it.copy(
+                page = AuthPage.Registration,
+                message = null,
+                registration = it.registration.copy(phoneNumber = it.phoneNumber, message = null),
+            )
+        }
+    }
+
+    fun showSignIn() {
+        val state = mutableUiState.value
+        if (state.registration.isSubmitting || state.registration.isRequestingCode) return
+        mutableUiState.update {
+            it.copy(
+                page = AuthPage.SignIn,
+                phoneNumber = it.registration.phoneNumber,
+                password = "",
+                message = null,
+                isAgreementVisible = false,
+            )
+        }
+    }
+
+    fun updateRegistrationPhoneNumber(value: String) =
+        updateRegistration { it.copy(phoneNumber = value.filter(Char::isDigit), message = null) }
+
+    fun updateRegistrationCode(value: String) =
+        updateRegistration { it.copy(verificationCode = value.filter(Char::isDigit).take(6), message = null) }
+
+    fun updateRegistrationPassword(value: String) = updateRegistration { it.copy(password = value, message = null) }
+
+    fun updateRegistrationConfirmation(value: String) =
+        updateRegistration { it.copy(confirmation = value, message = null) }
+
+    fun updateRegistrationUserMode(value: UserMode) = updateRegistration { it.copy(userMode = value, message = null) }
+
+    fun updateRegistrationAgreement(value: Boolean) =
+        updateRegistration { it.copy(hasAcceptedAgreement = value, message = null) }
+
+    fun showAgreement() {
+        mutableUiState.update { it.copy(isAgreementVisible = true) }
+    }
+
+    fun hideAgreement() {
+        mutableUiState.update { it.copy(isAgreementVisible = false) }
+    }
+
+    fun requestRegistrationCode() {
+        val registration = mutableUiState.value.registration
+        if (registration.isRequestingCode || registration.isSubmitting) return
+        if (!PHONE_PATTERN.matches(registration.phoneNumber)) {
+            updateRegistration { it.copy(message = RegistrationMessage.InvalidPhoneNumber) }
+            return
+        }
+        updateRegistration { it.copy(isRequestingCode = true, message = null) }
+        viewModelScope.launch {
+            val message =
+                when (val result = authRepository.requestRegistrationCode(registration.phoneNumber)) {
+                    RegistrationCodeResult.Success -> RegistrationMessage.CodeReady
+                    RegistrationCodeResult.InvalidPhoneNumber -> RegistrationMessage.InvalidPhoneNumber
+                    RegistrationCodeResult.VerificationUnavailable -> RegistrationMessage.VerificationUnavailable
+                    RegistrationCodeResult.RateLimited -> RegistrationMessage.RateLimited
+                    RegistrationCodeResult.InvalidResponse -> RegistrationMessage.InvalidResponse
+                    is RegistrationCodeResult.Failure -> result.error.toRegistrationMessage()
+                }
+            updateRegistration { it.copy(isRequestingCode = false, message = message) }
+        }
+    }
+
+    fun register() {
+        val registration = mutableUiState.value.registration
+        if (registration.isSubmitting || registration.isRequestingCode) return
+        val validationMessage =
+            when {
+                !PHONE_PATTERN.matches(registration.phoneNumber) -> RegistrationMessage.InvalidPhoneNumber
+                !VERIFICATION_CODE_PATTERN.matches(registration.verificationCode) ->
+                    RegistrationMessage.InvalidVerificationCode
+                !PASSWORD_PATTERN.matches(registration.password) -> RegistrationMessage.InvalidPassword
+                registration.confirmation != registration.password -> RegistrationMessage.PasswordMismatch
+                !registration.hasAcceptedAgreement -> RegistrationMessage.AgreementRequired
+                else -> null
+            }
+        if (validationMessage != null) {
+            updateRegistration { it.copy(message = validationMessage) }
+            return
+        }
+
+        updateRegistration { it.copy(isSubmitting = true, message = null) }
+        viewModelScope.launch {
+            when (
+                val result =
+                    authRepository.register(
+                        RegistrationRequest(
+                            phoneNumber = registration.phoneNumber,
+                            verificationCode = registration.verificationCode,
+                            password = registration.password,
+                            userMode = registration.userMode,
+                        ),
+                    )
+            ) {
+                is RegistrationResult.Success ->
+                    mutableUiState.value =
+                        LoginUiState(
+                            isRestoringSession = false,
+                            isAuthenticated = true,
+                            userId = result.userId,
+                            userMode = result.userMode,
+                        )
+                RegistrationResult.RegisteredButSignInFailed ->
+                    mutableUiState.value =
+                        LoginUiState(
+                            isRestoringSession = false,
+                            phoneNumber = registration.phoneNumber,
+                            message = LoginMessage.RegistrationComplete,
+                        )
+                else -> finishRegistrationWith(result.toRegistrationMessage())
+            }
+        }
+    }
+
     fun signIn() {
         val state = mutableUiState.value
         if (state.isSubmitting) return
@@ -150,9 +314,18 @@ class LoginViewModel(
         mutableUiState.update { it.copy(isSubmitting = false, message = message) }
     }
 
+    private fun finishRegistrationWith(message: RegistrationMessage) {
+        updateRegistration { it.copy(isSubmitting = false, message = message) }
+    }
+
+    private fun updateRegistration(transform: (RegistrationUiState) -> RegistrationUiState) {
+        mutableUiState.update { it.copy(registration = transform(it.registration)) }
+    }
+
     companion object {
         private val PHONE_PATTERN = Regex("^((13[0-9])|(14[57])|(15([0-3]|[5-9]))|(17[013678])|(18[0-9]))\\d{8}$")
         private val PASSWORD_PATTERN = Regex("^(?![0-9]+$)(?![a-zA-Z]+$)[0-9A-Za-z]{6,16}$")
+        private val VERIFICATION_CODE_PATTERN = Regex("^[0-9]{6}$")
 
         fun factory(authRepository: AuthRepository): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
@@ -162,6 +335,21 @@ class LoginViewModel(
     }
 }
 
+private fun RegistrationResult.toRegistrationMessage(): RegistrationMessage =
+    when (this) {
+        RegistrationResult.AlreadyRegistered -> RegistrationMessage.AlreadyRegistered
+        RegistrationResult.VerificationRejected -> RegistrationMessage.VerificationRejected
+        RegistrationResult.InvalidPhoneNumber -> RegistrationMessage.InvalidPhoneNumber
+        RegistrationResult.InvalidPassword -> RegistrationMessage.InvalidPassword
+        RegistrationResult.InvalidUserMode -> RegistrationMessage.InvalidResponse
+        RegistrationResult.RateLimited -> RegistrationMessage.RateLimited
+        RegistrationResult.InvalidResponse -> RegistrationMessage.InvalidResponse
+        is RegistrationResult.Failure -> error.toRegistrationMessage()
+        is RegistrationResult.Success,
+        RegistrationResult.RegisteredButSignInFailed,
+        -> RegistrationMessage.Unexpected
+    }
+
 private fun AppError.toLoginMessage(): LoginMessage =
     when (this) {
         AppError.Offline -> LoginMessage.Offline
@@ -170,4 +358,13 @@ private fun AppError.toLoginMessage(): LoginMessage =
         is AppError.Http,
         AppError.Unexpected,
         -> LoginMessage.Unexpected
+    }
+
+private fun AppError.toRegistrationMessage(): RegistrationMessage =
+    when (this) {
+        AppError.Offline -> RegistrationMessage.Offline
+        AppError.Timeout -> RegistrationMessage.Timeout
+        AppError.InvalidResponse -> RegistrationMessage.InvalidResponse
+        is AppError.Http -> if (statusCode == 429) RegistrationMessage.RateLimited else RegistrationMessage.Unexpected
+        AppError.Unexpected -> RegistrationMessage.Unexpected
     }

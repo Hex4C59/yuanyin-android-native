@@ -10,6 +10,7 @@ import com.yuanyin.children.course.ui.CourseViewModel
 import com.yuanyin.children.history.ui.HistoryViewModel
 import com.yuanyin.children.news.ui.NewsViewModel
 import com.yuanyin.children.profile.ui.ProfileViewModel
+import com.yuanyin.children.settings.ui.SettingsViewModel
 import com.yuanyin.children.ui.YuanyinApp
 
 class MainActivity : ComponentActivity() {
@@ -30,12 +31,22 @@ class MainActivity : ComponentActivity() {
     private val historyViewModel: HistoryViewModel by viewModels {
         HistoryViewModel.factory((application as YuanyinApplication).appContainer.historyRepository)
     }
+    private val settingsViewModel: SettingsViewModel by viewModels {
+        SettingsViewModel.factory((application as YuanyinApplication).appContainer.settingsRepository)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            YuanyinApp(loginViewModel, courseViewModel, newsViewModel, profileViewModel, historyViewModel)
+            YuanyinApp(
+                loginViewModel,
+                courseViewModel,
+                newsViewModel,
+                profileViewModel,
+                historyViewModel,
+                settingsViewModel,
+            )
         }
     }
 }

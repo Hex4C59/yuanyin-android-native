@@ -24,6 +24,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.School
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
@@ -60,6 +61,7 @@ fun ProfileHomeScreen(
     onProfileClick: () -> Unit,
     onLearningHistoryClick: () -> Unit,
     onEvaluationHistoryClick: () -> Unit,
+    onSettingsClick: () -> Unit,
     onLogout: () -> Unit,
     isSigningOut: Boolean,
     modifier: Modifier = Modifier,
@@ -73,6 +75,7 @@ fun ProfileHomeScreen(
                 onProfileClick = onProfileClick,
                 onLearningHistoryClick = onLearningHistoryClick,
                 onEvaluationHistoryClick = onEvaluationHistoryClick,
+                onSettingsClick = onSettingsClick,
                 onLogout = onLogout,
                 isSigningOut = isSigningOut,
                 modifier = modifier,
@@ -86,6 +89,7 @@ private fun ProfileHomeContent(
     onProfileClick: () -> Unit,
     onLearningHistoryClick: () -> Unit,
     onEvaluationHistoryClick: () -> Unit,
+    onSettingsClick: () -> Unit,
     onLogout: () -> Unit,
     isSigningOut: Boolean,
     modifier: Modifier,
@@ -130,6 +134,8 @@ private fun ProfileHomeContent(
             ProfileMenuRow(Icons.Outlined.School, "学习记录", onLearningHistoryClick)
             HorizontalDivider()
             ProfileMenuRow(Icons.AutoMirrored.Outlined.Article, "评估记录", onEvaluationHistoryClick)
+            HorizontalDivider()
+            ProfileMenuRow(Icons.Outlined.Settings, "设置", onSettingsClick)
         }
 
         Spacer(Modifier.height(28.dp))

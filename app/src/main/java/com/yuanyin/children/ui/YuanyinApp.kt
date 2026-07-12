@@ -68,6 +68,9 @@ import com.yuanyin.children.profile.ui.ProfileUiState
 import com.yuanyin.children.profile.ui.ProfileViewModel
 import com.yuanyin.children.profile.ui.ProvinceEditScreen
 import com.yuanyin.children.profile.ui.SexEditScreen
+import com.yuanyin.children.settings.ui.AboutScreen
+import com.yuanyin.children.settings.ui.SettingsScreen
+import com.yuanyin.children.settings.ui.SettingsViewModel
 import com.yuanyin.children.ui.theme.YuanyinTheme
 import kotlinx.serialization.Serializable
 
@@ -111,6 +114,12 @@ private data object BirthdayEditRoute
 @Serializable
 private data object ProvinceEditRoute
 
+@Serializable
+private data object SettingsRoute
+
+@Serializable
+private data object AboutRoute
+
 @Composable
 fun YuanyinApp(
     loginViewModel: LoginViewModel,
@@ -118,6 +127,7 @@ fun YuanyinApp(
     newsViewModel: NewsViewModel,
     profileViewModel: ProfileViewModel,
     historyViewModel: HistoryViewModel,
+    settingsViewModel: SettingsViewModel,
 ) {
     val loginUiState by loginViewModel.uiState.collectAsState()
     val userId = loginUiState.userId
@@ -134,6 +144,7 @@ fun YuanyinApp(
                     newsViewModel = newsViewModel,
                     profileViewModel = profileViewModel,
                     historyViewModel = historyViewModel,
+                    settingsViewModel = settingsViewModel,
                     onLogout = loginViewModel::logout,
                     isSigningOut = loginUiState.isSigningOut,
                 )
@@ -157,6 +168,7 @@ private fun AuthenticatedApp(
     newsViewModel: NewsViewModel,
     profileViewModel: ProfileViewModel,
     historyViewModel: HistoryViewModel,
+    settingsViewModel: SettingsViewModel,
     onLogout: () -> Unit,
     isSigningOut: Boolean,
     navController: NavHostController = rememberNavController(),
@@ -170,6 +182,7 @@ private fun AuthenticatedApp(
     val regionUiState by profileViewModel.regionUiState.collectAsState()
     val learningHistoryUiState by historyViewModel.learningState.collectAsState()
     val evaluationHistoryUiState by historyViewModel.evaluationState.collectAsState()
+    val settingsUiState by settingsViewModel.uiState.collectAsState()
 
     NavHost(navController = navController, startDestination = MainShellRoute) {
         composable<MainShellRoute> {
@@ -195,6 +208,7 @@ private fun AuthenticatedApp(
                 onProfileClick = { navController.navigate(ProfileDetailRoute) },
                 onLearningHistoryClick = { navController.navigate(LearningHistoryRoute) },
                 onEvaluationHistoryClick = { navController.navigate(EvaluationHistoryRoute) },
+                onSettingsClick = { navController.navigate(SettingsRoute) },
                 onLogout = onLogout,
                 isSigningOut = isSigningOut,
             )
@@ -331,6 +345,19 @@ private fun AuthenticatedApp(
                 },
             )
         }
+        composable<SettingsRoute> {
+            LaunchedEffect(Unit) { settingsViewModel.loadCacheSize() }
+            SettingsScreen(
+                uiState = settingsUiState,
+                onBack = { navController.popBackStack() },
+                onWifiOnlyChange = settingsViewModel::setWifiOnly,
+                onClearCache = settingsViewModel::clearCache,
+                onAbout = { navController.navigate(AboutRoute) },
+            )
+        }
+        composable<AboutRoute> {
+            AboutScreen(onBack = { navController.popBackStack() })
+        }
     }
 }
 
@@ -355,6 +382,7 @@ fun YuanyinMainShell(
     onProfileClick: () -> Unit = {},
     onLearningHistoryClick: () -> Unit = {},
     onEvaluationHistoryClick: () -> Unit = {},
+    onSettingsClick: () -> Unit = {},
     onLogout: () -> Unit = {},
     isSigningOut: Boolean = false,
 ) {
@@ -410,6 +438,7 @@ fun YuanyinMainShell(
             onProfileClick = onProfileClick,
             onLearningHistoryClick = onLearningHistoryClick,
             onEvaluationHistoryClick = onEvaluationHistoryClick,
+            onSettingsClick = onSettingsClick,
             onLogout = onLogout,
             isSigningOut = isSigningOut,
         )
@@ -441,6 +470,7 @@ private fun DestinationScreen(
     onProfileClick: () -> Unit,
     onLearningHistoryClick: () -> Unit,
     onEvaluationHistoryClick: () -> Unit,
+    onSettingsClick: () -> Unit,
     onLogout: () -> Unit,
     isSigningOut: Boolean,
 ) {
@@ -559,6 +589,7 @@ private fun DestinationScreen(
                             onProfileClick = onProfileClick,
                             onLearningHistoryClick = onLearningHistoryClick,
                             onEvaluationHistoryClick = onEvaluationHistoryClick,
+                            onSettingsClick = onSettingsClick,
                             onLogout = onLogout,
                             isSigningOut = isSigningOut,
                         )

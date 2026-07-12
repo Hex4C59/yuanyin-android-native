@@ -9,6 +9,7 @@ import com.yuanyin.children.history.data.HistoryApi
 import com.yuanyin.children.news.data.NewsApi
 import com.yuanyin.children.profile.data.ProfileApi
 import kotlinx.serialization.json.Json
+import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
@@ -19,6 +20,7 @@ class NetworkModule(
     baseUrl: String,
     logSink: NetworkLogSink = NoOpNetworkLogSink,
     val sessionManager: SessionManager = SessionManager(baseUrl, InMemorySessionStorage()),
+    networkPolicyInterceptor: Interceptor? = null,
 ) {
     private val json =
         Json {
@@ -29,6 +31,7 @@ class NetworkModule(
     private val okHttpClient =
         OkHttpClient
             .Builder()
+            .apply { networkPolicyInterceptor?.let(::addInterceptor) }
             .cookieJar(sessionManager)
             .addInterceptor(SessionExpiryInterceptor(sessionManager))
             .addInterceptor(SafeNetworkLoggingInterceptor(logSink))

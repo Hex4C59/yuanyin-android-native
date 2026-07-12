@@ -82,6 +82,8 @@ P3.4性能数据仅作为Debug模拟器后续回归基线：手机AVD强制 `-gp
 
 2026-07-12 P4.2b在 `yuanyin_phone_api35` 执行22个Compose仪器测试、0失败。生日与地域三列选择器在1080x2400竖屏和2400x1080横屏均可直接访问确认/取消；真实合成账号完成生日、地域和幂等更新后恢复原资料。原生 `res/raw/china_city_picker.json` 与Widget源文件的长度和SHA-256一致；公开截图位于 `evidence/p4/p4.2b-*.png`。
 
+2026-07-12 P4.3在 `yuanyin_phone_api35` 执行25个仪器测试、0失败。仅Wi-Fi偏好强停后保持，模拟器Wi-Fi下会话恢复成功，测试结束恢复关闭；非Wi-Fi发包前阻断由MockWebServer验证。真实cacheDir写入、统计、确认清理通过。APK新增普通权限 `ACCESS_NETWORK_STATE`，未新增运行时、存储、短信或推送权限；公开截图位于 `evidence/p4/p4.3-*.png`。
+
 ## 已创建模拟器
 
 | AVD | 用途 | 镜像 |

@@ -8,10 +8,12 @@ import com.yuanyin.children.auth.data.DefaultAuthRepository
 import com.yuanyin.children.auth.session.AndroidKeystoreSessionStorage
 import com.yuanyin.children.auth.session.SessionManager
 import com.yuanyin.children.core.network.AndroidNetworkLogSink
+import com.yuanyin.children.core.network.AndroidWifiConnectionChecker
 import com.yuanyin.children.core.network.BackendHealthApi
 import com.yuanyin.children.core.network.NetworkLogSink
 import com.yuanyin.children.core.network.NetworkModule
 import com.yuanyin.children.core.network.NoOpNetworkLogSink
+import com.yuanyin.children.core.network.WifiOnlyInterceptor
 import com.yuanyin.children.course.data.CourseRepository
 import com.yuanyin.children.course.data.DefaultCourseRepository
 import com.yuanyin.children.history.data.DefaultHistoryRepository
@@ -22,6 +24,8 @@ import com.yuanyin.children.profile.data.DefaultProfileRepository
 import com.yuanyin.children.profile.data.DefaultRegionRepository
 import com.yuanyin.children.profile.data.ProfileRepository
 import com.yuanyin.children.profile.data.RegionRepository
+import com.yuanyin.children.settings.data.DefaultSettingsRepository
+import com.yuanyin.children.settings.data.SettingsRepository
 
 class AppContainer(
     context: Context,
@@ -39,11 +43,18 @@ class AppContainer(
             storage = AndroidKeystoreSessionStorage(context),
         )
 
+    val settingsRepository: SettingsRepository = DefaultSettingsRepository(context)
+
     private val networkModule =
         NetworkModule(
             baseUrl = BuildConfig.API_BASE_URL,
             logSink = logSink,
             sessionManager = sessionManager,
+            networkPolicyInterceptor =
+                WifiOnlyInterceptor(
+                    isWifiOnlyEnabled = settingsRepository::isWifiOnlyEnabled,
+                    connectionChecker = AndroidWifiConnectionChecker(context),
+                ),
         )
 
     val backendHealthApi: BackendHealthApi = networkModule.backendHealthApi

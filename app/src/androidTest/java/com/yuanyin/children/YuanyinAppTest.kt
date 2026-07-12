@@ -55,6 +55,9 @@ import com.yuanyin.children.profile.ui.ProfileUiState
 import com.yuanyin.children.profile.ui.ProvinceEditScreen
 import com.yuanyin.children.profile.ui.RegionUiState
 import com.yuanyin.children.profile.ui.SexEditScreen
+import com.yuanyin.children.settings.ui.AboutScreen
+import com.yuanyin.children.settings.ui.SettingsScreen
+import com.yuanyin.children.settings.ui.SettingsUiState
 import com.yuanyin.children.ui.YuanyinMainShell
 import com.yuanyin.children.ui.theme.YuanyinTheme
 import org.junit.Assert.assertEquals
@@ -336,6 +339,7 @@ class YuanyinAppTest {
         var profileClicks = 0
         var learningClicks = 0
         var evaluationClicks = 0
+        var settingsClicks = 0
         var logoutClicks = 0
         composeRule.activity.setContent {
             YuanyinTheme {
@@ -345,6 +349,7 @@ class YuanyinAppTest {
                     onProfileClick = { profileClicks += 1 },
                     onLearningHistoryClick = { learningClicks += 1 },
                     onEvaluationHistoryClick = { evaluationClicks += 1 },
+                    onSettingsClick = { settingsClicks += 1 },
                     onLogout = { logoutClicks += 1 },
                     isSigningOut = false,
                 )
@@ -356,12 +361,14 @@ class YuanyinAppTest {
         composeRule.onNodeWithText("个人资料").performClick()
         composeRule.onNodeWithText("学习记录").performClick()
         composeRule.onNodeWithText("评估记录").performClick()
+        composeRule.onNodeWithText("设置").performClick()
         composeRule.onNodeWithText("退出登录").performClick()
         composeRule.onNodeWithText("账户管理").assertDoesNotExist()
         composeRule.onNodeWithText("修改密码").assertDoesNotExist()
         assertEquals(1, profileClicks)
         assertEquals(1, learningClicks)
         assertEquals(1, evaluationClicks)
+        assertEquals(1, settingsClicks)
         assertEquals(1, logoutClicks)
     }
 
@@ -657,6 +664,49 @@ class YuanyinAppTest {
         composeRule.onNodeWithText("福田区").performClick()
         composeRule.onNodeWithText("确认").performClick()
         assertEquals("广东省-深圳市-福田区", savedProvince)
+    }
+
+    @Test
+    fun settingsRequireCacheConfirmationAndExcludeRemovedFeatures() {
+        var wifiOnly: Boolean? = null
+        var clearClicks = 0
+        var aboutClicks = 0
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                SettingsScreen(
+                    uiState = SettingsUiState(cacheSizeBytes = 1_572_864),
+                    onBack = {},
+                    onWifiOnlyChange = { wifiOnly = it },
+                    onClearCache = { clearClicks += 1 },
+                    onAbout = { aboutClicks += 1 },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("仅Wi-Fi联网").performClick()
+        assertEquals(true, wifiOnly)
+        composeRule.onNodeWithText("1.50 M").assertIsDisplayed()
+        composeRule.onNodeWithText("清除缓存").performClick()
+        composeRule.onNodeWithText("确定清除已缓存的图片和临时文件？").assertIsDisplayed()
+        composeRule.onNodeWithText("清除").performClick()
+        assertEquals(1, clearClicks)
+        composeRule.onNodeWithText("关于").performClick()
+        assertEquals(1, aboutClicks)
+        composeRule.onNodeWithText("消息推送").assertDoesNotExist()
+        composeRule.onNodeWithText("软件升级").assertDoesNotExist()
+        composeRule.onNodeWithText("退出应用").assertDoesNotExist()
+        composeRule.onNodeWithText("修改密码").assertDoesNotExist()
+    }
+
+    @Test
+    fun aboutUsesWidgetBrandAndCurrentVersion() {
+        composeRule.activity.setContent {
+            YuanyinTheme { AboutScreen(onBack = {}) }
+        }
+        composeRule.onNodeWithContentDescription("缘音").assertIsDisplayed()
+        composeRule.onNodeWithText("版本 0.1.0-debug").assertIsDisplayed()
+        composeRule.onNodeWithText("联系我们").assertIsDisplayed()
+        composeRule.onNodeWithText("电话：0795-53481265").assertIsDisplayed()
     }
 
     private fun showLoginScreen(uiState: LoginUiState = LoginUiState(isRestoringSession = false)) {

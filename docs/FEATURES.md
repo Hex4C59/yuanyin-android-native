@@ -16,8 +16,8 @@
 | 评估记录 | 列表与结果 | 原生只读记录 | VERIFIED | 真实合成账号固定模板4返回400 `err_empty_eval_result`并精确映射“没有记录项”；其他400不吞掉，成功字段、分数、旋转恢复有测试；结果图表留P7；`evidence/p3/p3.3b-evaluation-empty.png` |
 | 设置 | 网络/推送/缓存/升级/关于/退出应用 | 仅Wi-Fi联网、缓存、关于和登录退出 | VERIFIED | Wi-Fi偏好持久化并在非Wi-Fi时于发包前阻断；真实缓存目录统计/确认/清理和Widget品牌关于页通过；P2.2登录退出已通过；不迁移推送、在线升级或“退出应用” |
 | 密码修改 | 短信验证码后调用 `forgetPassword` | 当前不提供 | VERIFIED | Widget没有当前密码换新密码契约；短信已由ADR-017排除，不复制依赖短信供应商的重置页 |
-| 音频播放 | `audioStreamer` | Media3/音频焦点 | IN_PROGRESS | P5.3平台实现及P5.4a Android 12模拟器通过：本地PCM/WAV、内网MP3/WAV、暂停/继续/seek/停止、焦点中断、退后台暂停、64 MiB远端缓存、离线复播和清缓存均有证据；P5.4b仍需目标真机输出、耳机、锁屏和来电验收 |
-| PCM录音 | `audioRecorder` | AudioRecord | IN_PROGRESS | API35和P5.4a Android 12模拟器均生成10秒/320000字节PCM；P5.4b仍需Android 12/当前版本真机验证真实麦克风、文件内容与硬件中断 |
+| 音频播放 | `audioStreamer` | Media3/音频焦点 | IN_PROGRESS | P5.3平台、P5.4a Android 12模拟器及P5.4b1华为Android 12 ARM64平板真实播放通过；P5.4b2仍需目标手机听感、耳机、锁屏和来电验收 |
+| PCM录音 | `audioRecorder` | AudioRecord | IN_PROGRESS | API35/API31模拟器及P5.4b1华为平板真实麦克风通过，3.1秒产生99200字节并在退后台时清理；P5.4b2仍需目标手机、耳机与系统中断验证 |
 | 静音检测 | `libdetecttone.isSilence` | NDK实现 | NOT_STARTED | P6.1纯C++核心单一样本已等价；等待P6.2 JNI和P6.5完整矩阵 |
 | 音高 | `ShowVoicePitch` | NDK实现 | NOT_STARTED | P6.1纯C++核心单一样本已等价；等待P6.2 JNI和P6.5完整矩阵 |
 | 音长 | `ShowToneDuration` | NDK实现 | NOT_STARTED | P6.1纯C++核心单一样本已等价；等待P6.2 JNI和P6.5完整矩阵 |

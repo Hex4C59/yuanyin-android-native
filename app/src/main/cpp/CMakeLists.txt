@@ -28,5 +28,9 @@ add_library(yuanyin_audio_core SHARED ${YUANYIN_AUDIO_CORE_SOURCES})
 target_include_directories(yuanyin_audio_core PUBLIC libdetecttone/legacy)
 target_compile_options(yuanyin_audio_core PRIVATE -Wall -Wextra -Werror -Wno-unused-parameter)
 
+add_library(yuanyin_audio_jni SHARED jni/audio_analysis_jni.cpp)
+target_link_libraries(yuanyin_audio_jni PRIVATE yuanyin_audio_core)
+target_compile_options(yuanyin_audio_jni PRIVATE -Wall -Wextra -Werror)
+
 add_executable(yuanyin_audio_core_probe probe/audio_core_probe.cpp)
 target_link_libraries(yuanyin_audio_core_probe PRIVATE yuanyin_audio_core)

@@ -18,6 +18,10 @@ import com.yuanyin.children.core.audio.DefaultAudioPlayback
 import com.yuanyin.children.core.audio.DefaultAudioSourceResolver
 import com.yuanyin.children.core.audio.InterruptibleAudioCapture
 import com.yuanyin.children.core.audio.Media3PlaybackEngine
+import com.yuanyin.children.core.audio.analysis.AndroidToneAnalysisFiles
+import com.yuanyin.children.core.audio.analysis.DefaultVoiceAnalyzer
+import com.yuanyin.children.core.audio.analysis.JniVoiceAnalysisBindings
+import com.yuanyin.children.core.audio.analysis.VoiceAnalyzer
 import com.yuanyin.children.core.network.AndroidNetworkLogSink
 import com.yuanyin.children.core.network.AndroidWifiConnectionChecker
 import com.yuanyin.children.core.network.BackendHealthApi
@@ -73,6 +77,13 @@ class AppContainer(
             driverFactory = AndroidAudioRecordDriverFactory(context, audioCallbackExecutor),
             scope = applicationScope,
         )
+    val voiceAnalyzer: VoiceAnalyzer by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        DefaultVoiceAnalyzer(
+            fileStore = audioFileStore,
+            bindings = JniVoiceAnalysisBindings(),
+            toneFiles = AndroidToneAnalysisFiles(context),
+        )
+    }
 
     private val networkModule =
         NetworkModule(

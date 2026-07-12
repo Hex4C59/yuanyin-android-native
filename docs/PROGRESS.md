@@ -5,7 +5,7 @@
 ## 当前状态
 
 - 当前阶段：P6 语音算法与JNI；P4.1头像因外部安全上传能力保持BLOCKED。
-- 当前任务：P6.2 建立静音、音高、音长、音强和声调JNI窄接口；P5.4b等待目标真机USB接入。
+- 当前任务：P6.3 本地重写 `hcopyCustom` 的PLP生成能力；P5.4b等待目标真机USB接入。
 - 总体状态：`IN_PROGRESS`。
 - Android工程：P1工程底座、P2认证与用户会话、P3原生主壳与只读业务、P4普通资料编辑与设置已完成。
 - 当前阻塞：P4.1头像上传尚无不向客户端下发长期Secret的后端路径；P5.4b没有USB目标真机，真实音频硬件场景为BLOCKED。两者均不阻塞固定黄金文件驱动的P6；完整语音矩阵在P6关闭。
@@ -59,13 +59,13 @@
 | 2026-07-12 | P5.3 | 实现Media3本地/内网播放、PCM临时WAV封装、焦点与可见生命周期、远端缓存和设置清缓存联动 | 三变体各107项单测、手机模拟器29项仪器测试、真实内网首次/离线/清除重建播放、`evidence/p5/p5.3-playback-paused.png` |
 | 2026-07-12 | P5.4a | 在Android 12/API31模拟器完成最低系统安装、录放字节格式和清理兼容验收 | 设备兼容脚本、29项仪器测试、320000字节PCM、320044字节临时WAV；真实硬件不在本切片范围 |
 | 2026-07-12 | P6.1 | 迁移 `libdetecttone` 纯C++核心，以旧ARM64发布行为修正音强版本漂移，完成双ABI/16 KB ELF构建和单样本五项等价 | `app/src/main/cpp/`、`tools/audio/Invoke-NativeAudioCoreProbe.ps1`、ADR-038 |
+| 2026-07-12 | P6.2 | 建立五项动态注册JNI窄接口、结构化Kotlin网关、串行化、模型哈希提取和受控错误清理；4 KB/16 KB模拟器真实调用通过 | `core/audio/analysis/`、`NativeVoiceAnalyzerInstrumentedTest`、ADR-039 |
 
 ## 下一步（严格顺序）
 
-1. P6.2建立静音、音高、音长、音强和声调JNI窄接口。
-2. P6.3本地重写PLP生成能力。
-3. 目标真机通过USB接入后恢复P5.4b真实音频硬件验收。
-4. 后端提供安全头像上传能力后回到P4.1。
+1. P6.3本地重写PLP生成能力。
+2. 目标真机通过USB接入后恢复P5.4b真实音频硬件验收。
+3. 后端提供安全头像上传能力后回到P4.1。
 
 ## 会话记录模板
 
@@ -570,5 +570,20 @@
 风险：R-002和R-005仍IN_PROGRESS直到P6.4/P6.5；新增R-015记录Praat衍生GPL-2.0-or-later许可在本地APK分发前必须完成合规审查；P4.1/P7安全上传仍受R-003阻塞
 未完成：P6.2 JNI窄接口、P6.3 PLP重写、P6.4 16 KB运行、P6.5完整黄金矩阵；P5.4b真机硬件；P4.1安全头像上传
 下一步：执行P6.2，为五项算法建立结构化JNI结果、串行调用、资产提取和受控错误映射
+提交：见包含本记录的本地Git提交
+```
+
+```text
+日期：2026-07-12
+任务：P6.2
+修改：新增动态RegisterNatives的yuanyin_audio_jni共享库，为静音、音高、音长、音强和声调提供五个窄接口；新增VoiceAnalyzer结构化结果/错误、受管WAV输入校验、Kotlin Mutex与Native mutex双层串行化、Cancellation透传、声调资源哈希提取/损坏自修复、临时特征目录清理和AppContainer惰性装配
+验证：qualityGate 173任务通过；DefaultVoiceAnalyzerTest 5项覆盖值与路由、状态映射、非法输入、并发串行、Native异常与清理；NativeVoiceAnalyzerInstrumentedTest在API35 x86_64的4 KB和16 KB模拟器各2项通过，黄金值为静音1、音高135.14011716294561、音长7.5499999999999998、音强84.900958805336174、声调1，损坏模型自动恢复，44字节伪WAV返回-1003；16 KB设备实测PAGE_SIZE=16384；三变体SDK/ABI及APK 16 KB对齐通过
+清理：每次分析的cache/voice-analysis临时特征由finally删除，设备测试确认目录为空；临时16 KB模拟器完成后关闭并卸载测试包；未引入旧JNI类、旧预编译.so、用户录音、Secret或一次性文档
+计划偏差：旧核心仍含SVM全局工作状态，仅在Kotlin侧串行不足以保护未来绕过网关的Native调用；Android资产不能作为稳定文件路径直接传给C++，且已有提取文件可能损坏
+计划调整：JNI五个入口共享Native mutex，Kotlin网关再用Mutex约束完整的资源准备与特征生命周期；模型固定提取到noBackupFilesDir/version目录并逐次按SHA-256验证，损坏时原子替换；AppContainer惰性加载Native库，非语音启动路径不承担加载失败
+决策：ADR-039；只接受AudioFileStore受管WAV，不在JNI边界隐式猜测PCM或容器；错误保留Native状态码并映射为类型化结果
+风险：R-002已覆盖JNI在4 KB/16 KB x86_64运行，仍需P6.3/P6.4的PLP和ARM64真机关闭；R-005完整黄金矩阵仍留P6.5
+未完成：P6.3 PLP重写、P6.4完整原生兼容、P6.5黄金矩阵；P5.4b真机硬件；P4.1安全头像上传
+下一步：执行P6.3，冻结hcopyCustom包装器和config-plp契约后本地实现可审计PLP
 提交：见包含本记录的本地Git提交
 ```

@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
@@ -227,11 +228,20 @@ fun NewsDetailScreen(
 @Composable
 fun ExpandedNewsBrowser(
     listUiState: NewsListUiState,
-    detailUiState: NewsDetailUiState,
+    detailUiState: NewsDetailUiState?,
     onListRetry: () -> Unit,
     onNewsClick: (Int) -> Unit,
     onDetailRetry: () -> Unit,
+    onCloseDetail: () -> Unit,
 ) {
+    if (detailUiState == null) {
+        NewsListScreen(
+            uiState = listUiState,
+            onRetry = onListRetry,
+            onNewsClick = onNewsClick,
+        )
+        return
+    }
     Row(Modifier.fillMaxSize()) {
         NewsListScreen(
             uiState = listUiState,
@@ -240,7 +250,7 @@ fun ExpandedNewsBrowser(
             modifier = Modifier.weight(0.46f).padding(end = YuanyinLayout.inlineSpacing),
         )
         Box(Modifier.weight(0.54f).fillMaxSize()) {
-            NewsDetailPane(detailUiState, onDetailRetry)
+            NewsDetailPane(detailUiState, onDetailRetry, onCloseDetail)
         }
     }
 }
@@ -249,6 +259,7 @@ fun ExpandedNewsBrowser(
 private fun NewsDetailPane(
     uiState: NewsDetailUiState,
     onRetry: () -> Unit,
+    onClose: () -> Unit,
 ) {
     var showHelp by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
@@ -262,6 +273,9 @@ private fun NewsDetailPane(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
             )
+            IconButton(onClick = onClose) {
+                Icon(Icons.Default.Close, contentDescription = "关闭资讯详情")
+            }
             IconButton(onClick = { showHelp = true }) {
                 Icon(Icons.Default.Info, contentDescription = "帮助", tint = LegacyHelpRed)
             }

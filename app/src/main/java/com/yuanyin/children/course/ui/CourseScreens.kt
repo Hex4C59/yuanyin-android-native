@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -225,11 +226,20 @@ fun CourseDetailScreen(
 @Composable
 fun ExpandedCourseBrowser(
     listUiState: CourseListUiState,
-    detailUiState: CourseDetailUiState,
+    detailUiState: CourseDetailUiState?,
     onListRetry: () -> Unit,
     onCourseClick: (Int) -> Unit,
     onDetailRetry: () -> Unit,
+    onCloseDetail: () -> Unit,
 ) {
+    if (detailUiState == null) {
+        CourseListScreen(
+            uiState = listUiState,
+            onRetry = onListRetry,
+            onCourseClick = onCourseClick,
+        )
+        return
+    }
     Row(Modifier.fillMaxSize()) {
         CourseListScreen(
             uiState = listUiState,
@@ -238,7 +248,7 @@ fun ExpandedCourseBrowser(
             modifier = Modifier.weight(0.54f).padding(end = YuanyinLayout.inlineSpacing),
         )
         Box(Modifier.weight(0.46f).fillMaxSize()) {
-            CourseDetailPane(detailUiState, onDetailRetry)
+            CourseDetailPane(detailUiState, onDetailRetry, onCloseDetail)
         }
     }
 }
@@ -247,14 +257,23 @@ fun ExpandedCourseBrowser(
 private fun CourseDetailPane(
     uiState: CourseDetailUiState,
     onRetry: () -> Unit,
+    onClose: () -> Unit,
 ) {
     Column(Modifier.fillMaxSize()) {
-        Text(
-            "课程详情",
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "课程详情",
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            IconButton(onClick = onClose) {
+                Icon(Icons.Default.Close, contentDescription = "关闭课程详情")
+            }
+        }
         HorizontalDivider()
         Box(Modifier.fillMaxSize()) {
             when {

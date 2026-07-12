@@ -250,6 +250,7 @@ private fun AuthenticatedApp(
                 courseListUiState = courseListUiState,
                 courseDetailUiState = courseDetailUiState,
                 onCoursesVisible = { courseViewModel.loadCourses(userId, userMode) },
+                onCoursesRefresh = { courseViewModel.loadCourses(userId, userMode, force = true) },
                 onCourseClick = { courseId -> navController.navigate(CourseDetailRoute(courseId)) },
                 onExpandedCourseClick = { courseId -> courseViewModel.loadCourseDetail(userId, courseId) },
                 onExpandedCourseRetry = { courseId ->
@@ -258,6 +259,7 @@ private fun AuthenticatedApp(
                 newsListUiState = newsListUiState,
                 newsDetailUiState = newsDetailUiState,
                 onNewsVisible = { newsViewModel.loadNews(userId) },
+                onNewsRefresh = { newsViewModel.loadNews(userId, force = true) },
                 onNewsClick = { newsId -> navController.navigate(NewsDetailRoute(newsId)) },
                 onExpandedNewsClick = newsViewModel::loadNewsDetail,
                 onExpandedNewsRetry = { newsId -> newsViewModel.loadNewsDetail(newsId, force = true) },
@@ -468,12 +470,14 @@ fun YuanyinMainShell(
     courseListUiState: CourseListUiState? = null,
     courseDetailUiState: CourseDetailUiState? = null,
     onCoursesVisible: () -> Unit = {},
+    onCoursesRefresh: () -> Unit = onCoursesVisible,
     onCourseClick: (Int) -> Unit = {},
     onExpandedCourseClick: (Int) -> Unit = {},
     onExpandedCourseRetry: (Int) -> Unit = {},
     newsListUiState: NewsListUiState? = null,
     newsDetailUiState: NewsDetailUiState? = null,
     onNewsVisible: () -> Unit = {},
+    onNewsRefresh: () -> Unit = onNewsVisible,
     onNewsClick: (Int) -> Unit = {},
     onExpandedNewsClick: (Int) -> Unit = {},
     onExpandedNewsRetry: (Int) -> Unit = {},
@@ -536,23 +540,27 @@ fun YuanyinMainShell(
             courseListUiState = courseListUiState,
             courseDetailUiState = courseDetailUiState,
             onCoursesVisible = onCoursesVisible,
+            onCoursesRefresh = onCoursesRefresh,
             onCourseClick = onCourseClick,
             selectedCourseId = selectedCourseId,
-            onExpandedCourseClick = { courseId ->
+            onExpandedCourseSelect = { courseId ->
                 selectedCourseId = courseId
-                onExpandedCourseClick(courseId)
             },
+            onExpandedCourseLoad = onExpandedCourseClick,
             onExpandedCourseRetry = onExpandedCourseRetry,
+            onExpandedCourseClose = { selectedCourseId = null },
             newsListUiState = newsListUiState,
             newsDetailUiState = newsDetailUiState,
             onNewsVisible = onNewsVisible,
+            onNewsRefresh = onNewsRefresh,
             onNewsClick = onNewsClick,
             selectedNewsId = selectedNewsId,
-            onExpandedNewsClick = { newsId ->
+            onExpandedNewsSelect = { newsId ->
                 selectedNewsId = newsId
-                onExpandedNewsClick(newsId)
             },
+            onExpandedNewsLoad = onExpandedNewsClick,
             onExpandedNewsRetry = onExpandedNewsRetry,
+            onExpandedNewsClose = { selectedNewsId = null },
             profileUiState = profileUiState,
             onProfileVisible = onProfileVisible,
             onProfileRetry = onProfileRetry,
@@ -593,17 +601,23 @@ private fun DestinationScreen(
     courseListUiState: CourseListUiState?,
     courseDetailUiState: CourseDetailUiState?,
     onCoursesVisible: () -> Unit,
+    onCoursesRefresh: () -> Unit,
     onCourseClick: (Int) -> Unit,
     selectedCourseId: Int?,
-    onExpandedCourseClick: (Int) -> Unit,
+    onExpandedCourseSelect: (Int) -> Unit,
+    onExpandedCourseLoad: (Int) -> Unit,
     onExpandedCourseRetry: (Int) -> Unit,
+    onExpandedCourseClose: () -> Unit,
     newsListUiState: NewsListUiState?,
     newsDetailUiState: NewsDetailUiState?,
     onNewsVisible: () -> Unit,
+    onNewsRefresh: () -> Unit,
     onNewsClick: (Int) -> Unit,
     selectedNewsId: Int?,
-    onExpandedNewsClick: (Int) -> Unit,
+    onExpandedNewsSelect: (Int) -> Unit,
+    onExpandedNewsLoad: (Int) -> Unit,
     onExpandedNewsRetry: (Int) -> Unit,
+    onExpandedNewsClose: () -> Unit,
     profileUiState: ProfileUiState?,
     onProfileVisible: () -> Unit,
     onProfileRetry: () -> Unit,
@@ -680,32 +694,43 @@ private fun DestinationScreen(
                             onCoursesVisible()
                         }
                         if (useListDetail && courseDetailUiState != null) {
+                            val availableCourseIds = courseListUiState.courses.map { it.id }
+                            val hasSelectedCourse = selectedCourseId in availableCourseIds
                             LaunchedEffect(
-                                courseListUiState.courses,
+                                availableCourseIds,
                                 selectedCourseId,
                                 courseDetailUiState.courseId,
                             ) {
-                                resolveListDetailTarget(
-                                    availableIds = courseListUiState.courses.map { it.id },
-                                    selectedId = selectedCourseId,
-                                    loadedDetailId = courseDetailUiState.courseId,
-                                )?.let { targetId ->
-                                    onExpandedCourseClick(targetId)
+                                if (
+                                    shouldCloseListDetailSelection(
+                                        hasLoaded = courseListUiState.hasLoaded,
+                                        availableIds = availableCourseIds,
+                                        selectedId = selectedCourseId,
+                                    )
+                                ) {
+                                    onExpandedCourseClose()
+                                } else {
+                                    resolveListDetailTarget(
+                                        availableIds = availableCourseIds,
+                                        selectedId = selectedCourseId,
+                                        loadedDetailId = courseDetailUiState.courseId,
+                                    )?.let(onExpandedCourseLoad)
                                 }
                             }
                             ExpandedCourseBrowser(
                                 listUiState = courseListUiState,
-                                detailUiState = courseDetailUiState,
-                                onListRetry = onCoursesVisible,
-                                onCourseClick = onExpandedCourseClick,
+                                detailUiState = courseDetailUiState.takeIf { hasSelectedCourse },
+                                onListRetry = onCoursesRefresh,
+                                onCourseClick = onExpandedCourseSelect,
                                 onDetailRetry = {
                                     selectedCourseId?.let(onExpandedCourseRetry)
                                 },
+                                onCloseDetail = onExpandedCourseClose,
                             )
                         } else {
                             CourseListScreen(
                                 uiState = courseListUiState,
-                                onRetry = onCoursesVisible,
+                                onRetry = onCoursesRefresh,
                                 onCourseClick = onCourseClick,
                             )
                         }
@@ -715,32 +740,43 @@ private fun DestinationScreen(
                             onNewsVisible()
                         }
                         if (useListDetail && newsDetailUiState != null) {
+                            val availableNewsIds = newsListUiState.news.map { it.id }
+                            val hasSelectedNews = selectedNewsId in availableNewsIds
                             LaunchedEffect(
-                                newsListUiState.news,
+                                availableNewsIds,
                                 selectedNewsId,
                                 newsDetailUiState.newsId,
                             ) {
-                                resolveListDetailTarget(
-                                    availableIds = newsListUiState.news.map { it.id },
-                                    selectedId = selectedNewsId,
-                                    loadedDetailId = newsDetailUiState.newsId,
-                                )?.let { targetId ->
-                                    onExpandedNewsClick(targetId)
+                                if (
+                                    shouldCloseListDetailSelection(
+                                        hasLoaded = newsListUiState.hasLoaded,
+                                        availableIds = availableNewsIds,
+                                        selectedId = selectedNewsId,
+                                    )
+                                ) {
+                                    onExpandedNewsClose()
+                                } else {
+                                    resolveListDetailTarget(
+                                        availableIds = availableNewsIds,
+                                        selectedId = selectedNewsId,
+                                        loadedDetailId = newsDetailUiState.newsId,
+                                    )?.let(onExpandedNewsLoad)
                                 }
                             }
                             ExpandedNewsBrowser(
                                 listUiState = newsListUiState,
-                                detailUiState = newsDetailUiState,
-                                onListRetry = onNewsVisible,
-                                onNewsClick = onExpandedNewsClick,
+                                detailUiState = newsDetailUiState.takeIf { hasSelectedNews },
+                                onListRetry = onNewsRefresh,
+                                onNewsClick = onExpandedNewsSelect,
                                 onDetailRetry = {
                                     selectedNewsId?.let(onExpandedNewsRetry)
                                 },
+                                onCloseDetail = onExpandedNewsClose,
                             )
                         } else {
                             NewsListScreen(
                                 uiState = newsListUiState,
-                                onRetry = onNewsVisible,
+                                onRetry = onNewsRefresh,
                                 onNewsClick = onNewsClick,
                             )
                         }
@@ -841,9 +877,15 @@ internal fun resolveListDetailTarget(
     selectedId: Int?,
     loadedDetailId: Int?,
 ): Int? {
-    val targetId = selectedId?.takeIf(availableIds::contains) ?: availableIds.firstOrNull()
-    return targetId?.takeIf { selectedId != it || loadedDetailId != it }
+    val targetId = selectedId?.takeIf(availableIds::contains)
+    return targetId?.takeIf { loadedDetailId != it }
 }
+
+internal fun shouldCloseListDetailSelection(
+    hasLoaded: Boolean,
+    availableIds: List<Int>,
+    selectedId: Int?,
+): Boolean = hasLoaded && selectedId != null && selectedId !in availableIds
 
 @Preview(name = "Compact phone", widthDp = 360, heightDp = 800, showBackground = true)
 @Preview(name = "Expanded tablet", widthDp = 1280, heightDp = 800, showBackground = true)

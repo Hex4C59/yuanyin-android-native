@@ -69,10 +69,12 @@ import com.yuanyin.children.profile.ui.SexEditScreen
 import com.yuanyin.children.settings.ui.AboutScreen
 import com.yuanyin.children.settings.ui.SettingsScreen
 import com.yuanyin.children.settings.ui.SettingsUiState
+import com.yuanyin.children.ui.YuanyinLayout
 import com.yuanyin.children.ui.YuanyinMainShell
 import com.yuanyin.children.ui.theme.YuanyinTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -705,7 +707,34 @@ class YuanyinAppTest {
     }
 
     @Test
+    fun expandedCourseBrowserStartsWithOnlyTheFullWidthList() {
+        var selectedCourseId: Int? = null
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                ExpandedCourseBrowser(
+                    listUiState =
+                        CourseListUiState(
+                            hasLoaded = true,
+                            courses = listOf(CourseSummary(2001, "待选课程", "", 0.0, 3)),
+                        ),
+                    detailUiState = null,
+                    onListRetry = {},
+                    onCourseClick = { selectedCourseId = it },
+                    onDetailRetry = {},
+                    onCloseDetail = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("找课程").assertIsDisplayed()
+        composeRule.onNodeWithText("课程详情").assertDoesNotExist()
+        composeRule.onNodeWithText("待选课程").performClick()
+        assertEquals(2001, selectedCourseId)
+    }
+
+    @Test
     fun expandedCourseBrowserKeepsListAndDetailVisible() {
+        var closeClicks = 0
         composeRule.activity.setContent {
             YuanyinTheme {
                 ExpandedCourseBrowser(
@@ -722,6 +751,7 @@ class YuanyinAppTest {
                     onListRetry = {},
                     onCourseClick = {},
                     onDetailRetry = {},
+                    onCloseDetail = { closeClicks += 1 },
                 )
             }
         }
@@ -730,10 +760,38 @@ class YuanyinAppTest {
         composeRule.onNodeWithText("课程详情").assertIsDisplayed()
         composeRule.onAllNodesWithText("双栏课程").assertCountEquals(2)
         composeRule.onNodeWithContentDescription("返回").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("关闭课程详情").performClick()
+        assertEquals(1, closeClicks)
+    }
+
+    @Test
+    fun expandedNewsBrowserStartsWithOnlyTheFullWidthList() {
+        var selectedNewsId: Int? = null
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                ExpandedNewsBrowser(
+                    listUiState =
+                        NewsListUiState(
+                            hasLoaded = true,
+                            news = listOf(NewsSummary(7, "待选资讯", "摘要", "2024", "")),
+                        ),
+                    detailUiState = null,
+                    onListRetry = {},
+                    onNewsClick = { selectedNewsId = it },
+                    onDetailRetry = {},
+                    onCloseDetail = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("待选资讯", substring = true).assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("资讯详情").assertDoesNotExist()
+        assertEquals(7, selectedNewsId)
     }
 
     @Test
     fun expandedNewsBrowserKeepsListDetailAndHelpVisible() {
+        var closeClicks = 0
         composeRule.activity.setContent {
             YuanyinTheme {
                 ExpandedNewsBrowser(
@@ -750,6 +808,7 @@ class YuanyinAppTest {
                     onListRetry = {},
                     onNewsClick = {},
                     onDetailRetry = {},
+                    onCloseDetail = { closeClicks += 1 },
                 )
             }
         }
@@ -759,6 +818,86 @@ class YuanyinAppTest {
         composeRule.onNodeWithContentDescription("帮助").performClick()
         composeRule.onNodeWithText("联系人：张嘉玲").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("返回").assertDoesNotExist()
+        composeRule.onNodeWithText("关闭").performClick()
+        composeRule.onNodeWithContentDescription("关闭资讯详情").performClick()
+        assertEquals(1, closeClicks)
+    }
+
+    @Test
+    fun expandedMainShellRequestsDetailsOnlyAfterExplicitSelection() {
+        val widthDp =
+            composeRule.activity.resources.displayMetrics.run {
+                widthPixels / density
+            }
+        assumeTrue("Requires an Expanded list-detail window", widthDp >= YuanyinLayout.listDetailMinWidth.value)
+        val courseRequests = mutableListOf<Int>()
+        val newsRequests = mutableListOf<Int>()
+        var courseRefreshes = 0
+        var newsRefreshes = 0
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                YuanyinMainShell(
+                    courseListUiState =
+                        CourseListUiState(
+                            hasLoaded = true,
+                            courses =
+                                listOf(
+                                    CourseSummary(2001, "课程一", "", 0.0, 1),
+                                    CourseSummary(2002, "课程二", "", 0.0, 1),
+                                ),
+                        ),
+                    courseDetailUiState = CourseDetailUiState(),
+                    onCoursesRefresh = { courseRefreshes += 1 },
+                    onExpandedCourseClick = courseRequests::add,
+                    newsListUiState =
+                        NewsListUiState(
+                            hasLoaded = true,
+                            news =
+                                listOf(
+                                    NewsSummary(7, "资讯一", "摘要", "2024", ""),
+                                    NewsSummary(8, "资讯二", "摘要", "2024", ""),
+                                ),
+                        ),
+                    newsDetailUiState = NewsDetailUiState(),
+                    onNewsRefresh = { newsRefreshes += 1 },
+                    onExpandedNewsClick = newsRequests::add,
+                )
+            }
+        }
+
+        composeRule.onAllNodes(hasText("课程") and hasClickAction())[0].performClick()
+        composeRule.waitForIdle()
+        assertEquals(emptyList<Int>(), courseRequests)
+        composeRule.onNodeWithText("课程详情").assertDoesNotExist()
+        captureRootEvidence("p3.6-course-list-tablet.png")
+        composeRule.onNodeWithContentDescription("刷新课程").performClick()
+        assertEquals(1, courseRefreshes)
+        composeRule.onNodeWithText("课程一").performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf(2001), courseRequests)
+        composeRule.onNodeWithText("课程详情").assertIsDisplayed()
+        composeRule.onNodeWithText("课程二").performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf(2001, 2002), courseRequests)
+        composeRule.onNodeWithContentDescription("关闭课程详情").performClick()
+        composeRule.onNodeWithText("课程详情").assertDoesNotExist()
+
+        composeRule.onAllNodes(hasText("资讯") and hasClickAction())[0].performClick()
+        composeRule.waitForIdle()
+        assertEquals(emptyList<Int>(), newsRequests)
+        composeRule.onNodeWithText("资讯详情").assertDoesNotExist()
+        captureRootEvidence("p3.6-news-list-tablet.png")
+        composeRule.onNodeWithContentDescription("刷新资讯").performClick()
+        assertEquals(1, newsRefreshes)
+        composeRule.onNodeWithText("资讯一", substring = true).performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf(7), newsRequests)
+        composeRule.onNodeWithText("资讯详情").assertIsDisplayed()
+        composeRule.onNodeWithText("资讯二", substring = true).performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf(7, 8), newsRequests)
+        composeRule.onNodeWithContentDescription("关闭资讯详情").performClick()
+        composeRule.onNodeWithText("资讯详情").assertDoesNotExist()
     }
 
     @Test
@@ -936,6 +1075,21 @@ class YuanyinAppTest {
                     onSignIn = {},
                 )
             }
+        }
+    }
+
+    private fun captureRootEvidence(fileName: String) {
+        val evidenceFile =
+            File(
+                InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null),
+                fileName,
+            )
+        FileOutputStream(evidenceFile).use { stream ->
+            composeRule
+                .onRoot()
+                .captureToImage()
+                .asAndroidBitmap()
+                .compress(Bitmap.CompressFormat.PNG, 100, stream)
         }
     }
 

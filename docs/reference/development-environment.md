@@ -78,6 +78,8 @@ P2.1 使用当前Widget的 `POST user/passSignIn` 契约，表单字段为 `uid`
 
 2026-07-12 P3.4在 `yuanyin_phone_api35` 和 `yuanyin_tablet_api35` 各执行19个Compose仪器测试、0失败。手机Compact保持底部导航和全屏详情；平板竖屏Medium使用导航轨与三列课程网格；平板横屏Expanded使用导航轨与课程/资讯列表-详情双栏，旋转后恢复选中课程。专用平板AVD启用freeform测试开关后，同一任务从388dp扩到1150dp保持当前入口和会话。公开截图位于 `evidence/p3/p3.4-*.png`。
 
+2026-07-13 P3.5在华为`MRO-W00`验证五入口底部锚点。全量仪器测试50项中48项通过、2项需要私有真实训练配置而跳过；专用导航测试在物理横屏、物理竖屏、873x1840像素约388dp Compact和2588x1840像素约1150dp Expanded四种窗口均通过，逐项验证点击、选中、图标标签、同排/同列和底部距离。设备窗口覆盖、旋转、测试包均已恢复，主Debug应用重新安装并启动；公开截图`evidence/p3/p3.5-navigation-tablet.png`的SHA-256为`6F64CD651FB937B7197961FAEA549DEE32663894DB4D5FE57D78D528D8B20B4E`。
+
 P3.4性能数据仅作为Debug模拟器后续回归基线：手机AVD强制 `-gpu host` 后使用NVIDIA OpenGL ES翻译器，5次含Keystore会话校验的冷启动WaitTime为1814、1433、1426、1407、1459ms，平均1507.8ms；缓存稳定后7次1秒ADB课程列表滑动共533帧，jank 16帧/3.00%，50/90/95/99分位17/18/19/26ms，Missed Vsync 0。SwiftShader下31.85% jank的结果已判定为无效环境噪声，不作为应用基线；模拟器结果不替代P8真机性能验收。
 
 2026-07-12 P4.2a在 `yuanyin_phone_api35` 执行21个Compose仪器测试、0失败。真实合成账号通过原生页面更新昵称、性别和言语障碍类型，Repository在每次POST成功后GET回读服务端最终状态；验收后已恢复合成资料基线。公开截图位于 `evidence/p4/p4.2a-*.png`，私有凭据和设备层级继续只保存在 `evidence/private/`。

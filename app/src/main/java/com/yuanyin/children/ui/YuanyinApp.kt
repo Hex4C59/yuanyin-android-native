@@ -23,6 +23,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.adaptive.navigationsuite.ExperimentalMaterial3AdaptiveNavigationSuiteApi
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -440,6 +442,7 @@ private fun AuthenticatedApp(
     }
 }
 
+@OptIn(ExperimentalMaterial3AdaptiveNavigationSuiteApi::class)
 @Composable
 fun YuanyinMainShell(
     userMode: UserMode = UserMode.Elder,
@@ -491,9 +494,9 @@ fun YuanyinMainShell(
     var selectedNewsId by rememberSaveable { mutableStateOf<Int?>(null) }
 
     NavigationSuiteScaffold(
-        navigationSuiteItems = {
+        navigationItems = {
             TopLevelDestination.entries.forEach { destination ->
-                item(
+                NavigationSuiteItem(
                     selected = selectedDestination == destination,
                     onClick = { selectedDestination = destination },
                     icon = {
@@ -506,6 +509,7 @@ fun YuanyinMainShell(
                 )
             }
         },
+        navigationItemVerticalArrangement = Arrangement.Bottom,
     ) {
         DestinationScreen(
             destination = selectedDestination,

@@ -3,19 +3,24 @@ package com.yuanyin.children
 import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.activity.compose.setContent
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.yuanyin.children.auth.model.UserMode
 import com.yuanyin.children.auth.ui.LoginMessage
 import com.yuanyin.children.auth.ui.LoginScreen
@@ -67,10 +72,12 @@ import com.yuanyin.children.settings.ui.SettingsUiState
 import com.yuanyin.children.ui.YuanyinMainShell
 import com.yuanyin.children.ui.theme.YuanyinTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.io.FileOutputStream
 
 @RunWith(AndroidJUnit4::class)
 class YuanyinAppTest {
@@ -94,6 +101,73 @@ class YuanyinAppTest {
             composeRule.onAllNodes(hasText(label) and hasClickAction())[0].performClick()
             composeRule.onAllNodesWithText(label).assertCountEquals(1)
             composeRule.onNodeWithText(emptyLabel).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun topLevelNavigationAnchorsItsFixedFiveItemGroupAtTheWindowBottom() {
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                YuanyinMainShell()
+            }
+        }
+
+        val labels = listOf("训练", "康复", "课程", "资讯", "我的")
+        val rootBounds = composeRule.onRoot(useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val items =
+            labels.map { label ->
+                composeRule.onAllNodes(hasText(label) and hasClickAction())[0]
+            }
+        val itemBounds = items.map { it.fetchSemanticsNode().boundsInRoot }
+        val isNavigationRail = itemBounds.last().center.y - itemBounds.first().center.y > 1f
+
+        if (isNavigationRail) {
+            val groupHeight = itemBounds.last().bottom - itemBounds.first().top
+            val itemCenterX = itemBounds.first().center.x
+            assertTrue(
+                "Navigation rail items must share one column",
+                itemBounds.all { it.center.x == itemCenterX },
+            )
+            assertTrue(
+                "Navigation rail group must have a stable bounded height",
+                groupHeight < rootBounds.height * 0.65f,
+            )
+            assertTrue(
+                "Navigation rail group must begin in the lower half",
+                itemBounds.first().top >= rootBounds.center.y,
+            )
+            assertTrue(
+                "Navigation rail group must remain close to the bottom",
+                rootBounds.bottom - itemBounds.last().bottom < rootBounds.height * 0.12f,
+            )
+        } else {
+            val itemCenterY = itemBounds.first().center.y
+            assertTrue(
+                "Bottom navigation items must share one row",
+                itemBounds.all { it.center.y == itemCenterY },
+            )
+            assertTrue(
+                "Bottom navigation must stay near the window bottom",
+                itemBounds.first().top >= rootBounds.top + rootBounds.height * 0.75f,
+            )
+        }
+
+        labels.zip(items).forEach { (label, item) ->
+            composeRule.onNodeWithContentDescription(label).assertIsDisplayed()
+            item.performClick().assertIsSelected()
+        }
+
+        val evidenceFile =
+            File(
+                InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null),
+                "p3.5-navigation-tablet.png",
+            )
+        FileOutputStream(evidenceFile).use { stream ->
+            composeRule
+                .onRoot()
+                .captureToImage()
+                .asAndroidBitmap()
+                .compress(Bitmap.CompressFormat.PNG, 100, stream)
         }
     }
 

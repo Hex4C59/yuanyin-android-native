@@ -24,7 +24,7 @@
 | ADR-018 | 2026-07-12 | P1锁定AGP 8.13.2、Gradle 8.13、Kotlin 2.2.21、Compose BOM 2026.06.01和Java 17 | 该组合支持已安装API 36；最新AndroidX的API 37要求与当前SDK不兼容 | VERIFIED |
 | ADR-019 | 2026-07-12 | 工程先保持单一 `:app` 模块，出现第二个真实依赖边界前不拆空壳模块 | 当前只有工程底座；先用构建和纵向切片验证边界，DI在P1.4数据层落地时选择 | VERIFIED |
 | ADR-020 | 2026-07-12 | 使用Debug、Staging、Release三个构建类型，后端地址只允许精确内网值 | `.debug`和`.test`支持并存；正式包名留给本地交付；配置阶段拒绝公网或错误地址 | VERIFIED |
-| ADR-021 | 2026-07-12 | 顶层壳使用Material 3 Navigation Suite自动选择底部导航或导航轨 | 由窗口尺寸驱动手机/平板布局，避免设备型号分支并保留统一五入口状态 | VERIFIED |
+| ADR-021 | 2026-07-12 | 顶层壳使用Material 3 Navigation Suite按窗口自动选择底部导航或导航轨；底部栏保持标准横向排列，导航轨的固定五入口纵向组使用`Arrangement.Bottom`贴近底部 | 由窗口尺寸驱动手机/平板布局，避免设备型号和像素分支并保留统一五入口状态；旧版平板功能区位于左下，默认轨道顶对齐不符合视觉基线 | VERIFIED |
 | ADR-022 | 2026-07-12 | P1网络层使用Retrofit 3.0、OkHttp 4.12和kotlinx.serialization 1.9，依赖由手工AppContainer组合 | 成熟库覆盖HTTP、Cookie和契约测试；当前单模块无需引入Hilt/KSP，出现真实复杂依赖图时再评估 | VERIFIED |
 | ADR-023 | 2026-07-12 | P1质量门禁使用ktlint、Android Lint、三变体单测、Compose模拟器测试和Gradle SHA-256依赖校验元数据 | 本地Git工作流需要可重复、严格且不依赖远程CI的验证入口 | VERIFIED |
 | ADR-024 | 2026-07-12 | 原生实现以当前真实Widget的页面、资源、文案、交互和用户结果为复刻基线 | 用户目标是尽可能复刻旧项目；技术栈重写不等于产品重新设计，平台适配偏差必须有证据 | VERIFIED |

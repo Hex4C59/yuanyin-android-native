@@ -110,6 +110,10 @@ Widget事实：
 
 该设备系统镜像不提供 `screenrecord`，因此P0采用私有截图、启动时间和内存数据作为验收证据。遍历五个入口后的TOTAL PSS为301,090 KB、TOTAL RSS为490,860 KB，作为旧Web运行时长流程内存参考，不作为原生实现目标值。
 
+旧客户端对应的云编译APK位于当前Widget的 `.build/cloud/downloads/yuanyin-loader-20260711-142149-4be9552-8b9ea892f562.apk`，大小与上述真机包一致，SHA-256为 `4860AEF28E02C36D331B48D1C867AC927B647EABE6DF32B9F8AA5F85FC4D1209`。直接读取APK内 `assets/uzmap/module.json` 得到19个实际打包模块：`qiniuUpfile`、`UIActionSelector`、`imageCrop`、`audioStreamer`、`aliPayPlus`、`dialogBox`、`smsVerification`、`wxPayPlus`、`mam`、`ajpush`、`ajpusheas`、`wxPlus`、`NVTabBar`、`MNPopups`、`mediaCollector`、`fs`、`libdetecttone`、`hcopyCustom`、`audioRecorder`。
+
+APK的arm64-v8a和armeabi目录各含 `libhello-jni.so`、`libjcore420.so`、`libmp3lame.so`、`libmyJNI.so`、`libsec.so`，分别对应PLP、极光推送/安全组件、旧录音MP3转换和语音检测等能力。实际源码调用与替换结论见 `docs/FEATURES.md`：仅被打包或由模块伴生、但当前源码无调用的模块不自动成为迁移需求；短信、微信、支付、推送和在线升级继续按既定范围排除。
+
 ## P0.5 语音黄金样本
 
 现有固定输入：归档 `libdetecttone/assets/test.pcm`，262,400字节，SHA-256 `42f7e78e24db42c9e15a4a548564de8cba3fc9c51574327c17291b74e83f6578`。旧Java包装器按16 kHz、单声道、16位PCM处理，先按16位样本交换字节序，再封装WAV。

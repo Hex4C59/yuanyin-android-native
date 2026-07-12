@@ -53,6 +53,24 @@ P5.4a在Android 12/API 31无窗口模拟器完成最低系统安装、29项仪�
 4. 固定SVM模型版本和哈希。
 5. 与旧Loader逐样本比较，再批准误差阈值。
 
+### P6.1纯C++核心
+
+P6.1从归档 `libdetecttone/android-module-source` 迁入Praat衍生音频、Pitch、SVM和业务编排源码，排除绑定旧Java类名的JNI入口与历史预编译 `.so`。工程固定NDK `28.2.13676358`、CMake 3.22.1和C++17，构建 `yuanyin_audio_core` 共享库及仅供验证的 `yuanyin_audio_core_probe`；Release只包装arm64-v8a，Debug/Staging额外包装x86_64。
+
+归档Android源码并非最终发布行为：其 `GetEnergy` 对整段音频求均方值，只得到 `68.7164701128725`；旧ARM64发布库在符号地址 `0x2a898` 的指令实际按有声音高帧遍历 `i*60+1` 起的249个样本、保留全局最大平方值，再计算 `10*log10(max/400*10^12)`。历史本地测试源码保留了同一窗口算法草稿。迁移实现以发布库指令和固定样本为准，并增加数组边界、空指针、文件错误、内存释放和SVM失败返回保护。
+
+固定样本验证结果：静音 `1`、音高 `135.14011716294561`、音长 `7.5499999999999998`、音强 `84.900958805336174`、声调 `1`；输入PCM和生成WAV哈希分别为 `42f7e78e24db42c9e15a4a548564de8cba3fc9c51574327c17291b74e83f6578` 与 `5df387fb5f1fcb907a6e5e88da33f04c96b5cb87dcec8754f184b7cbad149e16`。缺失文件返回 `-1019`，损坏WAV返回 `-1003`。声调范围与模型哈希分别为 `d78ddc8927c5a8ba8472df900faf6dfb093e186da9f88a9950994fb62991fb1a`、`df67fbb323dfc8b87fc8fc066e05a94e270f4c498bf8935d9da8a6964bc0fbc9`。
+
+复现命令：
+
+```powershell
+.\tools\audio\Invoke-NativeAudioCoreProbe.ps1 -Serial emulator-5554
+```
+
+该脚本零警告构建arm64-v8a/x86_64、检查所有ELF LOAD段至少 `0x4000` 对齐、在设备ABI上运行黄金与异常探针并清理设备临时文件。2026-07-12在API 35 x86_64的4 KB与16 KB模拟器均通过；P6.4仍须覆盖JNI、PLP和ARM64真机路径。SVM代码仍含全局工作状态，P6.2必须在Kotlin网关串行调用，不允许并发进入Native核心。
+
+Praat衍生文件保留GPL-2.0-or-later版权头。P6.1只证明技术迁移，任何APK分发前仍须关闭R-015许可合规风险。
+
 ## `hcopyCustom`本地重写
 
 采用客户端本地新实现生成PLP，不封装旧无源码 `libhello-jni.so`，也不新增后端PLP服务。P6先冻结旧包装器的WAV转换、`config-plp`、输出格式和错误行为，再用可维护源码重写；P6.5必须通过完整黄金矩阵并批准误差阈值。在验证完成前该功能保持 `NOT_STARTED` 或 `IN_PROGRESS`，不得因能生成文件就标记 `VERIFIED`。

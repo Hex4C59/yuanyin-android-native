@@ -18,15 +18,15 @@
 | 密码修改 | 短信验证码后调用 `forgetPassword` | 当前不提供 | VERIFIED | Widget没有当前密码换新密码契约；短信已由ADR-017排除，不复制依赖短信供应商的重置页 |
 | 音频播放 | `audioStreamer` | Media3/音频焦点 | IN_PROGRESS | P5.3平台实现及P5.4a Android 12模拟器通过：本地PCM/WAV、内网MP3/WAV、暂停/继续/seek/停止、焦点中断、退后台暂停、64 MiB远端缓存、离线复播和清缓存均有证据；P5.4b仍需目标真机输出、耳机、锁屏和来电验收 |
 | PCM录音 | `audioRecorder` | AudioRecord | IN_PROGRESS | API35和P5.4a Android 12模拟器均生成10秒/320000字节PCM；P5.4b仍需Android 12/当前版本真机验证真实麦克风、文件内容与硬件中断 |
-| 静音检测 | `libdetecttone.isSilence` | NDK实现 | NOT_STARTED | 单一样本已固定，完整黄金矩阵缺失 |
-| 音高 | `ShowVoicePitch` | NDK实现 | NOT_STARTED | 单一样本已固定，完整黄金矩阵缺失 |
-| 音长 | `ShowToneDuration` | NDK实现 | NOT_STARTED | 单一样本已固定，完整黄金矩阵缺失 |
-| 音强 | `ShowVoiceStrength` | NDK实现 | NOT_STARTED | 单一样本已固定，完整黄金矩阵缺失 |
-| 声调 | `ShowTone` | NDK+模型 | NOT_STARTED | 单一样本与模型哈希已固定，四声样本缺失 |
+| 静音检测 | `libdetecttone.isSilence` | NDK实现 | NOT_STARTED | P6.1纯C++核心单一样本已等价；等待P6.2 JNI和P6.5完整矩阵 |
+| 音高 | `ShowVoicePitch` | NDK实现 | NOT_STARTED | P6.1纯C++核心单一样本已等价；等待P6.2 JNI和P6.5完整矩阵 |
+| 音长 | `ShowToneDuration` | NDK实现 | NOT_STARTED | P6.1纯C++核心单一样本已等价；等待P6.2 JNI和P6.5完整矩阵 |
+| 音强 | `ShowVoiceStrength` | NDK实现 | NOT_STARTED | P6.1按旧ARM64发布二进制恢复最大窗能量算法并单样本等价；等待P6.2/P6.5 |
+| 声调 | `ShowTone` | NDK+模型 | NOT_STARTED | P6.1纯C++核心和模型单样本已等价；等待P6.2 JNI和P6.5四声矩阵 |
 | PLP | `hcopyCustom` | 本地重写PLP生成 | NOT_STARTED | P6.5与旧Loader黄金对比 |
 | 训练模板 | 动态 `stageEnName` | 显式模板注册表 | NOT_STARTED | 逐模板验收 |
 | 评估模板 | 动态模板 | 显式模板注册表 | NOT_STARTED | 逐模板验收 |
-| 元音康复 | a/o/e/i/u/v | 原生媒体+录音+AI结果 | NOT_STARTED | 等待态与失败恢复 |
+| 元音康复 | a/o/e/i/u/v | 原生媒体+录音+AI结果 | NOT_STARTED | 旧流程调用 `covertToMp3` 却写入 `.wav` 路径；P7.5先冻结AI上传格式，再实现必要转码、等待态与失败恢复 |
 | 头像裁剪 | `imageCrop`+旧七牛模块/本地路径 | Photo Picker+裁剪+安全上传 | BLOCKED | Java后端无上传代理或短期token，只接受最终URL；禁止复制旧Secret或把本地路径写入服务端 |
 | 城市选择 | `UIActionSelector` | 原生分级选择器 | VERIFIED | Widget三级JSON原样复用且哈希一致；原生三列联动、初值定位、错误重试、横竖屏和真实保存通过；不申请位置权限 |
 | 七牛上传 | 客户端含密钥 | 后端短期token | BLOCKED | 远程后端无短期token端点，暴露密钥尚未轮换 |
@@ -34,3 +34,31 @@
 新增功能前先在本表登记；删除旧功能需要产品决策记录。
 
 当前明确不迁移：短信登录/注册/找回密码、微信登录、课程购买与支付、推送、在线升级、公网访问和应用商店发布。它们不参与当前完成状态；只有用户明确变更范围后，才能重新加入本表和路线图。
+
+## YonStudio插件替换矩阵
+
+2026-07-12直接解析版本码17的旧云编译APK `assets/uzmap/module.json`，确认实际打包19个模块；APK SHA-256为 `4860AEF28E02C36D331B48D1C867AC927B647EABE6DF32B9F8AA5F85FC4D1209`。模块存在只证明被打包，不证明当前业务仍需其全部能力。
+
+| APK模块 | Widget使用事实 | 当前原生处理 | 是否需要当前范围实现 |
+|---|---|---|---|
+| `qiniuUpfile` | 头像和部分训练直传 | 改为后端代理或短期凭证，禁止客户端Secret | 条件：P4.1/P7安全上传，当前BLOCKED |
+| `UIActionSelector` | 生日/地域选择 | 原生三列分级选择器 | 是，已VERIFIED |
+| `imageCrop` | 头像裁剪 | Photo Picker/系统拍摄入口加原生裁剪 | 条件：随P4.1安全上传恢复 |
+| `audioStreamer` | 训练、评估和康复播放 | Media3、音频焦点和受控缓存 | 是，P5.3已实现，P5.4b待真机 |
+| `aliPayPlus` | 当前源码无调用 | 不迁移 | 否，支付已排除 |
+| `dialogBox` | 训练/评估提示框 | Compose对话框 | 是，按P7页面逐切片实现，不引入插件 |
+| `smsVerification` | 短信登录、注册、找回和资料修改 | 不迁移 | 否，短信已排除 |
+| `wxPayPlus` | 课程支付页 | 不迁移 | 否，支付已排除 |
+| `mam` | 在线检查/下载/安装更新 | 不迁移 | 否，在线升级和渠道发布已排除 |
+| `ajpush` | 启动初始化和推送事件 | 不迁移 | 否，推送已排除 |
+| `ajpusheas` | `ajpush`伴生生命周期模块 | 随推送一起排除 | 否 |
+| `wxPlus` | 微信登录 | 不迁移 | 否，微信已排除 |
+| `NVTabBar` | 流畅度评估页签 | Compose页签/分段控件 | 是，P7.4按页面行为实现 |
+| `MNPopups` | 当前源码无调用 | 不迁移 | 否，无使用证据 |
+| `mediaCollector` | 当前源码无模块调用 | 头像需要时使用系统Photo Picker/相机Intent | 否；P4.1只迁移已证实的头像结果 |
+| `fs` | 模型、录音和临时文件 | 应用私有存储与受控文件仓库 | 是，P5已建立，P6/P7继续复用 |
+| `libdetecttone` | 静音、音高、音长、音强和声调 | NDK r28纯C++加窄JNI | 是，P6.1已VERIFIED，P6.2/P6.5继续 |
+| `hcopyCustom` | PLP特征生成 | 本地可维护源码重写 | 是，P6.3/P6.5 |
+| `audioRecorder` | PCM录音及元音康复转码 | AudioRecord；必要转码由P7.5契约决定 | 是，P5平台已实现；P5.4b/P7.5继续 |
+
+源码中 `downloadManager`、`ipAddress`、`phoneInfo`、`UIBarChart` 只出现在注释，旧APK模块清单也没有登记，不能列为迁移需求。APICloud窗口、网络、文件、日期选择、图片选择等运行时API按Navigation Compose、Retrofit、应用私有存储和Android系统契约迁移，不复刻APICloud容器。

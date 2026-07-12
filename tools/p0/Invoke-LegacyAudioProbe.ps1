@@ -2,6 +2,8 @@
 param(
     [Parameter(Mandatory = $true)]
     [string]$Serial,
+    [ValidateSet('arm64-v8a', 'x86_64')]
+    [string]$Abi = 'arm64-v8a',
     [string]$WidgetRoot = 'D:\Users\hex4c59\Projects\Python\frontend\widget',
     [string]$AndroidSdk = 'D:\APP\code\Android\Sdk'
 )
@@ -43,8 +45,8 @@ try {
 
     $pushes = @(
         @((Join-Path $build 'probe.jar'), "$remote/probe.jar"),
-        @((Join-Path $detect 'jni\arm64-v8a\libmyJNI.so'), "$remote/libmyJNI.so"),
-        @((Join-Path $hcopy 'jni\arm64-v8a\libhello-jni.so'), "$remote/libhello-jni.so"),
+        @((Join-Path $detect "jni\$Abi\libmyJNI.so"), "$remote/libmyJNI.so"),
+        @((Join-Path $hcopy "jni\$Abi\libhello-jni.so"), "$remote/libhello-jni.so"),
         @((Join-Path $detect 'assets\test.pcm'), "$remote/test.pcm"),
         @((Join-Path $hcopy 'assets\config-plp'), "$remote/config-plp")
     )

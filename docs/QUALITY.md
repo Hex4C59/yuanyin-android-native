@@ -67,7 +67,7 @@ P0 先测旧客户端，P1 后批准阈值。至少采集：
 
 - 正式 `applicationId` 保留 `com.yuanyin.children`；Debug增加 `.debug` 后缀，与旧客户端并存。
 - Release APK只打包 `arm64-v8a`；Debug/Staging可额外打包 `x86_64` 供模拟器验证，禁止重新引入32位ABI。
-- `qualityGate` 必须核验三变体SDK、允许的ABI集合和16 KB APK对齐；新增Native库后还必须在P6检查ELF LOAD段并在16 KB设备运行。
+- `qualityGate` 必须核验三变体SDK、允许的ABI集合、16 KB APK对齐，以及实际APK中完整Native库白名单、ELF64机器类型、动态依赖和每个LOAD段至少0x4000对齐；新增Native库必须先更新清单并在16 KB设备运行。
 - 原签名私钥未找到，同包名本地APK不能覆盖安装旧客户端；当前验收不包含覆盖升级。
 - 本地产物关闭无关调试入口和敏感日志，按构建类型归档必要的混淆映射与Native符号。
 - 使用JNI/NDK时，Native debug symbols必须能对应具体本地构建版本。

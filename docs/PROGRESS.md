@@ -5,7 +5,7 @@
 ## 当前状态
 
 - 当前阶段：P6 语音算法与JNI；P4资料与设置写操作已全部关闭。
-- 当前任务：P6.4 收口NDK r28、双ABI、ARM64和16 KB原生兼容；P5.4b2等待目标手机和外部音频中断场景。
+- 当前任务：P6.5 补齐静音、噪声、音高、音长、音强、四声、六元音与异常文件完整黄金矩阵；P5.4b2等待目标手机和外部音频中断场景。
 - 总体状态：`IN_PROGRESS`。
 - Android工程：P1工程底座、P2认证与用户会话、P3原生主壳与只读业务、P4资料编辑与设置已完成。
 - 当前阻塞：P5.4b2缺少Android 12与当前版本目标手机、耳机和来电场景；不阻塞固定黄金文件驱动的P6。训练上传仍由P7单独建立安全路径；完整语音矩阵在P6关闭。
@@ -63,10 +63,11 @@
 | 2026-07-12 | P6.1 | 迁移 `libdetecttone` 纯C++核心，以旧ARM64发布行为修正音强版本漂移，完成双ABI/16 KB ELF构建和单样本五项等价 | `app/src/main/cpp/`、`tools/audio/Invoke-NativeAudioCoreProbe.ps1`、ADR-038 |
 | 2026-07-12 | P6.2 | 建立五项动态注册JNI窄接口、结构化Kotlin网关、串行化、模型哈希提取和受控错误清理；4 KB/16 KB模拟器真实调用通过 | `core/audio/analysis/`、`NativeVoiceAnalyzerInstrumentedTest`、ADR-039 |
 | 2026-07-12 | P6.3 | 以纯Kotlin重写固定HTK兼容PLP编码器，建立旧ARM64逐帧黄金门禁和私有输出生命周期 | 三变体各117项JVM测试、平板34项仪器测试、16 KB模拟器3项PLP/JNI测试；830x14 RMSE 6.36e-5、最大偏差6.21e-4 |
+| 2026-07-12 | P6.4 | 建立最终APK完整原生库白名单、ELF64机器/依赖/0x4000对齐门禁并关闭双ABI运行证据 | `verifyNativeLibraries`纳入qualityGate；三变体共15个ABI库条目通过，ARM64平板Native探针与x86_64/16 KB JNI通过 |
 
 ## 下一步（严格顺序）
 
-1. P6.4收口全部原生库的NDK r28、双ABI、ARM64和16 KB兼容证据。
+1. P6.5补齐完整语音与PLP黄金样本矩阵并批准逐算法误差阈值。
 2. 获得目标手机、耳机与可控来电场景后恢复P5.4b2外部音频验收。
 3. P6完成后进入P7，并在训练上传切片中复用P4.1的服务端安全原则。
 
@@ -633,5 +634,20 @@
 风险：R-001显著降低但在P6.5前继续IN_PROGRESS；PLP无新增Native库，R-002由P6.4收口既有NDK库
 未完成：P6.4完整原生兼容清单、P6.5完整黄金矩阵、P5.4b2外部音频场景和P7业务接入
 下一步：执行P6.4
+提交：见包含本记录的本地Git提交
+```
+
+```text
+日期：2026-07-12
+任务：P6.4
+修改：从最终Debug/Staging/Release APK枚举全部.so，确认AndroidX graphics-path 1.0.1和两项自有audio库；新增Test-NativeLibraries.ps1，逐变体强制精确库名/ABI集合、ELF64机器类型、动态依赖白名单、所有LOAD段至少0x4000对齐并拒绝旧库名；新增verifyNativeLibraries并接入qualityGate
+验证：qualityGate 174任务通过，verifyAndroidCompatibility继续确认SDK/ABI/ZIP 16 KB对齐；verifyNativeLibraries对Debug/Staging各6个、Release 3个，共15个最终APK条目通过；自有库固定NDK 28.2.13676358，华为Android 12 ARM64/4 KB独立Native探针五项旧值、异常-1019/-1003和WAV哈希通过；P6.3同轮API35 x86_64/16 KB JNI两项通过
+清理：APK审计只解压到带随机ID的系统临时目录并在finally校验前缀后删除；ARM64探针设备目录由finally删除；临时16 KB模拟器已在P6.3验证后关闭；未加入旧.so、32位ABI、临时ELF或重复报告
+计划偏差：Android Gradle合并Native中间目录包含graphics-path的armeabi-v7a/x86库，但ABI过滤后的最终APK没有32位条目；因此门禁必须检查最终APK而不是错误地把中间目录判为发布产物
+计划调整：采用ADR-042，将原生库清单、机器类型、动态依赖和ELF对齐加入每次qualityGate；P6.4标记VERIFIED并进入P6.5完整黄金矩阵
+决策：当前最终APK只批准AndroidX graphics-path与两项自有audio库；未来新增或更名必须显式修改门禁并补16 KB运行证据
+风险：R-002关闭为VERIFIED；R-005完整黄金矩阵和R-015许可审查继续IN_PROGRESS
+未完成：P6.5完整黄金矩阵、P5.4b2外部音频场景和P7业务接入
+下一步：执行P6.5
 提交：见包含本记录的本地Git提交
 ```

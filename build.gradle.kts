@@ -9,7 +9,21 @@ plugins {
 tasks.register("qualityGate") {
     group = "verification"
     description = "Runs repeatable builds, unit tests, Android Lint, and Kotlin style checks."
-    dependsOn("verifyAndroidCompatibility", ":app:lint", ":app:ktlintCheck")
+    dependsOn("verifyAndroidCompatibility", "verifyNativeLibraries", ":app:lint", ":app:ktlintCheck")
+}
+
+tasks.register<Exec>("verifyNativeLibraries") {
+    group = "verification"
+    description = "Audits the complete native-library set, architecture, dependencies, and ELF alignment."
+    dependsOn("verifyLocal")
+    commandLine(
+        "powershell",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        layout.projectDirectory.file("tools/android/Test-NativeLibraries.ps1").asFile.absolutePath,
+    )
 }
 
 tasks.register<Exec>("verifyAndroidCompatibility") {

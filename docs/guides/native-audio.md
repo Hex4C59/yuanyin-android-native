@@ -67,7 +67,7 @@ P6.1从归档 `libdetecttone/android-module-source` 迁入Praat衍生音频、Pi
 .\tools\audio\Invoke-NativeAudioCoreProbe.ps1 -Serial emulator-5554
 ```
 
-该脚本零警告构建arm64-v8a/x86_64、检查所有ELF LOAD段至少 `0x4000` 对齐、在设备ABI上运行黄金与异常探针并清理设备临时文件。2026-07-12在API 35 x86_64的4 KB与16 KB模拟器均通过；P6.2 JNI随后在两种页大小通过，P6.3又在ARM64/4 KB平板与x86_64/16 KB环境完成PLP/JNI联合验证。P6.4负责汇总完整原生清单和门禁证据。SVM代码仍含全局工作状态，所有入口必须经Kotlin与Native双层串行化，不允许并发进入Native核心。
+该脚本零警告构建arm64-v8a/x86_64、检查所有ELF LOAD段至少 `0x4000` 对齐、在设备ABI上运行黄金与异常探针并清理设备临时文件。2026-07-12在API 35 x86_64的4 KB与16 KB模拟器均通过；P6.2 JNI随后在两种页大小通过，P6.3又在ARM64/4 KB平板与x86_64/16 KB环境完成PLP/JNI联合验证。P6.4新增 `verifyNativeLibraries` 对最终三变体APK逐库检查白名单、ELF64机器、动态依赖和0x4000 LOAD对齐。SVM代码仍含全局工作状态，所有入口必须经Kotlin与Native双层串行化，不允许并发进入Native核心。
 
 Praat衍生文件保留GPL-2.0-or-later版权头。P6.1只证明技术迁移，任何APK分发前仍须关闭R-015许可合规风险。
 

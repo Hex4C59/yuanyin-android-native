@@ -164,3 +164,5 @@ adb -s emulator-5554 shell getconf PAGE_SIZE
 P6.1固定 `ndkVersion=28.2.13676358`、CMake 3.22.1和C++17。`tools/audio/Invoke-NativeAudioCoreProbe.ps1` 会构建arm64-v8a/x86_64、检查新核心ELF LOAD段 `0x4000` 对齐，并按显式ADB串号运行固定黄金样本。2026-07-12在 `emulator-5554` 的API 35/x86_64/4 KB环境和临时 `yuanyin_16k_api35` 的API 35/x86_64/16 KB环境均通过；临时16 KB实例已关闭。AVD位于D盘，手工启动前必须设置 `ANDROID_AVD_HOME=D:\APP\code\Android\Avd`。
 
 2026-07-12 P6.3使用华为 `MRO-W00` ARM64/4 KB平板对旧ARM64 `hcopyCustom` 生成的830x14黄金PLP做逐帧对比，并在同设备完成34项仪器测试；纯Kotlin实现RMSE为6.36e-5、最大绝对偏差6.21e-4。临时启动 `yuanyin_16k_api35` 后，PLP黄金与JNI共3项通过，随后卸载测试包并关闭模拟器。
+
+2026-07-12 P6.4确认最终APK只含 `libandroidx.graphics.path.so`、`libyuanyin_audio_core.so` 和 `libyuanyin_audio_jni.so`。Debug/Staging各含arm64-v8a和x86_64六个条目，Release仅含arm64-v8a三个条目；`verifyNativeLibraries` 对全部15个条目验证ELF64机器、依赖白名单和每个LOAD段至少0x4000对齐。华为平板独立Native探针再次得到五项旧值及受控异常码，设备临时目录自动删除。

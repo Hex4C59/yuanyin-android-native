@@ -181,6 +181,9 @@ fun ProfileDetailScreen(
     uiState: ProfileUiState,
     onBack: () -> Unit,
     onRetry: () -> Unit,
+    onNicknameClick: () -> Unit = {},
+    onSexClick: () -> Unit = {},
+    onBurdenTypeClick: () -> Unit = {},
 ) {
     Scaffold(
         topBar = {
@@ -208,7 +211,13 @@ fun ProfileDetailScreen(
                 when {
                     uiState.isLoading || (uiState.profile == null && uiState.message == null) -> ProfileLoadingState()
                     uiState.message != null -> ProfileMessageState(uiState.message, onRetry)
-                    uiState.profile != null -> ProfileDetailContent(uiState.profile)
+                    uiState.profile != null ->
+                        ProfileDetailContent(
+                            profile = uiState.profile,
+                            onNicknameClick = onNicknameClick,
+                            onSexClick = onSexClick,
+                            onBurdenTypeClick = onBurdenTypeClick,
+                        )
                 }
             }
         }
@@ -216,17 +225,44 @@ fun ProfileDetailScreen(
 }
 
 @Composable
-private fun ProfileDetailContent(profile: UserProfile) {
+private fun ProfileDetailContent(
+    profile: UserProfile,
+    onNicknameClick: () -> Unit,
+    onSexClick: () -> Unit,
+    onBurdenTypeClick: () -> Unit,
+) {
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 18.dp)) {
         Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
             ProfileAvatar(profile, Modifier.size(92.dp))
         }
-        ProfileField("昵称", profile.name)
-        ProfileField("病种", profile.burdenType)
-        ProfileField("性别", profile.sex)
+        EditableProfileField("昵称", profile.name, onNicknameClick)
+        EditableProfileField("病种", profile.burdenType, onBurdenTypeClick)
+        EditableProfileField("性别", profile.sex, onSexClick)
         ProfileField("生日", profile.birthday)
         ProfileField("地域", profile.province)
     }
+}
+
+@Composable
+private fun EditableProfileField(
+    label: String,
+    value: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().height(58.dp).clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        Text(value.ifBlank { "未设置" }, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(
+            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            modifier = Modifier.padding(start = 8.dp),
+            tint = MaterialTheme.colorScheme.outline,
+        )
+    }
+    HorizontalDivider()
 }
 
 @Composable

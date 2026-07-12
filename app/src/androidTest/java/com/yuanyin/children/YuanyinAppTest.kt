@@ -11,6 +11,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yuanyin.children.auth.model.UserMode
 import com.yuanyin.children.auth.ui.LoginMessage
@@ -41,9 +43,14 @@ import com.yuanyin.children.news.ui.NewsListScreen
 import com.yuanyin.children.news.ui.NewsListUiState
 import com.yuanyin.children.news.ui.NewsMessage
 import com.yuanyin.children.profile.model.UserProfile
+import com.yuanyin.children.profile.ui.BurdenTypeEditScreen
+import com.yuanyin.children.profile.ui.NicknameEditScreen
 import com.yuanyin.children.profile.ui.ProfileDetailScreen
+import com.yuanyin.children.profile.ui.ProfileEditMessage
+import com.yuanyin.children.profile.ui.ProfileEditUiState
 import com.yuanyin.children.profile.ui.ProfileHomeScreen
 import com.yuanyin.children.profile.ui.ProfileUiState
+import com.yuanyin.children.profile.ui.SexEditScreen
 import com.yuanyin.children.ui.YuanyinMainShell
 import com.yuanyin.children.ui.theme.YuanyinTheme
 import org.junit.Assert.assertEquals
@@ -357,24 +364,34 @@ class YuanyinAppTest {
     @Test
     fun showsReadOnlyProfileDetailAndBack() {
         var backClicks = 0
+        var nicknameClicks = 0
+        var sexClicks = 0
+        var burdenClicks = 0
         composeRule.activity.setContent {
             YuanyinTheme {
                 ProfileDetailScreen(
                     uiState = ProfileUiState(userId = "1001", profile = sampleProfile()),
                     onBack = { backClicks += 1 },
                     onRetry = {},
+                    onNicknameClick = { nicknameClicks += 1 },
+                    onSexClick = { sexClicks += 1 },
+                    onBurdenTypeClick = { burdenClicks += 1 },
                 )
             }
         }
 
         composeRule.onNodeWithText("个人资料").assertIsDisplayed()
-        composeRule.onNodeWithText("昵称").assertIsDisplayed()
+        composeRule.onNodeWithText("昵称").assertIsDisplayed().performClick()
         composeRule.onNodeWithText("测试儿童").assertIsDisplayed()
-        composeRule.onNodeWithText("病种").assertIsDisplayed()
+        composeRule.onNodeWithText("病种").assertIsDisplayed().performClick()
         composeRule.onNodeWithText("发音障碍").assertIsDisplayed()
         composeRule.onNodeWithText("保存").assertDoesNotExist()
+        composeRule.onNodeWithText("性别").performClick()
         composeRule.onNodeWithContentDescription("返回").performClick()
         assertEquals(1, backClicks)
+        assertEquals(1, nicknameClicks)
+        assertEquals(1, sexClicks)
+        assertEquals(1, burdenClicks)
     }
 
     @Test
@@ -507,6 +524,78 @@ class YuanyinAppTest {
         composeRule.onNodeWithContentDescription("帮助").performClick()
         composeRule.onNodeWithText("联系人：张嘉玲").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("返回").assertDoesNotExist()
+    }
+
+    @Test
+    fun editsNicknameWithValidationAndExplicitActions() {
+        var savedNickname: String? = null
+        var cancelClicks = 0
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                NicknameEditScreen(
+                    initialValue = "旧昵称",
+                    editUiState = ProfileEditUiState(),
+                    onBack = { cancelClicks += 1 },
+                    onSave = { savedNickname = it },
+                    onSaved = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("旧昵称").performTextClearance()
+        composeRule.onNodeWithText("请输入昵称").performTextInput("新昵称")
+        composeRule.onNodeWithText("确认").performClick()
+        assertEquals("新昵称", savedNickname)
+        composeRule.onNodeWithText("取消").performClick()
+        assertEquals(1, cancelClicks)
+
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                NicknameEditScreen(
+                    initialValue = "",
+                    editUiState = ProfileEditUiState(message = ProfileEditMessage.InvalidInput),
+                    onBack = {},
+                    onSave = {},
+                    onSaved = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("昵称应为1-50个字符。").assertIsDisplayed()
+    }
+
+    @Test
+    fun editsSexAndBurdenTypeUsingWidgetChoices() {
+        var savedSex: String? = null
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                SexEditScreen(
+                    initialValue = "男",
+                    editUiState = ProfileEditUiState(),
+                    onBack = {},
+                    onSave = { savedSex = it },
+                    onSaved = {},
+                )
+            }
+        }
+        composeRule.onNodeWithContentDescription("女").performClick()
+        composeRule.onNodeWithText("确认").performClick()
+        assertEquals("f", savedSex)
+
+        var savedBurdenType: String? = null
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                BurdenTypeEditScreen(
+                    initialValue = "无",
+                    editUiState = ProfileEditUiState(),
+                    onBack = {},
+                    onSave = { savedBurdenType = it },
+                    onSaved = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("功能性构音障碍").performClick()
+        composeRule.onNodeWithText("确认").performClick()
+        assertEquals("功能性构音障碍", savedBurdenType)
     }
 
     private fun showLoginScreen(uiState: LoginUiState = LoginUiState(isRestoringSession = false)) {

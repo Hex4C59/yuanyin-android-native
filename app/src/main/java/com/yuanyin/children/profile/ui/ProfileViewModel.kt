@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.yuanyin.children.core.network.AppError
 import com.yuanyin.children.profile.data.ProfileRepository
 import com.yuanyin.children.profile.data.ProfileResult
+import com.yuanyin.children.profile.data.ProfileUpdateResult
 import com.yuanyin.children.profile.model.UserProfile
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,7 +21,21 @@ data class ProfileUiState(
     val message: ProfileMessage? = null,
 )
 
+data class ProfileEditUiState(
+    val isSaving: Boolean = false,
+    val isSaved: Boolean = false,
+    val message: ProfileEditMessage? = null,
+)
+
 enum class ProfileMessage {
+    Offline,
+    Timeout,
+    InvalidResponse,
+    Unexpected,
+}
+
+enum class ProfileEditMessage {
+    InvalidInput,
     Offline,
     Timeout,
     InvalidResponse,
@@ -31,8 +46,11 @@ class ProfileViewModel(
     private val profileRepository: ProfileRepository,
 ) : ViewModel() {
     private val mutableUiState = MutableStateFlow(ProfileUiState())
+    private val mutableEditUiState = MutableStateFlow(ProfileEditUiState())
     private var loadJob: Job? = null
+    private var updateJob: Job? = null
     val uiState: StateFlow<ProfileUiState> = mutableUiState.asStateFlow()
+    val editUiState: StateFlow<ProfileEditUiState> = mutableEditUiState.asStateFlow()
 
     fun loadProfile(
         userId: String,
@@ -55,6 +73,65 @@ class ProfileViewModel(
             }
     }
 
+    fun beginEdit() {
+        if (!mutableEditUiState.value.isSaving) {
+            mutableEditUiState.value = ProfileEditUiState()
+        }
+    }
+
+    fun consumeSavedEdit() {
+        if (mutableEditUiState.value.isSaved) {
+            mutableEditUiState.value = ProfileEditUiState()
+        }
+    }
+
+    fun updateNickname(
+        userId: String,
+        nickname: String,
+    ) {
+        saveProfile { profileRepository.updateNickname(userId, nickname) }
+    }
+
+    fun updateSex(
+        userId: String,
+        sex: String,
+    ) {
+        saveProfile { profileRepository.updateSex(userId, sex) }
+    }
+
+    fun updateBurdenType(
+        userId: String,
+        burdenType: String,
+    ) {
+        saveProfile { profileRepository.updateBurdenType(userId, burdenType) }
+    }
+
+    private fun saveProfile(block: suspend () -> ProfileUpdateResult) {
+        if (mutableEditUiState.value.isSaving) return
+        updateJob?.cancel()
+        mutableEditUiState.value = ProfileEditUiState(isSaving = true)
+        updateJob =
+            viewModelScope.launch {
+                mutableEditUiState.value =
+                    when (val result = block()) {
+                        is ProfileUpdateResult.Success -> {
+                            mutableUiState.value =
+                                ProfileUiState(
+                                    userId = result.profile.id.toString(),
+                                    profile = result.profile,
+                                )
+                            ProfileEditUiState(isSaved = true)
+                        }
+                        ProfileUpdateResult.InvalidInput ->
+                            ProfileEditUiState(message = ProfileEditMessage.InvalidInput)
+                        ProfileUpdateResult.InvalidResponse ->
+                            ProfileEditUiState(message = ProfileEditMessage.InvalidResponse)
+                        is ProfileUpdateResult.Failure ->
+                            ProfileEditUiState(message = result.error.toProfileEditMessage())
+                    }
+            }
+    }
+
     companion object {
         fun factory(profileRepository: ProfileRepository): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
@@ -72,4 +149,14 @@ private fun AppError.toProfileMessage(): ProfileMessage =
         is AppError.Http,
         AppError.Unexpected,
         -> ProfileMessage.Unexpected
+    }
+
+private fun AppError.toProfileEditMessage(): ProfileEditMessage =
+    when (this) {
+        AppError.Offline -> ProfileEditMessage.Offline
+        AppError.Timeout -> ProfileEditMessage.Timeout
+        AppError.InvalidResponse -> ProfileEditMessage.InvalidResponse
+        is AppError.Http,
+        AppError.Unexpected,
+        -> ProfileEditMessage.Unexpected
     }

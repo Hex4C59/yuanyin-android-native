@@ -11,7 +11,7 @@
 | 课程 | 列表/详情/购买 | 课程列表与详情 | VERIFIED | 真实child账号加载56门课程、内网封面和详情成功；Compact全屏详情、Medium三列网格、Expanded双栏与选中项恢复通过；只读展示价格，不迁移购买或支付；`evidence/p3/p3.4-phone-compact-course.png`、`p3.4-tablet-course-list-detail.png`、`p3.4-tablet-portrait-course.png` |
 | 资讯 | 列表/详情/帮助 | 原生列表-详情 | VERIFIED | 真实 `newsID=0` 资讯、7张内网图、长正文、帮助和二维码通过；Compact全屏详情与Expanded列表-详情双栏通过；`evidence/p3/p3.2b-news-detail.png`、`p3.4-tablet-news-list-detail.png` |
 | 个人资料查看 | 查看头像、昵称、病种、性别、生日、地域 | 原生只读资料 | VERIFIED | 真实合成child账号资料GET成功；默认头像原样复用；加载/错误/超时/重试、严格内网头像和只读返回导航有测试；`evidence/p3/p3.3a-profile-home.png`、`p3.3a-profile-detail.png` |
-| 个人资料编辑 | 头像、昵称、病种、性别、生日、地域修改 | 原生资料编辑 | IN_PROGRESS | P4.2a昵称/性别/病种先行，P4.2b生日/城市随后；P4.1头像因缺安全上传端点保持BLOCKED |
+| 个人资料编辑 | 头像、昵称、病种、性别、生日、地域修改 | 原生资料编辑 | IN_PROGRESS | P4.2a昵称/性别/病种已通过真实内网更新、回读和幂等验收，证据见 `evidence/p4/p4.2a-*.png`；P4.2b生日/城市进行中；P4.1头像因缺安全上传端点保持BLOCKED |
 | 学习记录 | 列表与训练入口 | 原生只读记录 | VERIFIED | 真实合成账号 `POST /user/trainingHistory` 返回200空数组并显示“没有记录项”；成功/空/错/超时/重试和字段映射有测试；记录不进入P7训练；`evidence/p3/p3.3b-learning-empty.png` |
 | 评估记录 | 列表与结果 | 原生只读记录 | VERIFIED | 真实合成账号固定模板4返回400 `err_empty_eval_result`并精确映射“没有记录项”；其他400不吞掉，成功字段、分数、旋转恢复有测试；结果图表留P7；`evidence/p3/p3.3b-evaluation-empty.png` |
 | 设置 | 网络/缓存/升级/关于/退出 | 内网、缓存、关于和退出 | IN_PROGRESS | P2.2已在“我的”提供显式退出，真实 `POST /user/logout` 和重启保持退出通过；其余设置属于P4.3，不迁移在线升级 |

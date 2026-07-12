@@ -11,6 +11,21 @@ import java.nio.charset.StandardCharsets
 
 interface ProfileRepository {
     suspend fun getProfile(userId: String): ProfileResult
+
+    suspend fun updateNickname(
+        userId: String,
+        nickname: String,
+    ): ProfileUpdateResult
+
+    suspend fun updateSex(
+        userId: String,
+        sex: String,
+    ): ProfileUpdateResult
+
+    suspend fun updateBurdenType(
+        userId: String,
+        burdenType: String,
+    ): ProfileUpdateResult
 }
 
 sealed interface ProfileResult {
@@ -23,6 +38,20 @@ sealed interface ProfileResult {
     data class Failure(
         val error: AppError,
     ) : ProfileResult
+}
+
+sealed interface ProfileUpdateResult {
+    data class Success(
+        val profile: UserProfile,
+    ) : ProfileUpdateResult
+
+    data object InvalidInput : ProfileUpdateResult
+
+    data object InvalidResponse : ProfileUpdateResult
+
+    data class Failure(
+        val error: AppError,
+    ) : ProfileUpdateResult
 }
 
 class DefaultProfileRepository(
@@ -39,6 +68,76 @@ class DefaultProfileRepository(
         return when (result) {
             is NetworkResult.Failure -> ProfileResult.Failure(result.error)
             is NetworkResult.Success -> result.value.toProfileResult(expectedId)
+        }
+    }
+
+    override suspend fun updateNickname(
+        userId: String,
+        nickname: String,
+    ): ProfileUpdateResult {
+        val normalized = nickname.trim()
+        if (normalized.isEmpty() || normalized.codePointCount() > MAX_NICKNAME_CODE_POINTS) {
+            return ProfileUpdateResult.InvalidInput
+        }
+        return updateAndVerify(userId, nickname = normalized) { it.name == normalized }
+    }
+
+    override suspend fun updateSex(
+        userId: String,
+        sex: String,
+    ): ProfileUpdateResult {
+        if (sex !in SEX_VALUES) return ProfileUpdateResult.InvalidInput
+        val expectedLabel = if (sex == "m") "男" else "女"
+        return updateAndVerify(userId, sex = sex) { it.sex == expectedLabel }
+    }
+
+    override suspend fun updateBurdenType(
+        userId: String,
+        burdenType: String,
+    ): ProfileUpdateResult {
+        if (burdenType !in BURDEN_TYPES) return ProfileUpdateResult.InvalidInput
+        return updateAndVerify(userId, burdenType = burdenType) { it.burdenType == burdenType }
+    }
+
+    private suspend fun updateAndVerify(
+        userId: String,
+        nickname: String? = null,
+        sex: String? = null,
+        burdenType: String? = null,
+        matches: (UserProfile) -> Boolean,
+    ): ProfileUpdateResult {
+        if (userId.toIntOrNull() == null) return ProfileUpdateResult.InvalidInput
+        val updateResult =
+            withTimeoutOrNull(timeoutMillis) {
+                networkCall {
+                    profileApi.updateProfile(
+                        userId = userId,
+                        nickname = nickname,
+                        sex = sex,
+                        burdenType = burdenType,
+                    )
+                }
+            } ?: return ProfileUpdateResult.Failure(AppError.Timeout)
+
+        when (updateResult) {
+            is NetworkResult.Failure -> return ProfileUpdateResult.Failure(updateResult.error)
+            is NetworkResult.Success -> {
+                if (updateResult.value.result != "success" || updateResult.value.msg != "ok") {
+                    return ProfileUpdateResult.InvalidResponse
+                }
+            }
+        }
+
+        return when (val profileResult = getProfile(userId)) {
+            is ProfileResult.Success -> {
+                if (matches(profileResult.profile)) {
+                    ProfileUpdateResult.Success(profileResult.profile)
+                } else {
+                    ProfileUpdateResult.InvalidResponse
+                }
+            }
+            ProfileResult.InvalidResponse -> ProfileUpdateResult.InvalidResponse
+            is ProfileResult.Failure -> ProfileUpdateResult.Failure(profileResult.error)
         }
     }
 
@@ -64,7 +163,15 @@ class DefaultProfileRepository(
             ),
         )
     }
+
+    private companion object {
+        const val MAX_NICKNAME_CODE_POINTS = 50
+        val SEX_VALUES = setOf("m", "f")
+        val BURDEN_TYPES = setOf("自闭症", "听觉障碍", "功能性构音障碍", "言语发音迟缓", "无")
+    }
 }
+
+private fun String.codePointCount(): Int = codePointCount(0, length)
 
 private fun String?.decodeStoredText(): String {
     if (this.isNullOrBlank()) return ""

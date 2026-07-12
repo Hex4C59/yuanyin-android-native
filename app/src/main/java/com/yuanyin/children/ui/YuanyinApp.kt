@@ -59,10 +59,13 @@ import com.yuanyin.children.news.ui.NewsDetailUiState
 import com.yuanyin.children.news.ui.NewsListScreen
 import com.yuanyin.children.news.ui.NewsListUiState
 import com.yuanyin.children.news.ui.NewsViewModel
+import com.yuanyin.children.profile.ui.BurdenTypeEditScreen
+import com.yuanyin.children.profile.ui.NicknameEditScreen
 import com.yuanyin.children.profile.ui.ProfileDetailScreen
 import com.yuanyin.children.profile.ui.ProfileHomeScreen
 import com.yuanyin.children.profile.ui.ProfileUiState
 import com.yuanyin.children.profile.ui.ProfileViewModel
+import com.yuanyin.children.profile.ui.SexEditScreen
 import com.yuanyin.children.ui.theme.YuanyinTheme
 import kotlinx.serialization.Serializable
 
@@ -90,6 +93,15 @@ private data object LearningHistoryRoute
 
 @Serializable
 private data object EvaluationHistoryRoute
+
+@Serializable
+private data object NicknameEditRoute
+
+@Serializable
+private data object SexEditRoute
+
+@Serializable
+private data object BurdenTypeEditRoute
 
 @Composable
 fun YuanyinApp(
@@ -146,6 +158,7 @@ private fun AuthenticatedApp(
     val newsListUiState by newsViewModel.listUiState.collectAsState()
     val newsDetailUiState by newsViewModel.detailUiState.collectAsState()
     val profileUiState by profileViewModel.uiState.collectAsState()
+    val profileEditUiState by profileViewModel.editUiState.collectAsState()
     val learningHistoryUiState by historyViewModel.learningState.collectAsState()
     val evaluationHistoryUiState by historyViewModel.evaluationState.collectAsState()
 
@@ -204,6 +217,18 @@ private fun AuthenticatedApp(
                 uiState = profileUiState,
                 onBack = { navController.popBackStack() },
                 onRetry = { profileViewModel.loadProfile(userId, force = true) },
+                onNicknameClick = {
+                    profileViewModel.beginEdit()
+                    navController.navigate(NicknameEditRoute)
+                },
+                onSexClick = {
+                    profileViewModel.beginEdit()
+                    navController.navigate(SexEditRoute)
+                },
+                onBurdenTypeClick = {
+                    profileViewModel.beginEdit()
+                    navController.navigate(BurdenTypeEditRoute)
+                },
             )
         }
         composable<LearningHistoryRoute> {
@@ -224,6 +249,42 @@ private fun AuthenticatedApp(
                 uiState = evaluationHistoryUiState,
                 onBack = { navController.popBackStack() },
                 onRetry = { historyViewModel.loadEvaluation(userId, force = true) },
+            )
+        }
+        composable<NicknameEditRoute> {
+            NicknameEditScreen(
+                initialValue = profileUiState.profile?.name.orEmpty(),
+                editUiState = profileEditUiState,
+                onBack = { navController.popBackStack() },
+                onSave = { nickname -> profileViewModel.updateNickname(userId, nickname) },
+                onSaved = {
+                    profileViewModel.consumeSavedEdit()
+                    navController.popBackStack()
+                },
+            )
+        }
+        composable<SexEditRoute> {
+            SexEditScreen(
+                initialValue = profileUiState.profile?.sex.orEmpty(),
+                editUiState = profileEditUiState,
+                onBack = { navController.popBackStack() },
+                onSave = { sex -> profileViewModel.updateSex(userId, sex) },
+                onSaved = {
+                    profileViewModel.consumeSavedEdit()
+                    navController.popBackStack()
+                },
+            )
+        }
+        composable<BurdenTypeEditRoute> {
+            BurdenTypeEditScreen(
+                initialValue = profileUiState.profile?.burdenType.orEmpty(),
+                editUiState = profileEditUiState,
+                onBack = { navController.popBackStack() },
+                onSave = { burdenType -> profileViewModel.updateBurdenType(userId, burdenType) },
+                onSaved = {
+                    profileViewModel.consumeSavedEdit()
+                    navController.popBackStack()
+                },
             )
         }
     }

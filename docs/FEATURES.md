@@ -7,7 +7,7 @@
 | 启动 | onboarding -> login | 原生启动与会话分流 | VERIFIED | 无会话进入登录；有密文会话先经真实 `GET /user/{id}` 校验再进入主壳；进程强停恢复已通过 |
 | 登录 | 密码/短信/微信/记住密码 | 账号密码认证、注册入口和Keystore密文记住密码 | VERIFIED | P2.1-P2.4密码登录与注册已通过；P2.5仅在成功登录后按用户选择以独立Keystore密文保存，启动/退出恢复、取消、失败不覆盖和损坏清理均通过；短信登录和微信不在当前范围；`evidence/p2/p2.5-remember-password-tablet.png` |
 | 用户注册 | 手机号、短信验证码、密码、角色、协议 | 内网固定开发码注册 | VERIFIED | P2.4按Widget页面迁移并原样复用完整协议；真实后端完成获取码、123456验证、child账号创建、密码登录、资料与头像补全及回读；不引入短信SDK、权限或供应商凭据；`evidence/p2/p2.4-registration-tablet.png` |
-| 主壳 | 训练/康复/课程/资讯/我的 | 自适应主导航 | VERIFIED | Compact底部导航、Medium/Expanded导航轨、平板横竖屏和388dp-1150dp自由窗口动态缩放通过；`evidence/p3/p3.1-phone.png`、`p3.4-tablet-freeform-compact.png` |
+| 主壳 | 训练/康复/课程/资讯/我的 | 自适应主导航 | IN_PROGRESS | Compact底部导航、Medium/Expanded导航轨、平板横竖屏和388dp-1150dp自由窗口动态缩放已验证；用户在华为平板横屏发现导航轨五入口顶对齐，与旧版功能区落在左下方的视觉基线不符。P3.5待将导航轨入口组底部对齐并重新验收。 |
 | 版本模式 | `child`/儿童版、`elder`/老人版 | 会话用户类型单一状态源驱动 | VERIFIED | 真实合成child账号登录与强停恢复均显示儿童版；旧会话可从受保护用户响应补齐模式；拒绝adult/old等无效值；Widget无可见切换入口，原生不新增切换 |
 | 课程 | 列表/详情/购买 | 课程列表与详情 | VERIFIED | 真实child账号加载56门课程、内网封面和详情成功；Compact全屏详情、Medium三列网格、Expanded双栏与选中项恢复通过；只读展示价格，不迁移购买或支付；`evidence/p3/p3.4-phone-compact-course.png`、`p3.4-tablet-course-list-detail.png`、`p3.4-tablet-portrait-course.png` |
 | 训练课程与题目 | 已购课程、阶段、11类题目、翻页和训练执行 | 原生结构化训练浏览与执行 | IN_PROGRESS | P7.2a/P7.2b已验证课程、阶段、11模板解析、内网媒体、翻页/重试/返回恢复；P7.3a听觉分辨已在华为平板以真实两项资源验证单项/顺序播放、首学帮助和末页完成，完成记录为最终题、空`voiceURL`、当前`turn`、`status=2`，副作用已回滚，见`evidence/p7/p7.3a-real-auditory-tablet.png`。录音、分析、安全上传、其余模板和解锁留P7.2c/P7.3。 |

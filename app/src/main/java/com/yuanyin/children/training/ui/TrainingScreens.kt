@@ -1,0 +1,386 @@
+package com.yuanyin.children.training.ui
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.yuanyin.children.R
+import com.yuanyin.children.core.stage.StageTemplate
+import com.yuanyin.children.training.model.TrainingCourse
+import com.yuanyin.children.training.model.TrainingStage
+import com.yuanyin.children.ui.InternalMediaImage
+import com.yuanyin.children.ui.YuanyinLayout
+
+@Composable
+fun TrainingCatalogScreen(
+    courseState: TrainingCourseUiState,
+    stageState: TrainingStageUiState,
+    expanded: Boolean,
+    onCoursesVisible: () -> Unit,
+    onCourseClick: (TrainingCourse) -> Unit,
+    onCourseBack: () -> Unit,
+    onCourseRetry: () -> Unit,
+    onStageRetry: (TrainingCourse) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LaunchedEffect(Unit) { onCoursesVisible() }
+    if (expanded) {
+        LaunchedEffect(courseState.courses, stageState.course?.id) {
+            if (stageState.course == null) courseState.courses.firstOrNull()?.let(onCourseClick)
+        }
+        Row(modifier.fillMaxSize()) {
+            TrainingCourseList(
+                state = courseState,
+                selectedCourseId = stageState.course?.id,
+                onRetry = onCourseRetry,
+                onCourseClick = onCourseClick,
+                modifier = Modifier.weight(0.46f).padding(end = YuanyinLayout.inlineSpacing),
+            )
+            Box(Modifier.weight(0.54f).fillMaxSize()) {
+                TrainingStageList(
+                    state = stageState,
+                    showBack = false,
+                    onBack = onCourseBack,
+                    onRetry = onStageRetry,
+                )
+            }
+        }
+    } else if (stageState.course != null) {
+        TrainingStageList(
+            state = stageState,
+            showBack = true,
+            onBack = onCourseBack,
+            onRetry = onStageRetry,
+            modifier = modifier,
+        )
+    } else {
+        TrainingCourseList(
+            state = courseState,
+            selectedCourseId = null,
+            onRetry = onCourseRetry,
+            onCourseClick = onCourseClick,
+            modifier = modifier,
+        )
+    }
+}
+
+@Composable
+private fun TrainingCourseList(
+    state: TrainingCourseUiState,
+    selectedCourseId: Int?,
+    onRetry: () -> Unit,
+    onCourseClick: (TrainingCourse) -> Unit,
+    modifier: Modifier,
+) {
+    when {
+        !state.hasLoaded || (state.isLoading && state.courses.isEmpty()) -> LoadingState(modifier)
+        state.message != null -> MessageState(state.message.text(), onRetry, modifier)
+        state.courses.isEmpty() -> CenteredText("暂无训练课程。", modifier)
+        else ->
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(168.dp),
+                modifier = modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = YuanyinLayout.sectionSpacing),
+                horizontalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),
+                verticalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),
+            ) {
+                item(span = {
+                    androidx.compose.foundation.lazy.grid
+                        .GridItemSpan(maxLineSpan)
+                }) {
+                    SectionHeader("我的课程", state.isLoading, onRetry)
+                }
+                items(state.courses, key = TrainingCourse::id) { course ->
+                    TrainingCourseCard(
+                        course = course,
+                        selected = selectedCourseId == course.id,
+                        onClick = { onCourseClick(course) },
+                    )
+                }
+            }
+    }
+}
+
+@Composable
+private fun TrainingCourseCard(
+    course: TrainingCourse,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(6.dp),
+        colors =
+            CardDefaults.cardColors(
+                containerColor =
+                    if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+            ),
+    ) {
+        InternalMediaImage(
+            imageUrl = course.imageUrl,
+            contentDescription = course.title,
+            modifier = Modifier.fillMaxWidth().aspectRatio(4f / 3f),
+        )
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(course.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
+            Text(
+                "学习进度：${course.learnedStageCount}/${course.totalStageCount}",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TrainingStageList(
+    state: TrainingStageUiState,
+    showBack: Boolean,
+    onBack: () -> Unit,
+    onRetry: (TrainingCourse) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val course = state.course
+    if (course == null) {
+        CenteredText("请选择训练课程。", modifier)
+        return
+    }
+    Column(modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (showBack) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回训练课程")
+                }
+            }
+            Text(
+                course.title,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            IconButton(onClick = { onRetry(course) }, enabled = !state.isLoading) {
+                if (state.isLoading) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                } else {
+                    Icon(Icons.Default.Refresh, contentDescription = "刷新训练阶段")
+                }
+            }
+        }
+        HorizontalDivider()
+        when {
+            state.isLoading -> LoadingState(Modifier.fillMaxSize())
+            state.message != null ->
+                MessageState(state.message.text(), { onRetry(course) }, Modifier.fillMaxSize())
+            state.catalog == null -> LoadingState(Modifier.fillMaxSize())
+            state.catalog.stages.isEmpty() -> CenteredText("该课程暂无训练阶段。", Modifier.fillMaxSize())
+            else ->
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(vertical = YuanyinLayout.inlineSpacing),
+                    verticalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),
+                ) {
+                    items(state.catalog.stages, key = TrainingStage::id) { stage ->
+                        TrainingStageRow(stage)
+                    }
+                }
+        }
+    }
+}
+
+@Composable
+private fun TrainingStageRow(stage: TrainingStage) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(6.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(Modifier.size(72.dp)) {
+                Image(
+                    painter = painterResource(stage.template.badgeResource(stage.isUnlocked)),
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(4.dp)),
+                )
+                Image(
+                    painter = painterResource(if (stage.isUnlocked) R.drawable.start else R.drawable.locked),
+                    contentDescription = if (stage.isUnlocked) "已解锁" else "已锁定",
+                    modifier = Modifier.align(Alignment.BottomEnd).size(24.dp),
+                )
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stage.title, fontWeight = FontWeight.Medium)
+                Text(
+                    "已学习 ${stage.learnedTimes} 次 · 共 ${stage.totalParts} 题",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Text(
+                if (stage.isUnlocked) "可学习" else "未解锁",
+                style = MaterialTheme.typography.labelMedium,
+                color =
+                    if (stage.isUnlocked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SectionHeader(
+    title: String,
+    isLoading: Boolean,
+    onRetry: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        IconButton(onClick = onRetry, enabled = !isLoading) {
+            if (isLoading) {
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            } else {
+                Icon(Icons.Default.Refresh, contentDescription = "刷新训练课程")
+            }
+        }
+    }
+}
+
+@Composable
+private fun LoadingState(modifier: Modifier) {
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        CircularProgressIndicator()
+    }
+}
+
+@Composable
+private fun CenteredText(
+    text: String,
+    modifier: Modifier,
+) {
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun MessageState(
+    text: String,
+    onRetry: () -> Unit,
+    modifier: Modifier,
+) {
+    Column(
+        modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Button(onClick = onRetry, modifier = Modifier.padding(top = YuanyinLayout.inlineSpacing)) {
+            Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text("重试", modifier = Modifier.padding(start = 8.dp))
+        }
+    }
+}
+
+private fun TrainingMessage.text(): String =
+    when (this) {
+        TrainingMessage.Offline -> "当前网络不可用。"
+        TrainingMessage.Timeout -> "训练课程加载超时。"
+        TrainingMessage.InvalidResponse -> "训练课程数据异常。"
+        TrainingMessage.UnsupportedTemplate -> "课程包含当前版本不支持的训练类型。"
+        TrainingMessage.Unexpected -> "训练课程加载失败。"
+    }
+
+private fun StageTemplate.badgeResource(unlocked: Boolean): Int =
+    if (unlocked) {
+        when (this) {
+            StageTemplate.AuditoryDiscrimination,
+            StageTemplate.AuditoryIdentification,
+            StageTemplate.SoundEvaluation,
+            -> R.drawable.stage_badge_orange
+            StageTemplate.BreathTraining,
+            StageTemplate.DurationTraining,
+            StageTemplate.NewBreathOneTraining,
+            StageTemplate.NewBreathTwoTraining,
+            StageTemplate.DurationEvaluation,
+            -> R.drawable.stage_badge_teal
+            StageTemplate.PitchControl,
+            StageTemplate.PitchEvaluation,
+            -> R.drawable.stage_badge_green
+            StageTemplate.PronounceTraining,
+            StageTemplate.SyllablePronunciation,
+            -> R.drawable.stage_badge_periwinkle
+            StageTemplate.ToneTraining,
+            StageTemplate.CurrentEvaluationResult,
+            StageTemplate.FluencyEvaluation,
+            StageTemplate.QualityEvaluationUp,
+            -> R.drawable.stage_badge_cyan
+            StageTemplate.WordLearning,
+            StageTemplate.ClearEvaluation,
+            StageTemplate.QualityEvaluationDown,
+            -> R.drawable.stage_badge_purple
+        }
+    } else {
+        when (this) {
+            StageTemplate.PronounceTraining,
+            StageTemplate.SyllablePronunciation,
+            -> R.drawable.stage_locked_periwinkle
+            StageTemplate.PitchControl,
+            StageTemplate.ToneTraining,
+            StageTemplate.CurrentEvaluationResult,
+            StageTemplate.FluencyEvaluation,
+            StageTemplate.PitchEvaluation,
+            StageTemplate.QualityEvaluationUp,
+            StageTemplate.SoundEvaluation,
+            -> R.drawable.stage_locked_cyan
+            else -> R.drawable.stage_locked_purple
+        }
+    }

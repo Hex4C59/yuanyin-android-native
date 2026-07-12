@@ -8,6 +8,7 @@ import com.yuanyin.children.course.data.CourseApi
 import com.yuanyin.children.history.data.HistoryApi
 import com.yuanyin.children.news.data.NewsApi
 import com.yuanyin.children.profile.data.ProfileApi
+import com.yuanyin.children.training.data.TrainingApi
 import kotlinx.serialization.json.Json
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
@@ -55,4 +56,5 @@ class NetworkModule(
     val newsApi: NewsApi = retrofit.create(NewsApi::class.java)
     val profileApi: ProfileApi = retrofit.create(ProfileApi::class.java)
     val historyApi: HistoryApi = retrofit.create(HistoryApi::class.java)
+    val trainingApi: TrainingApi = retrofit.create(TrainingApi::class.java)
 }

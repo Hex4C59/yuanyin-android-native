@@ -216,6 +216,43 @@ class NetworkModuleTest {
         }
 
     @Test
+    fun trainingCatalogUsesTheFrozenWidgetFormContracts() =
+        runTest {
+            server.enqueue(
+                MockResponse()
+                    .setHeader("Content-Type", "application/json")
+                    .setBody(
+                        """{"result":"success","courses":[{"courseID":2001,"tempateID":31,"courseTitle":"训练课程","coursePic":"http://10.10.16.135/course.png","stageLeared":1,"stageTotal":3}]}""",
+                    ),
+            )
+            server.enqueue(
+                MockResponse()
+                    .setHeader("Content-Type", "application/json")
+                    .setBody(
+                        """{"result":"success","turn":"f9499c90-038f-4ee3-8567-407393234006","courses":[{"stageID":7,"stageName":"呼吸训练","stageLearnedTimes":2,"stageStatus":1,"partsTotal":4,"stageEnName":"Breath_training","endTime":"2026-07-12"}]}""",
+                    ),
+            )
+            val api =
+                NetworkModule(
+                    baseUrl = server.url("/lansys/").toString(),
+                    logSink = logs::add,
+                ).trainingApi
+
+            val courses = api.getOwnedCourses(userId = "1001", roleType = "child")
+            val stages = api.getStages(userId = "1001", courseId = 2001, templateId = 31)
+            val coursesRequest = server.takeRequest()
+            val stagesRequest = server.takeRequest()
+
+            assertEquals(31, courses.courses?.single()?.templateId)
+            assertEquals(1, courses.courses?.single()?.learnedStageCount)
+            assertEquals("Breath_training", stages.courses?.single()?.backendTemplateName)
+            assertEquals("/lansys/user/getMycourses", coursesRequest.path)
+            assertEquals("userID=1001&roletype=child", coursesRequest.body.readUtf8())
+            assertEquals("/lansys/course/getCourseStage", stagesRequest.path)
+            assertEquals("userID=1001&courseID=2001&templateID=31", stagesRequest.body.readUtf8())
+        }
+
+    @Test
     fun newsListAndDetailUseTheCurrentBackendContracts() =
         runTest {
             server.enqueue(

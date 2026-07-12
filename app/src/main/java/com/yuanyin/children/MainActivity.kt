@@ -14,6 +14,7 @@ import com.yuanyin.children.history.ui.HistoryViewModel
 import com.yuanyin.children.news.ui.NewsViewModel
 import com.yuanyin.children.profile.ui.ProfileViewModel
 import com.yuanyin.children.settings.ui.SettingsViewModel
+import com.yuanyin.children.training.ui.TrainingViewModel
 import com.yuanyin.children.ui.YuanyinApp
 
 class MainActivity : ComponentActivity() {
@@ -34,6 +35,9 @@ class MainActivity : ComponentActivity() {
     }
     private val courseViewModel: CourseViewModel by viewModels {
         CourseViewModel.factory((application as YuanyinApplication).appContainer.courseRepository)
+    }
+    private val trainingViewModel: TrainingViewModel by viewModels {
+        TrainingViewModel.factory((application as YuanyinApplication).appContainer.trainingRepository)
     }
     private val newsViewModel: NewsViewModel by viewModels {
         NewsViewModel.factory((application as YuanyinApplication).appContainer.newsRepository)
@@ -62,6 +66,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             YuanyinApp(
                 loginViewModel,
+                trainingViewModel,
                 courseViewModel,
                 newsViewModel,
                 profileViewModel,

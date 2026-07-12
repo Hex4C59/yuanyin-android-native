@@ -72,6 +72,11 @@ import com.yuanyin.children.profile.ui.SexEditScreen
 import com.yuanyin.children.settings.ui.AboutScreen
 import com.yuanyin.children.settings.ui.SettingsScreen
 import com.yuanyin.children.settings.ui.SettingsViewModel
+import com.yuanyin.children.training.model.TrainingCourse
+import com.yuanyin.children.training.ui.TrainingCatalogScreen
+import com.yuanyin.children.training.ui.TrainingCourseUiState
+import com.yuanyin.children.training.ui.TrainingStageUiState
+import com.yuanyin.children.training.ui.TrainingViewModel
 import com.yuanyin.children.ui.theme.YuanyinTheme
 import kotlinx.serialization.Serializable
 
@@ -127,6 +132,7 @@ private data object AboutRoute
 @Composable
 fun YuanyinApp(
     loginViewModel: LoginViewModel,
+    trainingViewModel: TrainingViewModel,
     courseViewModel: CourseViewModel,
     newsViewModel: NewsViewModel,
     profileViewModel: ProfileViewModel,
@@ -144,6 +150,7 @@ fun YuanyinApp(
                 AuthenticatedApp(
                     userId = userId,
                     userMode = userMode,
+                    trainingViewModel = trainingViewModel,
                     courseViewModel = courseViewModel,
                     newsViewModel = newsViewModel,
                     profileViewModel = profileViewModel,
@@ -168,6 +175,7 @@ fun YuanyinApp(
 private fun AuthenticatedApp(
     userId: String,
     userMode: UserMode,
+    trainingViewModel: TrainingViewModel,
     courseViewModel: CourseViewModel,
     newsViewModel: NewsViewModel,
     profileViewModel: ProfileViewModel,
@@ -177,6 +185,8 @@ private fun AuthenticatedApp(
     isSigningOut: Boolean,
     navController: NavHostController = rememberNavController(),
 ) {
+    val trainingCourseState by trainingViewModel.courseState.collectAsState()
+    val trainingStageState by trainingViewModel.stageState.collectAsState()
     val courseListUiState by courseViewModel.listUiState.collectAsState()
     val courseDetailUiState by courseViewModel.detailUiState.collectAsState()
     val newsListUiState by newsViewModel.listUiState.collectAsState()
@@ -193,6 +203,13 @@ private fun AuthenticatedApp(
         composable<MainShellRoute> {
             YuanyinMainShell(
                 userMode = userMode,
+                trainingCourseState = trainingCourseState,
+                trainingStageState = trainingStageState,
+                onTrainingVisible = { trainingViewModel.loadCourses(userId, userMode) },
+                onTrainingCourseClick = { course -> trainingViewModel.loadStages(userId, course) },
+                onTrainingCourseBack = trainingViewModel::clearSelectedCourse,
+                onTrainingCourseRetry = { trainingViewModel.loadCourses(userId, userMode, force = true) },
+                onTrainingStageRetry = { course -> trainingViewModel.loadStages(userId, course, force = true) },
                 courseListUiState = courseListUiState,
                 courseDetailUiState = courseDetailUiState,
                 onCoursesVisible = { courseViewModel.loadCourses(userId, userMode) },
@@ -391,6 +408,13 @@ private fun AuthenticatedApp(
 @Composable
 fun YuanyinMainShell(
     userMode: UserMode = UserMode.Elder,
+    trainingCourseState: TrainingCourseUiState? = null,
+    trainingStageState: TrainingStageUiState? = null,
+    onTrainingVisible: () -> Unit = {},
+    onTrainingCourseClick: (TrainingCourse) -> Unit = {},
+    onTrainingCourseBack: () -> Unit = {},
+    onTrainingCourseRetry: () -> Unit = {},
+    onTrainingStageRetry: (TrainingCourse) -> Unit = {},
     courseListUiState: CourseListUiState? = null,
     courseDetailUiState: CourseDetailUiState? = null,
     onCoursesVisible: () -> Unit = {},
@@ -439,6 +463,13 @@ fun YuanyinMainShell(
         DestinationScreen(
             destination = selectedDestination,
             userMode = userMode,
+            trainingCourseState = trainingCourseState,
+            trainingStageState = trainingStageState,
+            onTrainingVisible = onTrainingVisible,
+            onTrainingCourseClick = onTrainingCourseClick,
+            onTrainingCourseBack = onTrainingCourseBack,
+            onTrainingCourseRetry = onTrainingCourseRetry,
+            onTrainingStageRetry = onTrainingStageRetry,
             courseListUiState = courseListUiState,
             courseDetailUiState = courseDetailUiState,
             onCoursesVisible = onCoursesVisible,
@@ -477,6 +508,13 @@ fun YuanyinMainShell(
 private fun DestinationScreen(
     destination: TopLevelDestination,
     userMode: UserMode,
+    trainingCourseState: TrainingCourseUiState?,
+    trainingStageState: TrainingStageUiState?,
+    onTrainingVisible: () -> Unit,
+    onTrainingCourseClick: (TrainingCourse) -> Unit,
+    onTrainingCourseBack: () -> Unit,
+    onTrainingCourseRetry: () -> Unit,
+    onTrainingStageRetry: (TrainingCourse) -> Unit,
     courseListUiState: CourseListUiState?,
     courseDetailUiState: CourseDetailUiState?,
     onCoursesVisible: () -> Unit,
@@ -536,6 +574,20 @@ private fun DestinationScreen(
             ) {
                 val useListDetail = maxWidth >= YuanyinLayout.listDetailMinWidth
                 when {
+                    destination == TopLevelDestination.Training &&
+                        trainingCourseState != null &&
+                        trainingStageState != null -> {
+                        TrainingCatalogScreen(
+                            courseState = trainingCourseState,
+                            stageState = trainingStageState,
+                            expanded = useListDetail,
+                            onCoursesVisible = onTrainingVisible,
+                            onCourseClick = onTrainingCourseClick,
+                            onCourseBack = onTrainingCourseBack,
+                            onCourseRetry = onTrainingCourseRetry,
+                            onStageRetry = onTrainingStageRetry,
+                        )
+                    }
                     destination == TopLevelDestination.Courses && courseListUiState != null -> {
                         LaunchedEffect(Unit) {
                             onCoursesVisible()

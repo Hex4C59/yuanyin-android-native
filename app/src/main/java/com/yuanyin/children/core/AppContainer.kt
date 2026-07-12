@@ -45,6 +45,8 @@ import com.yuanyin.children.profile.data.ProfileRepository
 import com.yuanyin.children.profile.data.RegionRepository
 import com.yuanyin.children.settings.data.DefaultSettingsRepository
 import com.yuanyin.children.settings.data.SettingsRepository
+import com.yuanyin.children.training.data.DefaultTrainingRepository
+import com.yuanyin.children.training.data.TrainingRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -132,4 +134,5 @@ class AppContainer(
             },
         )
     val historyRepository: HistoryRepository = DefaultHistoryRepository(networkModule.historyApi)
+    val trainingRepository: TrainingRepository = DefaultTrainingRepository(networkModule.trainingApi)
 }

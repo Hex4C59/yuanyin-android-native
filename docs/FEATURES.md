@@ -24,7 +24,7 @@
 | 音强 | `ShowVoiceStrength` | NDK实现 | VERIFIED | 安静/正常/响亮及完整21样本矩阵绝对误差不超过1e-6；无有效语音时结构化失败 |
 | 声调 | `ShowTone` | NDK+模型 | VERIFIED | 四声合成轮廓与其余有效样本分类逐项精确等于旧ARM64结果；无音高输入受控失败 |
 | PLP | `hcopyCustom` | 本地重写PLP生成 | VERIFIED | 21个旧ARM64逐样本PLP全部通过，最坏`tone-4` RMSE 1.095e-4、最大偏差4.084e-4；门禁为1.5e-4/5e-4，ARM64/4 KB与x86_64/16 KB一致 |
-| 训练模板 | 动态 `stageEnName` | 显式模板注册表 | NOT_STARTED | P7.1已冻结11项训练标识并拒绝未知值；页面与公共流程仍待P7.2/P7.3逐模板验收 |
+| 训练模板 | 动态 `stageEnName` | 显式模板注册表 | NOT_STARTED | P7.1已冻结11项训练标识；P7.2a已迁移已购课程/阶段目录、旧字段拼写、轮次、进度、解锁和未知模板错误态，真实合成账号空课程响应与平板状态UI通过；题目公共流程和逐模板页面仍待P7.2b/P7.2c/P7.3 |
 | 评估模板 | 动态模板 | 显式模板注册表 | NOT_STARTED | P7.1已冻结8项当前Widget支持的后端动态评估标识；`Accuracy_Eval`无Widget模板而拒绝，`Eval_Result`是P7.4本地汇总路由；页面仍待P7.4 |
 | 元音康复 | a/o/e/i/u/v | 原生媒体+录音+AI结果 | NOT_STARTED | 旧流程调用 `covertToMp3` 却写入 `.wav` 路径；P7.5先冻结AI上传格式，再实现必要转码、等待态与失败恢复 |
 | 头像裁剪 | `imageCrop`+旧七牛模块/本地路径 | Photo Picker+裁剪+安全上传 | VERIFIED | 系统Photo Picker无需存储权限；原生圆形预览支持平移/缩放，客户端生成512x512 JPEG并由后端再次验证、重编码和持久化；平板真实回读及强停恢复通过 |

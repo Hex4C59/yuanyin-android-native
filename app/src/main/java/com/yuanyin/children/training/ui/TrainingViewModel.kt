@@ -65,6 +65,7 @@ data class TrainingIdentificationUiState(
     val isSelectionEnabled: Boolean = false,
     val selectedOptionId: Int? = null,
     val successFeedbackVideoUrl: String? = null,
+    val successFeedbackPosterUrl: String? = null,
 )
 
 enum class TrainingMessage {
@@ -114,10 +115,10 @@ class TrainingViewModel(
                         hasError = state is AudioPlaybackState.Failed,
                     )
                 if (state is AudioPlaybackState.Failed) {
-                    playbackQueue.clear()
-                    sequencePlayback = false
-                    handlePlaybackFinished(activePlayback)
-                    activePlayback = ActiveTrainingPlayback.None
+                    val playback = activePlayback
+                    if (state.sourceOrNull() == playback.source) {
+                        handlePlaybackFailure(playback)
+                    }
                 }
             }
         }
@@ -131,10 +132,7 @@ class TrainingViewModel(
                         }
                     }
                     is AudioPlaybackEvent.Interrupted -> {
-                        playbackQueue.clear()
-                        sequencePlayback = false
-                        handlePlaybackFinished(activePlayback)
-                        activePlayback = ActiveTrainingPlayback.None
+                        handlePlaybackFailure(activePlayback)
                     }
                 }
             }
@@ -301,12 +299,13 @@ class TrainingViewModel(
                     TrainingIdentificationUiState(
                         selectedOptionId = option.id,
                         successFeedbackVideoUrl = if (isCorrect) media.imageUrl else null,
+                        successFeedbackPosterUrl = if (isCorrect) media.posterUrl else null,
                     ),
             )
         playAudio(media.audioUrl, TrainingPlaybackPurpose.IdentificationFeedback)
     }
 
-    fun completeAuditoryDiscrimination(userId: String) {
+    fun completeAuditoryChoice(userId: String) {
         val state = mutableQuestionState.value
         val course = state.course ?: return
         val stage = state.stage ?: return
@@ -315,7 +314,7 @@ class TrainingViewModel(
         if (
             state.isLoading ||
             state.isCompleting ||
-            stage.template != StageTemplate.AuditoryDiscrimination ||
+            stage.template !in AUDITORY_CHOICE_TEMPLATES ||
             question.page != stage.totalParts
         ) {
             return
@@ -327,7 +326,7 @@ class TrainingViewModel(
             viewModelScope.launch {
                 when (
                     val result =
-                        repository.completeAuditoryDiscrimination(
+                        repository.completeAuditoryChoice(
                             userId,
                             course,
                             catalog,
@@ -370,15 +369,12 @@ class TrainingViewModel(
         activePlayback = ActiveTrainingPlayback(source, purpose)
         viewModelScope.launch {
             if (audioPlayback.play(source) is AudioOperationResult.Failure && activePlayback.source == source) {
-                playbackQueue.clear()
-                sequencePlayback = false
-                handlePlaybackFinished(activePlayback)
-                activePlayback = ActiveTrainingPlayback.None
+                handlePlaybackFailure(activePlayback)
             }
         }
     }
 
-    private suspend fun handlePlaybackFinished(playback: ActiveTrainingPlayback) {
+    private fun handlePlaybackFinished(playback: ActiveTrainingPlayback) {
         activePlayback = ActiveTrainingPlayback.None
         when (playback.purpose) {
             TrainingPlaybackPurpose.Sequence -> playNextQueuedAudio()
@@ -394,6 +390,27 @@ class TrainingViewModel(
                             mutableQuestionState.value.identification.copy(isSelectionEnabled = true),
                     )
             TrainingPlaybackPurpose.Choice,
+            TrainingPlaybackPurpose.None,
+            -> Unit
+        }
+    }
+
+    private fun handlePlaybackFailure(playback: ActiveTrainingPlayback) {
+        playbackQueue.clear()
+        sequencePlayback = false
+        activePlayback = ActiveTrainingPlayback.None
+        when (playback.purpose) {
+            TrainingPlaybackPurpose.IdentificationPrompt ->
+                mutableQuestionState.value =
+                    mutableQuestionState.value.copy(identification = TrainingIdentificationUiState())
+            TrainingPlaybackPurpose.IdentificationFeedback ->
+                mutableQuestionState.value =
+                    mutableQuestionState.value.copy(
+                        identification =
+                            mutableQuestionState.value.identification.copy(isSelectionEnabled = true),
+                    )
+            TrainingPlaybackPurpose.Choice,
+            TrainingPlaybackPurpose.Sequence,
             TrainingPlaybackPurpose.None,
             -> Unit
         }
@@ -477,6 +494,12 @@ class TrainingViewModel(
     }
 
     companion object {
+        private val AUDITORY_CHOICE_TEMPLATES =
+            setOf(
+                StageTemplate.AuditoryDiscrimination,
+                StageTemplate.AuditoryIdentification,
+            )
+
         fun factory(
             repository: TrainingRepository,
             audioPlayback: AudioPlayback,

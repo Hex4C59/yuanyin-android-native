@@ -198,7 +198,7 @@ class TrainingRepositoryTest {
 
             assertEquals(
                 TrainingCompletionResult.Success,
-                repository.completeAuditoryDiscrimination(
+                repository.completeAuditoryChoice(
                     userId = "1001",
                     course = course(),
                     catalog = TrainingStageCatalog(TURN, listOf(stage)),
@@ -216,6 +216,30 @@ class TrainingRepositoryTest {
         }
 
     @Test
+    fun `auditory identification completion uses the same frozen final record contract`() =
+        runTest {
+            val api = FakeTrainingApi()
+            val repository = DefaultTrainingRepository(api)
+            val stage = auditoryIdentificationStage()
+
+            assertEquals(
+                TrainingCompletionResult.Success,
+                repository.completeAuditoryChoice(
+                    userId = "1001",
+                    course = course(),
+                    catalog = TrainingStageCatalog(TURN, listOf(stage)),
+                    stage = stage,
+                    finalQuestion = auditoryIdentificationQuestion(page = 4),
+                ),
+            )
+            assertEquals(1, api.recordCalls)
+            assertEquals(294, api.recordPartId)
+            assertEquals("", api.recordVoiceUrl)
+            assertEquals(TURN, api.recordTurn)
+            assertEquals(2, api.recordStatus)
+        }
+
+    @Test
     fun `auditory completion rejects nonfinal or mismatched templates before networking`() =
         runTest {
             val api = FakeTrainingApi()
@@ -224,7 +248,7 @@ class TrainingRepositoryTest {
 
             assertEquals(
                 TrainingCompletionResult.InvalidRequest,
-                repository.completeAuditoryDiscrimination(
+                repository.completeAuditoryChoice(
                     "1001",
                     course(),
                     TrainingStageCatalog(TURN, listOf(stage)),
@@ -246,7 +270,7 @@ class TrainingRepositoryTest {
             api.recordResponse = TrainingRecordResponse(result = "failed")
             assertEquals(
                 TrainingCompletionResult.InvalidResponse,
-                repository.completeAuditoryDiscrimination(
+                repository.completeAuditoryChoice(
                     "1001",
                     course(),
                     catalog,
@@ -258,7 +282,7 @@ class TrainingRepositoryTest {
             api.waitForever = true
             assertEquals(
                 TrainingCompletionResult.Failure(AppError.Timeout),
-                repository.completeAuditoryDiscrimination(
+                repository.completeAuditoryChoice(
                     "1001",
                     course(),
                     catalog,
@@ -313,6 +337,34 @@ class TrainingRepositoryTest {
                         listOf(
                             TrainingChoiceOption(0, "一", "http://10.10.16.135/one.png", "", null),
                             TrainingChoiceOption(1, "二", "http://10.10.16.135/two.png", "", null),
+                        ),
+                ),
+        )
+
+    private fun auditoryIdentificationStage() =
+        TrainingStage(
+            id = 18,
+            title = "听觉辨识",
+            learnedTimes = 0,
+            isUnlocked = true,
+            totalParts = 4,
+            template = StageTemplate.AuditoryIdentification,
+            lastCompletedAt = "",
+        )
+
+    private fun auditoryIdentificationQuestion(page: Int) =
+        TrainingQuestion(
+            partId = 290 + page,
+            page = page,
+            totalPages = 4,
+            template = StageTemplate.AuditoryIdentification,
+            content =
+                TrainingQuestionContent.Choice(
+                    promptAudioUrl = "http://10.10.16.135/prompt.mp3",
+                    options =
+                        listOf(
+                            TrainingChoiceOption(0, "坡", "http://10.10.16.135/po.png", "", false),
+                            TrainingChoiceOption(1, "趴", "http://10.10.16.135/pa.png", "", true),
                         ),
                 ),
         )

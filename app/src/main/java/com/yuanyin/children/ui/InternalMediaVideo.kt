@@ -6,8 +6,12 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.okhttp.OkHttpDataSource
@@ -29,6 +33,7 @@ fun InternalMediaVideo(
     val okHttpClient = requireNotNull(LocalAuthenticatedMediaHttpClient.current)
     val approvedUrl = requireNotNull(videoUrl.approvedInternalMediaUrlOrNull()?.takeIf(String::isNotBlank))
     val context = LocalContext.current.applicationContext
+    val lifecycleOwner = LocalLifecycleOwner.current
     val videoPlayer =
         remember(context, approvedUrl, okHttpClient) {
             ExoPlayer
@@ -36,6 +41,7 @@ fun InternalMediaVideo(
                 .build()
                 .apply {
                     repeatMode = androidx.media3.common.Player.REPEAT_MODE_ONE
+                    volume = 0f
                     setMediaSource(
                         DefaultMediaSourceFactory(OkHttpDataSource.Factory(okHttpClient))
                             .createMediaSource(MediaItem.fromUri(approvedUrl)),
@@ -47,6 +53,18 @@ fun InternalMediaVideo(
     DisposableEffect(videoPlayer) {
         onDispose { videoPlayer.release() }
     }
+    DisposableEffect(lifecycleOwner, videoPlayer) {
+        val observer =
+            LifecycleEventObserver { _, event ->
+                when (event) {
+                    Lifecycle.Event.ON_START -> videoPlayer.play()
+                    Lifecycle.Event.ON_STOP -> videoPlayer.pause()
+                    else -> Unit
+                }
+            }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     AndroidView(
         factory = { context ->
             PlayerView(context).apply {
@@ -56,6 +74,7 @@ fun InternalMediaVideo(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                     )
                 useController = false
+                setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
                 player = videoPlayer
                 contentDescription = mediaDescription
             }

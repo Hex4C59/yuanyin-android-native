@@ -84,7 +84,7 @@ fun TrainingCatalogScreen(
     onToggleSequence: () -> Unit = {},
     onToggleIdentificationPrompt: () -> Unit = {},
     onIdentificationChoice: (Int) -> Unit = {},
-    onCompleteAuditoryDiscrimination: () -> Unit = {},
+    onCompleteAuditoryChoice: () -> Unit = {},
 ) {
     LaunchedEffect(Unit) { onCoursesVisible() }
     if (questionState.stage != null) {
@@ -99,7 +99,7 @@ fun TrainingCatalogScreen(
             onToggleSequence = onToggleSequence,
             onToggleIdentificationPrompt = onToggleIdentificationPrompt,
             onIdentificationChoice = onIdentificationChoice,
-            onComplete = onCompleteAuditoryDiscrimination,
+            onComplete = onCompleteAuditoryChoice,
             modifier = modifier,
         )
     } else if (expanded) {
@@ -467,7 +467,15 @@ private fun TrainingQuestionScreen(
                     if (state.isCompleting) {
                         CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                     } else {
-                        Icon(Icons.Default.Check, contentDescription = "完成听觉分辨训练")
+                        Icon(
+                            Icons.Default.Check,
+                            contentDescription =
+                                if (isAuditoryIdentification) {
+                                    "完成听觉辨识训练"
+                                } else {
+                                    "完成听觉分辨训练"
+                                },
+                        )
                     }
                 }
             } else {
@@ -538,11 +546,22 @@ private fun QuestionContent(
                     ) {
                         Box {
                             if (feedbackVideo != null) {
-                                InternalMediaVideo(
-                                    videoUrl = feedbackVideo,
-                                    mediaDescription = "正确反馈动画",
-                                    modifier = Modifier.fillMaxWidth().aspectRatio(1f),
-                                )
+                                Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
+                                    identification.successFeedbackPosterUrl
+                                        ?.takeIf(String::isNotBlank)
+                                        ?.let { posterUrl ->
+                                            InternalMediaImage(
+                                                imageUrl = posterUrl,
+                                                contentDescription = "正确反馈海报",
+                                                modifier = Modifier.fillMaxSize(),
+                                            )
+                                        }
+                                    InternalMediaVideo(
+                                        videoUrl = feedbackVideo,
+                                        mediaDescription = "正确反馈动画",
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
                             } else {
                                 InternalMediaImage(
                                     imageUrl = option.imageUrl,

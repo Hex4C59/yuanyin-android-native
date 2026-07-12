@@ -8,6 +8,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -18,8 +20,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.yuanyin.children.MainActivity
 import com.yuanyin.children.core.stage.StageTemplate
+import com.yuanyin.children.training.model.TrainingChoiceFeedback
 import com.yuanyin.children.training.model.TrainingChoiceOption
 import com.yuanyin.children.training.model.TrainingCourse
+import com.yuanyin.children.training.model.TrainingFeedbackMedia
 import com.yuanyin.children.training.model.TrainingQuestion
 import com.yuanyin.children.training.model.TrainingQuestionContent
 import com.yuanyin.children.training.model.TrainingStage
@@ -280,7 +284,7 @@ class TrainingScreensInstrumentedTest {
                                 )
                             }
                     },
-                    onCompleteAuditoryDiscrimination = { completionClicks += 1 },
+                    onCompleteAuditoryChoice = { completionClicks += 1 },
                 )
             }
         }
@@ -295,6 +299,106 @@ class TrainingScreensInstrumentedTest {
         assertEquals(2, sequenceClicks)
         assertEquals(1, completionClicks)
     }
+
+    @Test
+    fun auditoryIdentificationRequiresPromptBeforeChoiceAndUsesDedicatedCompletionControl() {
+        val course = trainingCourse()
+        val stage =
+            TrainingStage(
+                id = 18,
+                title = "听觉辨识",
+                learnedTimes = 0,
+                isUnlocked = true,
+                totalParts = 1,
+                template = StageTemplate.AuditoryIdentification,
+                lastCompletedAt = "",
+            )
+        var promptClicks = 0
+        var selectedOptionId: Int? = null
+        var completionClicks = 0
+        composeRule.activity.setContent {
+            var identification by remember { mutableStateOf(TrainingIdentificationUiState()) }
+            YuanyinTheme {
+                TrainingCatalogScreen(
+                    courseState = TrainingCourseUiState(hasLoaded = true, courses = listOf(course)),
+                    stageState =
+                        TrainingStageUiState(
+                            course = course,
+                            catalog = TrainingStageCatalog("f9499c90-038f-4ee3-8567-407393234006", listOf(stage)),
+                        ),
+                    questionState =
+                        TrainingQuestionUiState(
+                            course = course,
+                            stage = stage,
+                            requestedPage = 1,
+                            question = identificationQuestion(),
+                            identification = identification,
+                        ),
+                    expanded = true,
+                    onCoursesVisible = {},
+                    onCourseClick = {},
+                    onCourseBack = {},
+                    onCourseRetry = {},
+                    onStageRetry = {},
+                    onToggleIdentificationPrompt = {
+                        promptClicks += 1
+                        identification = TrainingIdentificationUiState(isSelectionEnabled = true)
+                    },
+                    onIdentificationChoice = { optionId ->
+                        selectedOptionId = optionId
+                        identification =
+                            identification.copy(
+                                isSelectionEnabled = false,
+                                selectedOptionId = optionId,
+                            )
+                    },
+                    onCompleteAuditoryChoice = { completionClicks += 1 },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("帮助").assertIsDisplayed()
+        composeRule.onNodeWithText("知道了").performClick()
+        composeRule.onNodeWithText("坡").assertIsNotEnabled()
+        composeRule.onNodeWithContentDescription("播放题干音").performClick()
+        assertEquals(1, promptClicks)
+        composeRule.onNodeWithText("坡").assertIsEnabled().performClick()
+        assertEquals(0, selectedOptionId)
+        composeRule.onNodeWithContentDescription("完成听觉辨识训练").performClick()
+        assertEquals(1, completionClicks)
+    }
+
+    private fun identificationQuestion() =
+        TrainingQuestion(
+            partId = 947,
+            page = 1,
+            totalPages = 1,
+            template = StageTemplate.AuditoryIdentification,
+            content =
+                TrainingQuestionContent.Choice(
+                    promptAudioUrl = "http://10.10.16.135/prompt.mp3",
+                    options =
+                        listOf(
+                            TrainingChoiceOption(0, "坡", "http://10.10.16.135/po.png", "", false),
+                            TrainingChoiceOption(1, "趴", "http://10.10.16.135/pa.png", "", true),
+                        ),
+                    feedback =
+                        TrainingChoiceFeedback(
+                            success =
+                                TrainingFeedbackMedia(
+                                    "http://10.10.16.135/success.mp3",
+                                    "http://10.10.16.135/success.webm",
+                                    "http://10.10.16.135/success.png",
+                                ),
+                            failed =
+                                TrainingFeedbackMedia(
+                                    "http://10.10.16.135/failed.mp3",
+                                    "http://10.10.16.135/failed.webm",
+                                    "",
+                                ),
+                        ),
+                ),
+        )
 
     private fun trainingCourse() =
         TrainingCourse(

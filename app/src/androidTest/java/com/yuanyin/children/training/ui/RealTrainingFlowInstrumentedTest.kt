@@ -30,29 +30,8 @@ class RealTrainingFlowInstrumentedTest {
 
     @Test
     fun completesARealAuditoryDiscriminationStage() {
-        val arguments = InstrumentationRegistry.getArguments()
-        val phone = arguments.getString("privatePhone").orEmpty()
-        val password = arguments.getString("privatePassword").orEmpty()
-        assumeTrue("Private synthetic credentials were not supplied", phone.isNotBlank() && password.isNotBlank())
-
-        composeRule.waitUntil(timeoutMillis = 10_000) {
-            composeRule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size >= 2
-        }
-        composeRule.onAllNodes(hasSetTextAction())[0].performTextClearance()
-        composeRule.onAllNodes(hasSetTextAction())[0].performTextInput(phone)
-        composeRule.onAllNodes(hasSetTextAction())[1].performTextClearance()
-        composeRule.onAllNodes(hasSetTextAction())[1].performTextInput(password)
-        composeRule.onNodeWithText("登录").performClick()
-
-        composeRule.waitUntil(timeoutMillis = 15_000) {
-            composeRule.onAllNodesWithText("我的课程").fetchSemanticsNodes().isNotEmpty()
-        }
-        if (composeRule.onAllNodesWithText("听觉分辨").fetchSemanticsNodes().isEmpty()) {
-            composeRule.onAllNodesWithText("1.【ɑ】基础训练")[0].performClick()
-        }
-        composeRule.waitUntil(timeoutMillis = 15_000) {
-            composeRule.onAllNodesWithText("听觉分辨").fetchSemanticsNodes().isNotEmpty()
-        }
+        signInWithPrivateSyntheticAccount()
+        openFirstCourseStages("听觉分辨")
         composeRule.onNodeWithText("听觉分辨").performClick()
         composeRule.waitUntil(timeoutMillis = 15_000) {
             composeRule.onAllNodesWithText("知道了").fetchSemanticsNodes().isNotEmpty() ||
@@ -73,10 +52,92 @@ class RealTrainingFlowInstrumentedTest {
             composeRule.onAllNodesWithText("2/2").fetchSemanticsNodes().isNotEmpty()
         }
 
+        captureEvidence("p7.3a-real-auditory-tablet.png")
+
+        composeRule.onNodeWithContentDescription("完成听觉分辨训练").performClick()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithContentDescription("完成听觉分辨训练").fetchSemanticsNodes().isEmpty() &&
+                composeRule.onAllNodesWithText("可学习").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun completesARealAuditoryIdentificationStage() {
+        signInWithPrivateSyntheticAccount()
+        openFirstCourseStages("听觉辨识")
+        composeRule.onNodeWithText("听觉辨识").performClick()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithText("知道了").fetchSemanticsNodes().isNotEmpty() ||
+                composeRule.onAllNodesWithText("1/4").fetchSemanticsNodes().isNotEmpty()
+        }
+        if (composeRule.onAllNodesWithText("知道了").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithText("知道了").performClick()
+        }
+
+        val correctAnswers = listOf("爬(pá)", "爸(bà)", "ɑ", "妈(mā)")
+        correctAnswers.forEachIndexed { index, answer ->
+            val page = index + 1
+            composeRule.waitUntil(timeoutMillis = 15_000) {
+                composeRule.onAllNodesWithText("$page/4").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithContentDescription("播放题干音").performClick()
+            composeRule.waitUntil(timeoutMillis = 5_000) {
+                composeRule.onAllNodesWithContentDescription("停止题干音").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.waitUntil(timeoutMillis = 15_000) {
+                composeRule.onAllNodesWithContentDescription("播放题干音").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithText(answer).performClick()
+            composeRule.waitUntil(timeoutMillis = 15_000) {
+                composeRule.onAllNodesWithContentDescription("正确反馈动画").fetchSemanticsNodes().isNotEmpty()
+            }
+
+            if (page == 1) captureEvidence("p7.3b-real-identification-tablet.png")
+            if (page < correctAnswers.size) {
+                composeRule.onNodeWithContentDescription("下一题").performClick()
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("完成听觉辨识训练").performClick()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithContentDescription("完成听觉辨识训练").fetchSemanticsNodes().isEmpty() &&
+                composeRule.onAllNodesWithText("可学习").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun signInWithPrivateSyntheticAccount() {
+        val arguments = InstrumentationRegistry.getArguments()
+        val phone = arguments.getString("privatePhone").orEmpty()
+        val password = arguments.getString("privatePassword").orEmpty()
+        assumeTrue("Private synthetic credentials were not supplied", phone.isNotBlank() && password.isNotBlank())
+
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size >= 2
+        }
+        composeRule.onAllNodes(hasSetTextAction())[0].performTextClearance()
+        composeRule.onAllNodes(hasSetTextAction())[0].performTextInput(phone)
+        composeRule.onAllNodes(hasSetTextAction())[1].performTextClearance()
+        composeRule.onAllNodes(hasSetTextAction())[1].performTextInput(password)
+        composeRule.onNodeWithText("登录").performClick()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithText("我的课程").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun openFirstCourseStages(stageTitle: String) {
+        if (composeRule.onAllNodesWithText(stageTitle).fetchSemanticsNodes().isEmpty()) {
+            composeRule.onAllNodesWithText("1.【ɑ】基础训练")[0].performClick()
+        }
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithText(stageTitle).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun captureEvidence(fileName: String) {
         val output =
             File(
                 InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null),
-                "p7.3a-real-auditory-tablet.png",
+                fileName,
             )
         FileOutputStream(output).use { stream ->
             composeRule
@@ -84,12 +145,6 @@ class RealTrainingFlowInstrumentedTest {
                 .captureToImage()
                 .asAndroidBitmap()
                 .compress(Bitmap.CompressFormat.PNG, 100, stream)
-        }
-
-        composeRule.onNodeWithContentDescription("完成听觉分辨训练").performClick()
-        composeRule.waitUntil(timeoutMillis = 15_000) {
-            composeRule.onAllNodesWithContentDescription("完成听觉分辨训练").fetchSemanticsNodes().isEmpty() &&
-                composeRule.onAllNodesWithText("可学习").fetchSemanticsNodes().isNotEmpty()
         }
     }
 }

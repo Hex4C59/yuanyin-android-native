@@ -1,6 +1,7 @@
 package com.yuanyin.children.training.ui
 
 import com.yuanyin.children.auth.model.UserMode
+import com.yuanyin.children.core.audio.AudioError
 import com.yuanyin.children.core.audio.AudioOperationResult
 import com.yuanyin.children.core.audio.AudioPlayback
 import com.yuanyin.children.core.audio.AudioPlaybackEvent
@@ -13,7 +14,10 @@ import com.yuanyin.children.training.data.TrainingCourseListResult
 import com.yuanyin.children.training.data.TrainingQuestionResult
 import com.yuanyin.children.training.data.TrainingRepository
 import com.yuanyin.children.training.data.TrainingStageListResult
+import com.yuanyin.children.training.model.TrainingChoiceFeedback
+import com.yuanyin.children.training.model.TrainingChoiceOption
 import com.yuanyin.children.training.model.TrainingCourse
+import com.yuanyin.children.training.model.TrainingFeedbackMedia
 import com.yuanyin.children.training.model.TrainingQuestion
 import com.yuanyin.children.training.model.TrainingQuestionContent
 import com.yuanyin.children.training.model.TrainingStage
@@ -193,6 +197,89 @@ class TrainingViewModelTest {
         }
 
     @Test
+    fun `auditory identification unlocks only after prompt completion and renders feedback`() =
+        runTest(dispatcher) {
+            repository.stageResult = TrainingStageListResult.Success(IDENTIFICATION_CATALOG)
+            viewModel.loadStages("1001", COURSE)
+            advanceUntilIdle()
+            repository.questionResult = identificationQuestion(page = 1)
+            viewModel.openStage("1001", IDENTIFICATION_STAGE)
+            advanceUntilIdle()
+
+            viewModel.chooseAuditoryIdentification(1)
+            advanceUntilIdle()
+            assertEquals(0, playback.played.size)
+
+            viewModel.toggleAuditoryIdentificationPrompt()
+            advanceUntilIdle()
+            assertEquals(AudioSource.Remote(PROMPT_AUDIO), playback.played.single())
+            assertEquals(true, viewModel.questionState.value.identification.isPromptPlaying)
+            assertEquals(false, viewModel.questionState.value.identification.isSelectionEnabled)
+
+            playback.fail()
+            advanceUntilIdle()
+            assertEquals(TrainingIdentificationUiState(), viewModel.questionState.value.identification)
+            assertEquals(true, viewModel.playbackState.value.hasError)
+
+            viewModel.toggleAuditoryIdentificationPrompt()
+            advanceUntilIdle()
+            playback.complete()
+            advanceUntilIdle()
+            assertEquals(
+                TrainingIdentificationUiState(isSelectionEnabled = true),
+                viewModel.questionState.value.identification,
+            )
+
+            viewModel.chooseAuditoryIdentification(0)
+            advanceUntilIdle()
+            assertEquals(AudioSource.Remote(FAILED_AUDIO), playback.played.last())
+            assertEquals(0, viewModel.questionState.value.identification.selectedOptionId)
+            assertEquals(null, viewModel.questionState.value.identification.successFeedbackVideoUrl)
+            playback.complete()
+            advanceUntilIdle()
+            assertEquals(true, viewModel.questionState.value.identification.isSelectionEnabled)
+
+            viewModel.chooseAuditoryIdentification(1)
+            advanceUntilIdle()
+            assertEquals(AudioSource.Remote(SUCCESS_AUDIO), playback.played.last())
+            assertEquals(
+                SUCCESS_VIDEO,
+                viewModel.questionState.value.identification.successFeedbackVideoUrl,
+            )
+            assertEquals(
+                SUCCESS_POSTER,
+                viewModel.questionState.value.identification.successFeedbackPosterUrl,
+            )
+            playback.complete()
+            advanceUntilIdle()
+            assertEquals(true, viewModel.questionState.value.identification.isSelectionEnabled)
+        }
+
+    @Test
+    fun `auditory identification completion clears question and refreshes stages`() =
+        runTest(dispatcher) {
+            repository.stageResult = TrainingStageListResult.Success(IDENTIFICATION_CATALOG)
+            viewModel.loadStages("1001", COURSE)
+            advanceUntilIdle()
+            repository.questionResult = identificationQuestion(page = 1)
+            viewModel.openStage("1001", IDENTIFICATION_STAGE)
+            advanceUntilIdle()
+            for (page in 2..4) {
+                repository.questionResult = identificationQuestion(page)
+                viewModel.nextQuestion("1001")
+                advanceUntilIdle()
+            }
+
+            repository.completionResult = TrainingCompletionResult.Success
+            viewModel.completeAuditoryChoice("1001")
+            advanceUntilIdle()
+
+            assertEquals(TrainingQuestionUiState(), viewModel.questionState.value)
+            assertEquals(1, repository.completionCalls)
+            assertEquals(2, repository.stageCalls)
+        }
+
+    @Test
     fun `auditory completion stays retryable and refreshes stages exactly once after success`() =
         runTest(dispatcher) {
             repository.stageResult = TrainingStageListResult.Success(CATALOG)
@@ -206,13 +293,13 @@ class TrainingViewModelTest {
             advanceUntilIdle()
 
             repository.completionResult = TrainingCompletionResult.Failure(AppError.Offline)
-            viewModel.completeAuditoryDiscrimination("1001")
+            viewModel.completeAuditoryChoice("1001")
             advanceUntilIdle()
             assertEquals(TrainingMessage.Offline, viewModel.questionState.value.message)
             assertEquals(1, repository.completionCalls)
 
             repository.completionResult = TrainingCompletionResult.Success
-            viewModel.completeAuditoryDiscrimination("1001")
+            viewModel.completeAuditoryChoice("1001")
             advanceUntilIdle()
             assertEquals(TrainingQuestionUiState(), viewModel.questionState.value)
             assertEquals(2, repository.completionCalls)
@@ -271,6 +358,42 @@ class TrainingViewModelTest {
             ),
         )
 
+    private fun identificationQuestion(page: Int) =
+        TrainingQuestionResult.Success(
+            TrainingQuestion(
+                partId = 940 + page,
+                page = page,
+                totalPages = 4,
+                template = StageTemplate.AuditoryIdentification,
+                content =
+                    TrainingQuestionContent.Choice(
+                        promptAudioUrl = PROMPT_AUDIO,
+                        options =
+                            listOf(
+                                TrainingChoiceOption(
+                                    id = 0,
+                                    label = "坡",
+                                    imageUrl = "http://10.10.16.135/po.png",
+                                    audioUrl = "",
+                                    isCorrect = false,
+                                ),
+                                TrainingChoiceOption(
+                                    id = 1,
+                                    label = "趴",
+                                    imageUrl = "http://10.10.16.135/pa.png",
+                                    audioUrl = "",
+                                    isCorrect = true,
+                                ),
+                            ),
+                        feedback =
+                            TrainingChoiceFeedback(
+                                success = TrainingFeedbackMedia(SUCCESS_AUDIO, SUCCESS_VIDEO, SUCCESS_POSTER),
+                                failed = TrainingFeedbackMedia(FAILED_AUDIO, "http://10.10.16.135/fail.webm", ""),
+                            ),
+                    ),
+            ),
+        )
+
     private companion object {
         val COURSE =
             TrainingCourse(
@@ -297,6 +420,26 @@ class TrainingViewModelTest {
                         ),
                     ),
             )
+        val IDENTIFICATION_STAGE =
+            TrainingStage(
+                id = 18,
+                title = "听觉辨识",
+                learnedTimes = 0,
+                isUnlocked = true,
+                totalParts = 4,
+                template = StageTemplate.AuditoryIdentification,
+                lastCompletedAt = "",
+            )
+        val IDENTIFICATION_CATALOG =
+            TrainingStageCatalog(
+                turn = "123e4567-e89b-12d3-a456-426614174000",
+                stages = listOf(IDENTIFICATION_STAGE),
+            )
+        const val PROMPT_AUDIO = "http://10.10.16.135/prompt.mp3"
+        const val SUCCESS_AUDIO = "http://10.10.16.135/success.mp3"
+        const val FAILED_AUDIO = "http://10.10.16.135/failed.mp3"
+        const val SUCCESS_VIDEO = "http://10.10.16.135/success.webm"
+        const val SUCCESS_POSTER = "http://10.10.16.135/success.png"
     }
 }
 
@@ -336,7 +479,7 @@ private class FakeTrainingRepository : TrainingRepository {
         return questionResult
     }
 
-    override suspend fun completeAuditoryDiscrimination(
+    override suspend fun completeAuditoryChoice(
         userId: String,
         course: TrainingCourse,
         catalog: TrainingStageCatalog,
@@ -383,5 +526,10 @@ private class FakeTrainingAudioPlayback : AudioPlayback {
         val source = (mutableState.value as? AudioPlaybackState.Playing)?.source ?: return
         mutableState.value = AudioPlaybackState.Idle
         mutableEvents.emit(AudioPlaybackEvent.Completed(source))
+    }
+
+    fun fail() {
+        val source = (mutableState.value as? AudioPlaybackState.Playing)?.source ?: return
+        mutableState.value = AudioPlaybackState.Failed(source, AudioError.Network)
     }
 }

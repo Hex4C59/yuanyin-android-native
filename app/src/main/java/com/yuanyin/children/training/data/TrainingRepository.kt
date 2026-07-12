@@ -5,6 +5,7 @@ import com.yuanyin.children.core.network.AppError
 import com.yuanyin.children.core.network.NetworkResult
 import com.yuanyin.children.core.network.approvedInternalMediaUrlOrNull
 import com.yuanyin.children.core.network.networkCall
+import com.yuanyin.children.core.stage.StageTemplate
 import com.yuanyin.children.core.stage.StageTemplateFamily
 import com.yuanyin.children.core.stage.StageTemplateRegistry
 import com.yuanyin.children.core.stage.StageTemplateResolution
@@ -43,7 +44,7 @@ interface TrainingRepository {
         page: Int,
     ): TrainingQuestionResult
 
-    suspend fun completeAuditoryDiscrimination(
+    suspend fun completeAuditoryChoice(
         userId: String,
         course: TrainingCourse,
         catalog: TrainingStageCatalog,
@@ -160,7 +161,7 @@ class DefaultTrainingRepository(
         }
     }
 
-    override suspend fun completeAuditoryDiscrimination(
+    override suspend fun completeAuditoryChoice(
         userId: String,
         course: TrainingCourse,
         catalog: TrainingStageCatalog,
@@ -168,7 +169,7 @@ class DefaultTrainingRepository(
         finalQuestion: TrainingQuestion,
     ): TrainingCompletionResult {
         if (
-            stage.template != com.yuanyin.children.core.stage.StageTemplate.AuditoryDiscrimination ||
+            stage.template !in AUDITORY_CHOICE_TEMPLATES ||
             finalQuestion.template != stage.template ||
             finalQuestion.page != stage.totalParts ||
             finalQuestion.totalPages != stage.totalParts ||
@@ -186,7 +187,7 @@ class DefaultTrainingRepository(
                         partId = finalQuestion.partId,
                         voiceUrl = "",
                         turn = catalog.turn,
-                        status = AUDITORY_DISCRIMINATION_COMPLETE_STATUS,
+                        status = AUDITORY_CHOICE_COMPLETE_STATUS,
                     )
                 }
             } ?: return TrainingCompletionResult.Failure(AppError.Timeout)
@@ -415,6 +416,11 @@ class DefaultTrainingRepository(
 
     private companion object {
         const val DEFAULT_TIMEOUT_MILLIS = 5_000L
-        const val AUDITORY_DISCRIMINATION_COMPLETE_STATUS = 2
+        const val AUDITORY_CHOICE_COMPLETE_STATUS = 2
+        val AUDITORY_CHOICE_TEMPLATES =
+            setOf(
+                StageTemplate.AuditoryDiscrimination,
+                StageTemplate.AuditoryIdentification,
+            )
     }
 }

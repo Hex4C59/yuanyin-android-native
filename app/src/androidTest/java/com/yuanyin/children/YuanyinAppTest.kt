@@ -107,7 +107,7 @@ class YuanyinAppTest {
     }
 
     @Test
-    fun topLevelNavigationAnchorsItsFixedFiveItemGroupAtTheWindowBottom() {
+    fun topLevelNavigationUsesBottomBarAtEveryWindowSize() {
         composeRule.activity.setContent {
             YuanyinTheme {
                 YuanyinMainShell()
@@ -121,38 +121,28 @@ class YuanyinAppTest {
                 composeRule.onAllNodes(hasText(label) and hasClickAction())[0]
             }
         val itemBounds = items.map { it.fetchSemanticsNode().boundsInRoot }
-        val isNavigationRail = itemBounds.last().center.y - itemBounds.first().center.y > 1f
-
-        if (isNavigationRail) {
-            val groupHeight = itemBounds.last().bottom - itemBounds.first().top
-            val itemCenterX = itemBounds.first().center.x
-            assertTrue(
-                "Navigation rail items must share one column",
-                itemBounds.all { it.center.x == itemCenterX },
-            )
-            assertTrue(
-                "Navigation rail group must have a stable bounded height",
-                groupHeight < rootBounds.height * 0.65f,
-            )
-            assertTrue(
-                "Navigation rail group must begin in the lower half",
-                itemBounds.first().top >= rootBounds.center.y,
-            )
-            assertTrue(
-                "Navigation rail group must remain close to the bottom",
-                rootBounds.bottom - itemBounds.last().bottom < rootBounds.height * 0.12f,
-            )
-        } else {
-            val itemCenterY = itemBounds.first().center.y
-            assertTrue(
-                "Bottom navigation items must share one row",
-                itemBounds.all { it.center.y == itemCenterY },
-            )
-            assertTrue(
-                "Bottom navigation must stay near the window bottom",
-                itemBounds.first().top >= rootBounds.top + rootBounds.height * 0.75f,
-            )
-        }
+        val itemCenterY = itemBounds.first().center.y
+        assertTrue(
+            "Top-level destinations must share one bottom navigation row",
+            itemBounds.all { it.center.y == itemCenterY },
+        )
+        assertTrue(
+            "Bottom navigation destinations must preserve their horizontal order",
+            itemBounds.zipWithNext().all { (left, right) -> left.center.x < right.center.x },
+        )
+        assertTrue(
+            "Bottom navigation must stay near the window bottom",
+            itemBounds.first().top >= rootBounds.top + rootBounds.height * 0.75f,
+        )
+        assertTrue(
+            "Bottom navigation must remain inside the root bottom edge",
+            rootBounds.bottom - itemBounds.last().bottom < rootBounds.height * 0.12f,
+        )
+        val contentBounds = composeRule.onNodeWithText("暂无训练计划").fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "Destination content must not overlap the bottom navigation",
+            contentBounds.bottom <= itemBounds.first().top,
+        )
 
         labels.zip(items).forEach { (label, item) ->
             composeRule.onNodeWithContentDescription(label).assertIsDisplayed()
@@ -162,7 +152,7 @@ class YuanyinAppTest {
         val evidenceFile =
             File(
                 InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null),
-                "p3.5-navigation-tablet.png",
+                "p3.8-navigation-bottom-tablet.png",
             )
         FileOutputStream(evidenceFile).use { stream ->
             composeRule

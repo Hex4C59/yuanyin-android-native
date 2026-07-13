@@ -82,6 +82,8 @@ P2.1 使用当前Widget的 `POST user/passSignIn` 契约，表单字段为 `uid`
 
 2026-07-13 P3.6在同一华为平板验证课程/资讯选择驱动主从布局。全量仪器测试53项中51项通过、2项私有真实训练用例按既有条件跳过；宽屏集成测试证明两类页面首次和刷新均为0详情请求，课程2001到2002、资讯7到8均各请求一次并可关闭。873x1840约388dp与物理竖屏保持Compact全屏详情，2588x1840约1150dp与物理横屏通过Expanded流程。三变体各154项JVM测试及`qualityGate`通过；全宽课程/资讯证据SHA-256分别为`C263CCF25C22E1C098487D270200605CE1697C5C726B6E12AF8E55119AD1496E`、`90244AB92C543C8446CC84A4855FA8FABBC1A6CBF370E3132691FCA404F6E345`。
 
+2026-07-13 P3.8按产品确认将五入口在全部窗口固定为Material 3底部导航栏，内容区继续按窗口尺寸单栏/双栏自适应。华为平板横屏2800x1840、竖屏1840x2800、873x1840约388dp和1840x2588约1150dp四种窗口专测及完整54项仪器测试通过；真实登录训练课程/阶段页面证据为`evidence/p3/p3.8-navigation-bottom-tablet.png`。测试结束已执行`wm size reset`、恢复自动旋转、卸载测试包并保留主Debug应用前台。
+
 P3.4性能数据仅作为Debug模拟器后续回归基线：手机AVD强制 `-gpu host` 后使用NVIDIA OpenGL ES翻译器，5次含Keystore会话校验的冷启动WaitTime为1814、1433、1426、1407、1459ms，平均1507.8ms；缓存稳定后7次1秒ADB课程列表滑动共533帧，jank 16帧/3.00%，50/90/95/99分位17/18/19/26ms，Missed Vsync 0。SwiftShader下31.85% jank的结果已判定为无效环境噪声，不作为应用基线；模拟器结果不替代P8真机性能验收。
 
 2026-07-12 P4.2a在 `yuanyin_phone_api35` 执行21个Compose仪器测试、0失败。真实合成账号通过原生页面更新昵称、性别和言语障碍类型，Repository在每次POST成功后GET回读服务端最终状态；验收后已恢复合成资料基线。公开截图位于 `evidence/p4/p4.2a-*.png`，私有凭据和设备层级继续只保存在 `evidence/private/`。
@@ -120,7 +122,7 @@ Physical density: 360
 
 该设备用于平板布局、厂商权限、ARM64、录音、播放和JNI真机验证。模拟器结果不能替代音频真机证据。
 
-当前平板上的 `com.yuanyin.children.debug` 沿用早期本机 `C:\Users\hex4c59\.android\debug.keystore` 调试证书，SHA-256为 `A2AA7DBE50DFC8F73FA1D3B2B3C44A4B6D6C68DF8B9B2623CBACD5B142DC3B3E`；D盘 `Android\UserHome` 后生成的默认调试证书不同。为保留已装Debug应用及其数据，平板覆盖构建必须通过AGP注入参数使用前者，禁止因 `INSTALL_FAILED_UPDATE_INCOMPATIBLE` 直接卸载主应用；测试包可在验收后单独卸载。该证书只用于Debug，不是旧正式签名或本地交付Release密钥。
+2026-07-13 P3.8重新读取平板已装 `com.yuanyin.children.debug` 的实际APK证书，当前SHA-256为 `29C4C7F8D07BCD4C7390D5A082A8A9188FA79DDAF679BD5A698685542655D5E4`，与 `D:\APP\code\Android\UserHome\debug.keystore` 一致。P3.5/P3.7记录的C盘早期证书反映当时安装状态，但后续Debug覆盖安装已经切换为D盘证书；以后覆盖前先核对已装APK证书，不再根据历史记录注入C盘证书，也禁止因 `INSTALL_FAILED_UPDATE_INCOMPATIBLE` 直接卸载主应用。测试包可在验收后单独卸载。调试证书只用于Debug，不是旧正式签名或本地交付Release密钥。
 
 2026-07-12 P5.4b1在该设备完成基础硬件切片：`verifyDeviceCompatibility`确认API 31、ARM64和4 KB页；3.1秒真实麦克风录音生成99200字节PCM，符合16000 Hz、单声道、16-bit的32000字节/秒；本地播放进入播放态并自然完成；录制中退后台后未完成文件被删除，清缓存后 `cache/audio` 为空；P6.2 JNI测试2项通过，整套仪器测试33项、0失败。耳机、锁屏、来电和目标手机听感仍属于P5.4b2。
 

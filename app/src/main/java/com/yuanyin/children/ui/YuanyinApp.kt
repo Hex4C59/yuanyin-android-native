@@ -26,6 +26,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.adaptive.navigationsuite.ExperimentalMaterial3AdaptiveNavigationSuiteApi
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -498,6 +499,7 @@ fun YuanyinMainShell(
     var selectedNewsId by rememberSaveable { mutableStateOf<Int?>(null) }
 
     NavigationSuiteScaffold(
+        navigationSuiteType = NavigationSuiteType.NavigationBar,
         navigationItems = {
             TopLevelDestination.entries.forEach { destination ->
                 NavigationSuiteItem(
@@ -513,7 +515,6 @@ fun YuanyinMainShell(
                 )
             }
         },
-        navigationItemVerticalArrangement = Arrangement.Bottom,
     ) {
         DestinationScreen(
             destination = selectedDestination,

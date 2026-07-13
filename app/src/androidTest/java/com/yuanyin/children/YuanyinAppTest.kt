@@ -3,9 +3,14 @@ package com.yuanyin.children
 import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
@@ -13,12 +18,15 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.yuanyin.children.auth.model.UserMode
@@ -80,6 +88,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import java.io.FileOutputStream
+import kotlin.math.abs
 
 @RunWith(AndroidJUnit4::class)
 class YuanyinAppTest {
@@ -528,6 +537,7 @@ class YuanyinAppTest {
 
         composeRule.onNodeWithText("测试儿童").assertIsDisplayed()
         composeRule.onNodeWithText("广东-深圳  2018-06-01  男").assertIsDisplayed()
+        composeRule.onNodeWithTag("profile-summary").performClick()
         composeRule.onNodeWithText("个人资料").performClick()
         composeRule.onNodeWithText("学习记录").performClick()
         composeRule.onNodeWithText("评估记录").performClick()
@@ -535,11 +545,75 @@ class YuanyinAppTest {
         composeRule.onNodeWithText("退出登录").performClick()
         composeRule.onNodeWithText("账户管理").assertDoesNotExist()
         composeRule.onNodeWithText("修改密码").assertDoesNotExist()
-        assertEquals(1, profileClicks)
+        assertEquals(2, profileClicks)
         assertEquals(1, learningClicks)
         assertEquals(1, evaluationClicks)
         assertEquals(1, settingsClicks)
         assertEquals(1, logoutClicks)
+    }
+
+    @Test
+    fun profileDashboardStacksSummaryActionsAndLogoutAtCompactWidth() {
+        showProfileDashboard(width = 388.dp)
+
+        assertStackedProfileDashboard()
+        assertProfileActionGrid()
+    }
+
+    @Test
+    fun profileDashboardStacksSummaryActionsAndLogoutAtMediumWidth() {
+        showProfileDashboard(width = 720.dp)
+
+        assertStackedProfileDashboard()
+        assertProfileActionGrid()
+    }
+
+    @Test
+    fun profileDashboardUsesSupportingPaneAtExpandedWidth() {
+        showProfileDashboard(width = 960.dp)
+
+        val summary = composeRule.onNodeWithTag("profile-summary").fetchSemanticsNode().boundsInRoot
+        val actions = composeRule.onNodeWithTag("profile-actions").fetchSemanticsNode().boundsInRoot
+        val logout = composeRule.onNodeWithTag("profile-logout").fetchSemanticsNode().boundsInRoot
+
+        assertTrue("Expanded profile summary must be left of the action grid", summary.right <= actions.left)
+        assertTrue("Expanded logout must remain below the profile summary", logout.top >= summary.bottom)
+        assertTrue("Expanded logout must remain inside the supporting pane", logout.right <= actions.left)
+        assertProfileActionGrid()
+    }
+
+    @Test
+    fun profileDashboardBoundsLongTextAndDisablesSigningOutAction() {
+        val longProfile =
+            sampleProfile().copy(
+                name = "很长的合成测试儿童昵称用于验证平板和手机文字不会越界",
+                province = "广东省-深圳市-南山区-用于验证超长地域字段",
+            )
+        showProfileDashboard(
+            width = 388.dp,
+            profile = longProfile,
+            isSigningOut = true,
+        )
+
+        val summary = composeRule.onNodeWithTag("profile-summary").fetchSemanticsNode().boundsInRoot
+        val name = composeRule.onNodeWithText(longProfile.name).fetchSemanticsNode().boundsInRoot
+        val details =
+            composeRule
+                .onNodeWithText("${longProfile.province}  ${longProfile.birthday}  ${longProfile.sex}")
+                .fetchSemanticsNode()
+                .boundsInRoot
+
+        assertTrue(
+            "Long nickname must remain inside the profile summary",
+            name.left >= summary.left && name.right <= summary.right,
+        )
+        assertTrue(
+            "Long profile details must remain inside the profile summary",
+            details.left >= summary.left && details.right <= summary.right,
+        )
+        composeRule.onNodeWithContentDescription("头像").assertIsDisplayed()
+        composeRule.onNodeWithTag("profile-logout").assertIsNotEnabled()
+        composeRule.onNodeWithText("退出登录").assertDoesNotExist()
     }
 
     @Test
@@ -1119,6 +1193,74 @@ class YuanyinAppTest {
                 )
             }
         }
+    }
+
+    private fun showProfileDashboard(
+        width: Dp,
+        profile: UserProfile = sampleProfile(),
+        isSigningOut: Boolean = false,
+    ) {
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                Box(Modifier.width(width).height(720.dp)) {
+                    ProfileHomeScreen(
+                        uiState = ProfileUiState(userId = profile.id.toString(), profile = profile),
+                        onRetry = {},
+                        onProfileClick = {},
+                        onLearningHistoryClick = {},
+                        onEvaluationHistoryClick = {},
+                        onSettingsClick = {},
+                        onLogout = {},
+                        isSigningOut = isSigningOut,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun assertStackedProfileDashboard() {
+        val summary = composeRule.onNodeWithTag("profile-summary").fetchSemanticsNode().boundsInRoot
+        val actions = composeRule.onNodeWithTag("profile-actions").fetchSemanticsNode().boundsInRoot
+        val logout = composeRule.onNodeWithTag("profile-logout").fetchSemanticsNode().boundsInRoot
+
+        assertTrue(
+            "Compact and medium profile summary must be above the action grid",
+            summary.bottom <= actions.top,
+        )
+        assertTrue(
+            "Compact and medium logout must be below the action grid",
+            logout.top >= actions.bottom,
+        )
+    }
+
+    private fun assertProfileActionGrid() {
+        val density = composeRule.activity.resources.displayMetrics.density
+        val personal = composeRule.onNodeWithTag("profile-action-个人资料").fetchSemanticsNode().boundsInRoot
+        val learning = composeRule.onNodeWithTag("profile-action-学习记录").fetchSemanticsNode().boundsInRoot
+        val evaluation = composeRule.onNodeWithTag("profile-action-评估记录").fetchSemanticsNode().boundsInRoot
+        val settings = composeRule.onNodeWithTag("profile-action-设置").fetchSemanticsNode().boundsInRoot
+
+        assertTrue(
+            "First action row must share one vertical center",
+            abs(personal.center.y - learning.center.y) < 1f,
+        )
+        assertTrue(
+            "Second action row must share one vertical center",
+            abs(evaluation.center.y - settings.center.y) < 1f,
+        )
+        assertTrue(
+            "Action grid must have two columns",
+            personal.center.x < learning.center.x &&
+                evaluation.center.x < settings.center.x,
+        )
+        assertTrue(
+            "Action grid rows must not overlap",
+            personal.bottom <= evaluation.top && learning.bottom <= settings.top,
+        )
+        assertTrue(
+            "Profile action targets must remain comfortably above the 48dp minimum",
+            listOf(personal, learning, evaluation, settings).all { it.height >= 112f * density },
+        )
     }
 
     private fun captureRootEvidence(fileName: String) {

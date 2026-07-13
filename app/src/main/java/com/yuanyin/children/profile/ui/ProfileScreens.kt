@@ -1,18 +1,22 @@
 package com.yuanyin.children.profile.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -27,6 +31,8 @@ import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -44,7 +50,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.yuanyin.children.R
 import com.yuanyin.children.profile.model.UserProfile
@@ -53,6 +63,10 @@ import com.yuanyin.children.ui.YuanyinLayout
 
 private val LegacyProfileBlue = Color(0xFF03A9F4)
 private val LegacyLogoutCoral = Color(0xFFF96D73)
+private val ProfileCardShape = RoundedCornerShape(6.dp)
+private const val PROFILE_SUMMARY_TAG = "profile-summary"
+private const val PROFILE_ACTIONS_TAG = "profile-actions"
+private const val PROFILE_LOGOUT_TAG = "profile-logout"
 
 @Composable
 fun ProfileHomeScreen(
@@ -94,90 +108,275 @@ private fun ProfileHomeContent(
     isSigningOut: Boolean,
     modifier: Modifier,
 ) {
-    Column(
-        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .background(LegacyProfileBlue)
-                    .clickable(onClick = onProfileClick)
-                    .padding(horizontal = 24.dp, vertical = 28.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ProfileAvatar(profile, Modifier.size(76.dp))
-            Column(Modifier.weight(1f).padding(start = 18.dp)) {
-                Text(profile.name.ifBlank { "未设置" }, color = Color.White, style = MaterialTheme.typography.titleLarge)
-                val summary =
-                    listOf(
-                        profile.province,
-                        profile.birthday,
-                        profile.sex,
-                    ).filter(String::isNotBlank).joinToString("  ")
-                if (summary.isNotBlank()) {
-                    Text(
-                        summary,
-                        modifier = Modifier.padding(top = 8.dp),
-                        color = Color.White.copy(alpha = 0.9f),
-                        style = MaterialTheme.typography.bodyMedium,
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val expanded = maxWidth >= YuanyinLayout.listDetailMinWidth
+        val scrollState = rememberScrollState()
+
+        if (expanded) {
+            Column(Modifier.fillMaxSize().verticalScroll(scrollState)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Column(Modifier.width(312.dp)) {
+                        ProfileSummaryCard(
+                            profile = profile,
+                            expanded = true,
+                            onClick = onProfileClick,
+                        )
+                        Spacer(Modifier.height(20.dp))
+                        ProfileLogoutButton(
+                            onLogout = onLogout,
+                            isSigningOut = isSigningOut,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    ProfileActionGrid(
+                        onProfileClick = onProfileClick,
+                        onLearningHistoryClick = onLearningHistoryClick,
+                        onEvaluationHistoryClick = onEvaluationHistoryClick,
+                        onSettingsClick = onSettingsClick,
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "查看个人资料", tint = Color.White)
-        }
-
-        Column(Modifier.fillMaxWidth().padding(top = 16.dp).background(MaterialTheme.colorScheme.surface)) {
-            ProfileMenuRow(Icons.Outlined.PersonOutline, "个人资料", onProfileClick)
-            HorizontalDivider()
-            ProfileMenuRow(Icons.Outlined.School, "学习记录", onLearningHistoryClick)
-            HorizontalDivider()
-            ProfileMenuRow(Icons.AutoMirrored.Outlined.Article, "评估记录", onEvaluationHistoryClick)
-            HorizontalDivider()
-            ProfileMenuRow(Icons.Outlined.Settings, "设置", onSettingsClick)
-        }
-
-        Spacer(Modifier.height(28.dp))
-        Button(
-            onClick = onLogout,
-            enabled = !isSigningOut,
-            modifier = Modifier.fillMaxWidth(0.8f).widthIn(max = 480.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = LegacyLogoutCoral),
-            shape = RoundedCornerShape(4.dp),
-        ) {
-            if (isSigningOut) {
-                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Color.White)
-            } else {
-                Text("退出登录")
+        } else {
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .verticalScroll(scrollState)
+                        .padding(horizontal = 16.dp, vertical = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                ProfileSummaryCard(
+                    profile = profile,
+                    expanded = false,
+                    onClick = onProfileClick,
+                    modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth(),
+                )
+                Spacer(Modifier.height(16.dp))
+                ProfileActionGrid(
+                    onProfileClick = onProfileClick,
+                    onLearningHistoryClick = onLearningHistoryClick,
+                    onEvaluationHistoryClick = onEvaluationHistoryClick,
+                    onSettingsClick = onSettingsClick,
+                    modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth(),
+                )
+                Spacer(Modifier.height(20.dp))
+                ProfileLogoutButton(
+                    onLogout = onLogout,
+                    isSigningOut = isSigningOut,
+                    modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
+                )
+                Spacer(Modifier.height(20.dp))
             }
         }
-        Spacer(Modifier.height(28.dp))
     }
 }
 
 @Composable
-private fun ProfileMenuRow(
+private fun ProfileSummaryCard(
+    profile: UserProfile,
+    expanded: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val summary =
+        listOf(
+            profile.province,
+            profile.birthday,
+            profile.sex,
+        ).filter(String::isNotBlank).joinToString("  ")
+
+    Card(
+        onClick = onClick,
+        modifier = modifier.testTag(PROFILE_SUMMARY_TAG),
+        shape = ProfileCardShape,
+        colors = CardDefaults.cardColors(containerColor = LegacyProfileBlue),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    ) {
+        if (expanded) {
+            Column(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 260.dp).padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                ProfileAvatar(profile, Modifier.size(96.dp))
+                Text(
+                    text = profile.name.ifBlank { "未设置" },
+                    modifier = Modifier.padding(top = 16.dp),
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleLarge,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                )
+                if (summary.isNotBlank()) {
+                    Text(
+                        text = summary,
+                        modifier = Modifier.padding(top = 8.dp),
+                        color = Color.White.copy(alpha = 0.9f),
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                Row(
+                    modifier = Modifier.padding(top = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("查看资料", color = Color.White, style = MaterialTheme.typography.bodyLarge)
+                    Icon(
+                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = "查看个人资料",
+                        tint = Color.White,
+                    )
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 112.dp).padding(horizontal = 20.dp, vertical = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ProfileAvatar(profile, Modifier.size(76.dp))
+                Column(Modifier.weight(1f).padding(horizontal = 18.dp)) {
+                    Text(
+                        text = profile.name.ifBlank { "未设置" },
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleLarge,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (summary.isNotBlank()) {
+                        Text(
+                            text = summary,
+                            modifier = Modifier.padding(top = 8.dp),
+                            color = Color.White.copy(alpha = 0.9f),
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = "查看个人资料",
+                    tint = Color.White,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileActionGrid(
+    onProfileClick: () -> Unit,
+    onLearningHistoryClick: () -> Unit,
+    onEvaluationHistoryClick: () -> Unit,
+    onSettingsClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.testTag(PROFILE_ACTIONS_TAG),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            ProfileActionCard(
+                icon = Icons.Outlined.PersonOutline,
+                label = "个人资料",
+                onClick = onProfileClick,
+                modifier = Modifier.weight(1f),
+            )
+            ProfileActionCard(
+                icon = Icons.Outlined.School,
+                label = "学习记录",
+                onClick = onLearningHistoryClick,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            ProfileActionCard(
+                icon = Icons.AutoMirrored.Outlined.Article,
+                label = "评估记录",
+                onClick = onEvaluationHistoryClick,
+                modifier = Modifier.weight(1f),
+            )
+            ProfileActionCard(
+                icon = Icons.Outlined.Settings,
+                label = "设置",
+                onClick = onSettingsClick,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProfileActionCard(
     icon: ImageVector,
     label: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .height(58.dp)
-                .clickable(onClick = onClick)
-                .padding(horizontal = 18.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Card(
+        onClick = onClick,
+        modifier = modifier.height(128.dp).testTag("profile-action-$label"),
+        shape = ProfileCardShape,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
-        Icon(icon, contentDescription = null, tint = LegacyProfileBlue)
-        Text(label, modifier = Modifier.weight(1f).padding(start = 16.dp), style = MaterialTheme.typography.bodyLarge)
-        Icon(
-            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.outline,
-        )
+        Column(
+            modifier = Modifier.fillMaxSize().padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(32.dp),
+                tint = LegacyProfileBlue,
+            )
+            Text(
+                text = label,
+                modifier = Modifier.padding(top = 12.dp),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProfileLogoutButton(
+    onLogout: () -> Unit,
+    isSigningOut: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Button(
+        onClick = onLogout,
+        enabled = !isSigningOut,
+        modifier = modifier.testTag(PROFILE_LOGOUT_TAG),
+        colors = ButtonDefaults.buttonColors(containerColor = LegacyLogoutCoral),
+        shape = RoundedCornerShape(4.dp),
+    ) {
+        if (isSigningOut) {
+            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Color.White)
+        } else {
+            Text("退出登录")
+        }
     }
 }
 

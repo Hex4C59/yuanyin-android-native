@@ -17,11 +17,13 @@
 ## 自适应布局
 
 - Android Developers: https://developer.android.com/develop/ui/compose/layouts/adaptive
+- Android canonical layouts: https://developer.android.com/develop/adaptive-apps/guides/canonical-layouts
+- Android large-screen UI: https://developer.android.com/guide/topics/large-screens/user-interface
 - Android布局与导航模式：https://developer.android.com/design/ui/mobile/guides/layout-and-content/layout-and-nav-patterns
 - Android自适应导航：https://developer.android.com/develop/adaptive-apps/guides/build-adaptive-navigation
-- 结论：按应用窗口的Compact/Medium/Expanded尺寸类别决策；大屏使用多窗格和自适应导航；需测试多窗口和输入方式。
+- 结论：按应用窗口的Compact/Medium/Expanded尺寸类别决策；大屏使用多窗格和自适应导航；Supporting pane可在Expanded将主要内容与约三分之一辅助区域并列，Compact将内容纵向组织；大屏按钮和卡片应限制在适合其功能的宽度；需测试多窗口和输入方式。
 - 2026-07-13 P3.8补充结论：官方通用模式建议Compact使用底部导航、大屏通常切换为左侧导航轨，并明确不推荐大屏无条件沿用底栏；底部导航适合3-5个同级目的地。
-- 落实：所有新页面必须有手机与平板验收，不按设备型号硬编码。ADR-057按用户确认将本产品恰好五个顶层入口固定到底部，作为明确产品例外；课程、资讯、训练等内容区仍按窗口尺寸单栏/双栏自适应，并以横竖屏、多窗口和内容不遮挡证据补偿偏离。
+- 落实：所有新页面必须有手机与平板验收，不按设备型号硬编码。ADR-057按用户确认将本产品恰好五个顶层入口固定到底部，作为明确产品例外；课程、资讯、训练等内容区仍按窗口尺寸单栏/双栏自适应，并以横竖屏、多窗口和内容不遮挡证据补偿偏离。P3.11按ADR-060将个人中心主操作作为2×2入口区、账户资料作为Expanded侧栏，窄窗口改为纵向排列；二手教育应用截图只用于发现布局候选，不单独形成决策。
 
 ## 16 KB页大小
 

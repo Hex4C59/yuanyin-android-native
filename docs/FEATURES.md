@@ -12,7 +12,7 @@
 | 课程 | 列表/详情/购买 | 课程列表与详情 | VERIFIED | 真实child账号加载56门课程、内网封面和详情成功；Compact保持全屏详情。Expanded首次0详情请求并全宽浏览，点击后精确单次请求并分栏，可替换/关闭，刷新和保存选择契约通过；只读展示价格，不迁移购买或支付；`evidence/p3/p3.6-course-list-tablet.png`。 |
 | 训练课程与题目 | 已购课程、阶段、11类题目、翻页和训练执行 | 原生结构化训练浏览与执行 | IN_PROGRESS | P3.9验证宽屏首次只显示全宽课程列表，P3.10按后续用户确认把选中后的主从阶段改为全宽课程内容并保留返回列表入口；证据见`evidence/p3/p3.9-training-courses-tablet.png`、`evidence/p3/p3.10-training-content-tablet.png`。P7.2a/P7.2b已验证课程、阶段、11模板解析、内网媒体、翻页/重试/返回恢复；P7.3a/P7.3b已验证两种听觉模板及兼容完成记录并回滚数据库副作用。录音、分析、安全上传和其余模板留P7.2c/P7.3。 |
 | 资讯 | 列表/详情/帮助 | 原生列表-详情 | VERIFIED | 真实`newsID=0`资讯、7张内网图、长正文、帮助和二维码通过；Compact保持全屏详情。Expanded首次0详情请求并全宽浏览，点击后精确单次请求并分栏，可替换/关闭，刷新和保存选择契约通过；`evidence/p3/p3.6-news-list-tablet.png`。 |
-| 个人资料查看 | 查看头像、昵称、病种、性别、生日、地域 | 原生只读资料 | VERIFIED | 严格验证`result=success`和会话用户ID；可选空字段显示未设置，外部头像不请求并降级本地默认图。华为平板通过真实Java后端历史形态夹具完成空资料只读加载、现有入口补全、数据库落库和全新登录GET回读，数据库随后原样恢复；证据见`evidence/p3/p3.7-*.png`。 |
+| 个人资料查看 | 查看头像、昵称、病种、性别、生日、地域 | 原生只读资料与自适应个人中心 | VERIFIED | 严格验证`result=success`和会话用户ID；可选空字段显示未设置，外部头像不请求并降级本地默认图。P3.11将个人中心改为Compact/Medium纵向、Expanded资料侧栏加2×2入口，华为平板和Galaxy手机真实合成账号通过；证据见`evidence/p3/p3.7-*.png`和`evidence/p3/p3.11-profile-*.png`。 |
 | 个人资料编辑 | 头像、昵称、病种、性别、生日、地域修改 | 原生资料编辑 | VERIFIED | P4.1头像与P4.2a/P4.2b普通资料均通过真实内网更新和回读；头像在华为平板完成选图、裁剪、上传和强停恢复，证据见 `evidence/p4/` |
 | 学习记录 | 列表与训练入口 | 原生只读记录 | VERIFIED | 真实合成账号 `POST /user/trainingHistory` 返回200空数组并显示“没有记录项”；成功/空/错/超时/重试和字段映射有测试；记录不进入P7训练；`evidence/p3/p3.3b-learning-empty.png` |
 | 评估记录 | 列表与结果 | 原生只读记录 | VERIFIED | 真实合成账号固定模板4返回400 `err_empty_eval_result`并精确映射“没有记录项”；其他400不吞掉，成功字段、分数、旋转恢复有测试；结果图表留P7；`evidence/p3/p3.3b-evaluation-empty.png` |

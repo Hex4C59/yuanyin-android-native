@@ -3,6 +3,7 @@ package com.yuanyin.children.training.ui
 import android.Manifest
 import android.graphics.Bitmap
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,7 +31,9 @@ import com.yuanyin.children.training.model.TrainingQuestion
 import com.yuanyin.children.training.model.TrainingQuestionContent
 import com.yuanyin.children.training.model.TrainingStage
 import com.yuanyin.children.training.model.TrainingStageCatalog
+import com.yuanyin.children.ui.LocalAuthenticatedMediaHttpClient
 import com.yuanyin.children.ui.theme.YuanyinTheme
+import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -367,19 +370,19 @@ class TrainingScreensInstrumentedTest {
                     onCourseBack = {},
                     onCourseRetry = {},
                     onStageRetry = {},
-                    onToggleBreathPrompt = {
+                    onTogglePracticePrompt = {
                         promptClicks += 1
                         practice = practice.copy(isPromptCompleted = true)
                     },
-                    onStartBreathRecording = {
+                    onStartPracticeRecording = {
                         recordClicks += 1
                         practice = practice.copy(isRecording = true, inputLevelPercent = 62)
                     },
-                    onStopBreathRecording = {
+                    onStopPracticeRecording = {
                         stopClicks += 1
                         practice = practice.copy(isRecording = false, hasRecorded = true)
                     },
-                    onCompleteBreathTraining = { completionClicks += 1 },
+                    onCompletePracticeTraining = { completionClicks += 1 },
                 )
             }
         }
@@ -396,6 +399,132 @@ class TrainingScreensInstrumentedTest {
         assertEquals(1, stopClicks)
         composeRule.onNodeWithText("本题录音已完成").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("完成呼吸训练").performClick()
+        assertEquals(1, completionClicks)
+    }
+
+    @Test
+    fun durationTrainingShowsFiveSecondAnalysisFeedbackAndBoundedControls() {
+        InstrumentationRegistry
+            .getInstrumentation()
+            .uiAutomation
+            .grantRuntimePermission(
+                InstrumentationRegistry.getInstrumentation().targetContext.packageName,
+                Manifest.permission.RECORD_AUDIO,
+            )
+        val course = trainingCourse()
+        val stage =
+            TrainingStage(
+                id = 21,
+                title = "音长训练",
+                learnedTimes = 0,
+                isUnlocked = true,
+                totalParts = 1,
+                template = StageTemplate.DurationTraining,
+                lastCompletedAt = "",
+            )
+        val practice = mutableStateOf(TrainingPracticeUiState())
+        var promptClicks = 0
+        var guideClicks = 0
+        var recordClicks = 0
+        var stopClicks = 0
+        var completionClicks = 0
+        composeRule.activity.setContent {
+            CompositionLocalProvider(LocalAuthenticatedMediaHttpClient provides OkHttpClient()) {
+                YuanyinTheme {
+                    TrainingCatalogScreen(
+                        courseState = TrainingCourseUiState(hasLoaded = true, courses = listOf(course)),
+                        stageState =
+                            TrainingStageUiState(
+                                course = course,
+                                catalog =
+                                    TrainingStageCatalog(
+                                        "f9499c90-038f-4ee3-8567-407393234006",
+                                        listOf(stage),
+                                    ),
+                            ),
+                        questionState =
+                            TrainingQuestionUiState(
+                                course = course,
+                                stage = stage,
+                                requestedPage = 1,
+                                question =
+                                    TrainingQuestion(
+                                        partId = 73,
+                                        page = 1,
+                                        totalPages = 1,
+                                        template = StageTemplate.DurationTraining,
+                                        content =
+                                            TrainingQuestionContent.Guided(
+                                                title = "请尽可能持续发音/a:/",
+                                                instruction = "",
+                                                imageUrl = "",
+                                                posterUrl =
+                                                    "http://10.10.16.135:5000/lansys/local-media/assets/common/image/tree.png",
+                                                animationUrl =
+                                                    "http://10.10.16.135:5000/lansys/local-media/assets/common/video/apptree.webm",
+                                                exampleAudioUrl =
+                                                    "http://10.10.16.135:5000/lansys/local-media/assets/common/audio/a.mp3",
+                                                successAudioUrl = "",
+                                                failedAudioUrl = "",
+                                                guideAudioUrl =
+                                                    "http://10.10.16.135:5000/lansys/local-media/assets/common/audio/child-course-yinchang-a_5.mp3",
+                                            ),
+                                    ),
+                                practice = practice.value,
+                            ),
+                        expanded = true,
+                        onCoursesVisible = {},
+                        onCourseClick = {},
+                        onCourseBack = {},
+                        onCourseRetry = {},
+                        onStageRetry = {},
+                        onTogglePracticePrompt = {
+                            promptClicks += 1
+                            practice.value = practice.value.copy(isPromptCompleted = true)
+                        },
+                        onPlayDurationGuide = { guideClicks += 1 },
+                        onStartPracticeRecording = {
+                            recordClicks += 1
+                            practice.value = practice.value.copy(isRecording = true, inputLevelPercent = 58)
+                        },
+                        onStopPracticeRecording = {
+                            stopClicks += 1
+                            practice.value = practice.value.copy(isRecording = false, isAnalyzing = true)
+                        },
+                        onCompletePracticeTraining = { completionClicks += 1 },
+                    )
+                }
+            }
+        }
+
+        composeRule
+            .onNodeWithText("录音结束后，树的生长时间会反馈本次发音的音长。", substring = true)
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("知道了").performClick()
+        composeRule.onNodeWithContentDescription("开始音长录音").assertIsNotEnabled()
+        composeRule.onNodeWithContentDescription("播放音长提示音").performClick()
+        assertEquals(1, promptClicks)
+        composeRule.onNodeWithContentDescription("播放5秒音长示范").assertIsEnabled().performClick()
+        assertEquals(1, guideClicks)
+        composeRule.onNodeWithContentDescription("开始音长录音").assertIsEnabled().performClick()
+        assertEquals(1, recordClicks)
+        composeRule.onNodeWithText("录音中，最长5秒").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("停止音长录音").performClick()
+        assertEquals(1, stopClicks)
+        composeRule.onNodeWithText("正在分析音长...").assertIsDisplayed()
+
+        composeRule.runOnIdle {
+            practice.value =
+                practice.value.copy(
+                    isAnalyzing = false,
+                    hasRecorded = true,
+                    durationSeconds = 1.8,
+                    durationFeedbackSequence = 1,
+                )
+        }
+        composeRule.onNodeWithText("检测音长 1.8 秒").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("音长训练反馈动画").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("完成音长训练").performClick()
         assertEquals(1, completionClicks)
     }
 

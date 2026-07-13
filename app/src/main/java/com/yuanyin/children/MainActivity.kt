@@ -46,6 +46,8 @@ class MainActivity : ComponentActivity() {
                 container.audioPlayback,
                 container.audioCapture,
                 container.audioFileStore,
+                container.wavUploadPreparer,
+                container.voiceAnalyzer,
             )
         }
     }

@@ -153,6 +153,26 @@ class RealTrainingFlowInstrumentedTest {
         InstrumentationRegistry.getArguments().getString("evidenceName")?.let(::captureEvidence)
     }
 
+    @Test
+    fun recordsAndCompletesARealDurationTraining() {
+        recordControlledDurationSignal()
+        captureEvidence(
+            InstrumentationRegistry.getArguments().getString("evidenceName")
+                ?: "p7.3d-real-duration-tablet.png",
+        )
+        composeRule.onNodeWithContentDescription("完成音长训练").performClick()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithContentDescription("完成音长训练").fetchSemanticsNodes().isEmpty() &&
+                composeRule.onAllNodesWithText("可学习").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun recordsARealDurationWithoutBackendMutation() {
+        recordControlledDurationSignal()
+        InstrumentationRegistry.getArguments().getString("evidenceName")?.let(::captureEvidence)
+    }
+
     private fun signInWithPrivateSyntheticAccount() {
         val arguments = InstrumentationRegistry.getArguments()
         val phone = arguments.getString("privatePhone").orEmpty()
@@ -259,7 +279,74 @@ class RealTrainingFlowInstrumentedTest {
         SystemClock.sleep(500)
     }
 
-    private fun startControlledBreathSignal(): ControlledSignal {
+    private fun recordControlledDurationSignal() {
+        signInWithPrivateSyntheticAccount()
+        InstrumentationRegistry
+            .getInstrumentation()
+            .uiAutomation
+            .grantRuntimePermission(
+                InstrumentationRegistry.getInstrumentation().targetContext.packageName,
+                Manifest.permission.RECORD_AUDIO,
+            )
+        openFirstCourseStages("音长训练")
+        composeRule.onNodeWithText("音长训练").performClick()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithText("知道了").fetchSemanticsNodes().isNotEmpty() ||
+                composeRule.onAllNodesWithText("1/1").fetchSemanticsNodes().isNotEmpty()
+        }
+        if (composeRule.onAllNodesWithText("知道了").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithText("知道了").performClick()
+        }
+        composeRule.waitUntil(timeoutMillis = 20_000) {
+            composeRule.onAllNodesWithContentDescription("重播音长提示音").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        val audioDirectory = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "audio")
+        audioDirectory.listFiles().orEmpty().forEach(File::delete)
+        composeRule.onNodeWithContentDescription("开始音长录音").performClick()
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("录音中，最长5秒").fetchSemanticsNodes().isNotEmpty()
+        }
+        assertTrue(audioDirectory.listFiles().orEmpty().isNotEmpty())
+
+        val controlledSignal = startControlledDurationSignal()
+        try {
+            composeRule.waitUntil(timeoutMillis = 15_000) {
+                composeRule.onAllNodesWithText("检测音长", substring = true).fetchSemanticsNodes().isNotEmpty()
+            }
+        } finally {
+            controlledSignal.close()
+        }
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            audioDirectory.listFiles().orEmpty().isEmpty()
+        }
+        assertTrue(audioDirectory.listFiles().orEmpty().isEmpty())
+        assertTrue(
+            composeRule.onAllNodesWithContentDescription("音长训练反馈动画").fetchSemanticsNodes().isNotEmpty(),
+        )
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule
+                .onAllNodes(
+                    SemanticsMatcher.expectValue(
+                        SemanticsProperties.StateDescription,
+                        "视频已开始播放",
+                    ),
+                ).fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        SystemClock.sleep(500)
+    }
+
+    private fun startControlledBreathSignal(): ControlledSignal =
+        startControlledSignal("audio/matrix/strength-loud.wav", looping = true)
+
+    private fun startControlledDurationSignal(): ControlledSignal =
+        startControlledSignal("audio/matrix/duration-long.wav", looping = true)
+
+    private fun startControlledSignal(
+        assetPath: String,
+        looping: Boolean,
+    ): ControlledSignal {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val audioManager = instrumentation.targetContext.getSystemService(AudioManager::class.java)
         val originalVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
@@ -268,8 +355,8 @@ class RealTrainingFlowInstrumentedTest {
             audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC),
             0,
         )
-        val signalFile = File(instrumentation.targetContext.cacheDir, "controlled-breath.wav")
-        instrumentation.context.assets.open("audio/matrix/strength-loud.wav").use { input ->
+        val signalFile = File(instrumentation.targetContext.cacheDir, "controlled-training.wav")
+        instrumentation.context.assets.open(assetPath).use { input ->
             FileOutputStream(signalFile).use(input::copyTo)
         }
         val player =
@@ -282,7 +369,7 @@ class RealTrainingFlowInstrumentedTest {
                         .build(),
                 )
                 setDataSource(signalFile.absolutePath)
-                isLooping = true
+                isLooping = looping
                 setVolume(1f, 1f)
                 prepare()
                 start()

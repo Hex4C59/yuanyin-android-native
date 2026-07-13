@@ -3,6 +3,7 @@ package com.yuanyin.children.ui
 import android.view.ViewGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +29,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import com.yuanyin.children.core.network.approvedInternalMediaUrlOrNull
+import kotlinx.coroutines.delay
 import okhttp3.OkHttpClient
 
 val LocalAuthenticatedMediaHttpClient = compositionLocalOf<OkHttpClient?> { null }
@@ -42,9 +44,11 @@ fun InternalMediaVideo(
     repeat: Boolean = true,
     showControls: Boolean = false,
     autoPlay: Boolean = true,
+    maxPlaybackDurationMillis: Long? = null,
     onPlaybackCompleted: () -> Unit = {},
     onPlaybackError: () -> Unit = {},
 ) {
+    require(maxPlaybackDurationMillis == null || maxPlaybackDurationMillis > 0)
     val okHttpClient = requireNotNull(LocalAuthenticatedMediaHttpClient.current)
     val approvedUrl = requireNotNull(videoUrl.approvedInternalMediaUrlOrNull()?.takeIf(String::isNotBlank))
     val context = LocalContext.current.applicationContext
@@ -81,7 +85,7 @@ fun InternalMediaVideo(
                             }
 
                             override fun onPlaybackStateChanged(playbackState: Int) {
-                                if (playbackState == Player.STATE_ENDED) {
+                                if (playbackState == Player.STATE_ENDED && videoState != InternalVideoState.Completed) {
                                     videoState = InternalVideoState.Completed
                                     currentOnPlaybackCompleted()
                                 }
@@ -92,6 +96,17 @@ fun InternalMediaVideo(
                     playWhenReady = autoPlay
                 }
         }
+    LaunchedEffect(videoPlayer, videoState, maxPlaybackDurationMillis) {
+        if (videoState != InternalVideoState.Playing || maxPlaybackDurationMillis == null) return@LaunchedEffect
+        val mediaDuration = videoPlayer.duration.takeIf { it > 0 }
+        val playbackDuration = mediaDuration?.let { minOf(it, maxPlaybackDurationMillis) } ?: maxPlaybackDurationMillis
+        delay(playbackDuration)
+        if (videoState == InternalVideoState.Playing) {
+            videoPlayer.pause()
+            videoState = InternalVideoState.Completed
+            currentOnPlaybackCompleted()
+        }
+    }
     DisposableEffect(videoPlayer) {
         onDispose { videoPlayer.release() }
     }

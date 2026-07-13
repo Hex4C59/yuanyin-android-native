@@ -59,6 +59,14 @@ interface TrainingRepository {
         stage: TrainingStage,
         finalQuestion: TrainingQuestion,
     ): TrainingCompletionResult
+
+    suspend fun completeDurationTraining(
+        userId: String,
+        course: TrainingCourse,
+        catalog: TrainingStageCatalog,
+        stage: TrainingStage,
+        finalQuestion: TrainingQuestion,
+    ): TrainingCompletionResult
 }
 
 sealed interface TrainingCourseListResult {
@@ -188,6 +196,17 @@ class DefaultTrainingRepository(
         finalQuestion: TrainingQuestion,
     ): TrainingCompletionResult {
         if (stage.template != StageTemplate.BreathTraining) return TrainingCompletionResult.InvalidRequest
+        return completeWithoutVoice(userId, course, catalog, stage, finalQuestion)
+    }
+
+    override suspend fun completeDurationTraining(
+        userId: String,
+        course: TrainingCourse,
+        catalog: TrainingStageCatalog,
+        stage: TrainingStage,
+        finalQuestion: TrainingQuestion,
+    ): TrainingCompletionResult {
+        if (stage.template != StageTemplate.DurationTraining) return TrainingCompletionResult.InvalidRequest
         return completeWithoutVoice(userId, course, catalog, stage, finalQuestion)
     }
 
@@ -427,6 +446,7 @@ class DefaultTrainingRepository(
                         explicitSuccess
                     },
                 failedAudioUrl = failed,
+                guideAudioUrl = repeatAudio,
             )
         }.getOrNull()
     }

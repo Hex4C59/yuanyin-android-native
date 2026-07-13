@@ -51,6 +51,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -72,6 +73,8 @@ import com.yuanyin.children.training.model.TrainingStage
 import com.yuanyin.children.ui.InternalMediaImage
 import com.yuanyin.children.ui.InternalMediaVideo
 import com.yuanyin.children.ui.YuanyinLayout
+import java.util.Locale
+import kotlin.math.roundToLong
 
 @Composable
 fun TrainingCatalogScreen(
@@ -96,11 +99,12 @@ fun TrainingCatalogScreen(
     onToggleIdentificationPrompt: () -> Unit = {},
     onIdentificationChoice: (Int) -> Unit = {},
     onCompleteAuditoryChoice: () -> Unit = {},
-    onToggleBreathPrompt: () -> Unit = {},
-    onStartBreathRecording: () -> Unit = {},
-    onStopBreathRecording: () -> Unit = {},
+    onTogglePracticePrompt: () -> Unit = {},
+    onStartPracticeRecording: () -> Unit = {},
+    onStopPracticeRecording: () -> Unit = {},
+    onPlayDurationGuide: () -> Unit = {},
     onTrainingPermissionDenied: () -> Unit = {},
-    onCompleteBreathTraining: () -> Unit = {},
+    onCompletePracticeTraining: () -> Unit = {},
 ) {
     LaunchedEffect(Unit) { onCoursesVisible() }
     if (questionState.stage != null) {
@@ -116,11 +120,12 @@ fun TrainingCatalogScreen(
             onToggleIdentificationPrompt = onToggleIdentificationPrompt,
             onIdentificationChoice = onIdentificationChoice,
             onCompleteAuditory = onCompleteAuditoryChoice,
-            onToggleBreathPrompt = onToggleBreathPrompt,
-            onStartBreathRecording = onStartBreathRecording,
-            onStopBreathRecording = onStopBreathRecording,
+            onTogglePracticePrompt = onTogglePracticePrompt,
+            onStartPracticeRecording = onStartPracticeRecording,
+            onStopPracticeRecording = onStopPracticeRecording,
+            onPlayDurationGuide = onPlayDurationGuide,
             onPermissionDenied = onTrainingPermissionDenied,
-            onCompleteBreath = onCompleteBreathTraining,
+            onCompletePractice = onCompletePracticeTraining,
             modifier = modifier,
         )
     } else if (stageState.course != null) {
@@ -373,11 +378,12 @@ private fun TrainingQuestionScreen(
     onToggleIdentificationPrompt: () -> Unit,
     onIdentificationChoice: (Int) -> Unit,
     onCompleteAuditory: () -> Unit,
-    onToggleBreathPrompt: () -> Unit,
-    onStartBreathRecording: () -> Unit,
-    onStopBreathRecording: () -> Unit,
+    onTogglePracticePrompt: () -> Unit,
+    onStartPracticeRecording: () -> Unit,
+    onStopPracticeRecording: () -> Unit,
+    onPlayDurationGuide: () -> Unit,
     onPermissionDenied: () -> Unit,
-    onCompleteBreath: () -> Unit,
+    onCompletePractice: () -> Unit,
     modifier: Modifier,
 ) {
     val stage = state.stage ?: return
@@ -385,8 +391,10 @@ private fun TrainingQuestionScreen(
     val isAuditoryIdentification = stage.template == StageTemplate.AuditoryIdentification
     val isAuditoryChoice = isAuditoryDiscrimination || isAuditoryIdentification
     val isBreathTraining = stage.template == StageTemplate.BreathTraining
+    val isDurationTraining = stage.template == StageTemplate.DurationTraining
+    val isRecordingPractice = isBreathTraining || isDurationTraining
     var showHelp by rememberSaveable(stage.id) {
-        mutableStateOf((isAuditoryChoice || isBreathTraining) && stage.learnedTimes == 0)
+        mutableStateOf((isAuditoryChoice || isRecordingPractice) && stage.learnedTimes == 0)
     }
     if (showHelp && isAuditoryChoice) {
         AuditoryChoiceHelp(
@@ -397,17 +405,20 @@ private fun TrainingQuestionScreen(
     if (showHelp && isBreathTraining) {
         BreathTrainingHelp(onDismiss = { showHelp = false })
     }
+    if (showHelp && isDurationTraining) {
+        DurationTrainingHelp(onDismiss = { showHelp = false })
+    }
     val context = LocalContext.current
     val permissionLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) onStartBreathRecording() else onPermissionDenied()
+            if (granted) onStartPracticeRecording() else onPermissionDenied()
         }
-    val requestBreathRecording = {
+    val requestPracticeRecording = {
         if (
             ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
         ) {
-            onStartBreathRecording()
+            onStartPracticeRecording()
         } else {
             permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
@@ -431,11 +442,16 @@ private fun TrainingQuestionScreen(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (isAuditoryChoice || isBreathTraining) {
+            if (isAuditoryChoice || isRecordingPractice) {
                 IconButton(onClick = { showHelp = true }) {
                     Icon(
                         Icons.Default.Info,
-                        contentDescription = if (isBreathTraining) "呼吸训练帮助" else "听觉分辨帮助",
+                        contentDescription =
+                            when {
+                                isBreathTraining -> "呼吸训练帮助"
+                                isDurationTraining -> "音长训练帮助"
+                                else -> "听觉分辨帮助"
+                            },
                     )
                 }
             }
@@ -494,7 +510,11 @@ private fun TrainingQuestionScreen(
         ) {
             IconButton(
                 onClick = onPrevious,
-                enabled = !state.isLoading && !state.practice.isRecording && state.requestedPage > 1,
+                enabled =
+                    !state.isLoading &&
+                        !state.practice.isRecording &&
+                        !state.practice.isAnalyzing &&
+                        state.requestedPage > 1,
             ) {
                 Icon(Icons.Default.SkipPrevious, contentDescription = "上一题")
             }
@@ -530,30 +550,51 @@ private fun TrainingQuestionScreen(
                     )
                 }
             }
-            if (isBreathTraining) {
+            if (isRecordingPractice) {
                 IconButton(
-                    onClick = onToggleBreathPrompt,
-                    enabled = !state.practice.isRecording && !state.isCompleting,
+                    onClick = onTogglePracticePrompt,
+                    enabled = !state.practice.isRecording && !state.practice.isAnalyzing && !state.isCompleting,
                 ) {
                     Icon(
                         if (state.practice.isPromptPlaying) Icons.Default.Stop else Icons.Default.PlayArrow,
                         contentDescription =
                             when {
-                                state.practice.isPromptPlaying -> "停止呼吸提示音"
-                                state.practice.isPromptCompleted -> "重播呼吸提示音"
-                                else -> "播放呼吸提示音"
+                                state.practice.isPromptPlaying ->
+                                    if (isBreathTraining) "停止呼吸提示音" else "停止音长提示音"
+                                state.practice.isPromptCompleted ->
+                                    if (isBreathTraining) "重播呼吸提示音" else "重播音长提示音"
+                                else -> if (isBreathTraining) "播放呼吸提示音" else "播放音长提示音"
                             },
                     )
                 }
+                if (isDurationTraining) {
+                    IconButton(
+                        onClick = onPlayDurationGuide,
+                        enabled =
+                            state.practice.isPromptCompleted &&
+                                !state.practice.isRecording &&
+                                !state.practice.isAnalyzing &&
+                                !state.isCompleting,
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = "播放5秒音长示范")
+                    }
+                }
                 IconButton(
-                    onClick = if (state.practice.isRecording) onStopBreathRecording else requestBreathRecording,
+                    onClick = if (state.practice.isRecording) onStopPracticeRecording else requestPracticeRecording,
                     enabled =
                         !state.isCompleting &&
+                            !state.practice.isAnalyzing &&
                             (state.practice.isRecording || state.practice.isPromptCompleted),
                 ) {
                     Icon(
                         if (state.practice.isRecording) Icons.Default.Stop else Icons.Default.Mic,
-                        contentDescription = if (state.practice.isRecording) "停止呼吸录音" else "开始呼吸录音",
+                        contentDescription =
+                            when {
+                                state.practice.isRecording && isBreathTraining -> "停止呼吸录音"
+                                state.practice.isRecording -> "停止音长录音"
+                                isBreathTraining -> "开始呼吸录音"
+                                else -> "开始音长录音"
+                            },
                     )
                 }
             }
@@ -577,15 +618,22 @@ private fun TrainingQuestionScreen(
                         )
                     }
                 }
-            } else if (isBreathTraining && state.requestedPage == stage.totalParts) {
+            } else if (isRecordingPractice && state.requestedPage == stage.totalParts) {
                 IconButton(
-                    onClick = onCompleteBreath,
-                    enabled = !state.isLoading && !state.isCompleting && !state.practice.isRecording,
+                    onClick = onCompletePractice,
+                    enabled =
+                        !state.isLoading &&
+                            !state.isCompleting &&
+                            !state.practice.isRecording &&
+                            !state.practice.isAnalyzing,
                 ) {
                     if (state.isCompleting) {
                         CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                     } else {
-                        Icon(Icons.Default.Check, contentDescription = "完成呼吸训练")
+                        Icon(
+                            Icons.Default.Check,
+                            contentDescription = if (isBreathTraining) "完成呼吸训练" else "完成音长训练",
+                        )
                     }
                 }
             } else {
@@ -594,6 +642,7 @@ private fun TrainingQuestionScreen(
                     enabled =
                         !state.isLoading &&
                             !state.practice.isRecording &&
+                            !state.practice.isAnalyzing &&
                             state.requestedPage < stage.totalParts,
                 ) {
                     Icon(Icons.Default.SkipNext, contentDescription = "下一题")
@@ -727,24 +776,36 @@ private fun QuestionContent(
                 }
                 item {
                     Box(Modifier.widthIn(max = 520.dp).fillMaxWidth().aspectRatio(4f / 3f)) {
-                        if (template == StageTemplate.BreathTraining && practice.breathTriggered) {
-                            InternalMediaVideo(
-                                videoUrl = content.animationUrl,
-                                mediaDescription = "呼吸训练达标动画",
-                                modifier = Modifier.fillMaxSize(),
-                                repeat = false,
-                            )
-                        } else {
-                            InternalMediaImage(
-                                imageUrl = content.imageUrl.ifBlank { content.posterUrl },
-                                contentDescription = content.title,
-                                modifier = Modifier.fillMaxSize(),
-                                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                            )
+                        when {
+                            template == StageTemplate.BreathTraining && practice.breathTriggered ->
+                                InternalMediaVideo(
+                                    videoUrl = content.animationUrl,
+                                    mediaDescription = "呼吸训练达标动画",
+                                    modifier = Modifier.fillMaxSize(),
+                                    repeat = false,
+                                )
+                            template == StageTemplate.DurationTraining && practice.durationSeconds != null ->
+                                key(practice.durationFeedbackSequence) {
+                                    InternalMediaVideo(
+                                        videoUrl = content.animationUrl,
+                                        mediaDescription = "音长训练反馈动画",
+                                        modifier = Modifier.fillMaxSize(),
+                                        repeat = false,
+                                        maxPlaybackDurationMillis =
+                                            (practice.durationSeconds * 1_000).roundToLong().coerceAtLeast(1),
+                                    )
+                                }
+                            else ->
+                                InternalMediaImage(
+                                    imageUrl = content.imageUrl.ifBlank { content.posterUrl },
+                                    contentDescription = content.title,
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                                )
                         }
                     }
                 }
-                if (template == StageTemplate.BreathTraining) {
+                if (template == StageTemplate.BreathTraining || template == StageTemplate.DurationTraining) {
                     item {
                         when {
                             practice.isRecording -> {
@@ -752,17 +813,31 @@ private fun QuestionContent(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
-                                    Text("录音中，最长10秒", style = MaterialTheme.typography.bodyMedium)
+                                    Text(
+                                        if (template == StageTemplate.BreathTraining) {
+                                            "录音中，最长10秒"
+                                        } else {
+                                            "录音中，最长5秒"
+                                        },
+                                        style = MaterialTheme.typography.bodyMedium,
+                                    )
                                     LinearProgressIndicator(
                                         progress = { practice.inputLevelPercent / 100f },
                                         modifier = Modifier.fillMaxWidth(),
                                     )
                                 }
                             }
-                            practice.breathTriggered -> Text("已达到训练标准")
+                            practice.isAnalyzing -> Text("正在分析音长...")
+                            template == StageTemplate.BreathTraining && practice.breathTriggered ->
+                                Text("已达到训练标准")
+                            template == StageTemplate.DurationTraining && practice.durationSeconds != null ->
+                                Text(
+                                    "检测音长 ${String.format(Locale.ROOT, "%.1f", practice.durationSeconds)} 秒",
+                                )
                             practice.hasRecorded -> Text("本题录音已完成")
                             !practice.isPromptCompleted -> Text("请等待提示音播放完成")
-                            else -> Text("点击麦克风并持续吹气")
+                            template == StageTemplate.BreathTraining -> Text("点击麦克风并持续吹气")
+                            else -> Text("点击麦克风并尽可能持续发音")
                         }
                     }
                 }
@@ -780,6 +855,22 @@ private fun BreathTrainingHelp(onDismiss: () -> Unit) {
                 "等待领读音频播放结束，点击录音按钮开始录音并尽可能持续吹气。\n\n" +
                     "录音按钮变为停止图标时表示正在录音，可再次点击停止；未手动停止时，录音将在10秒后自动结束。\n\n" +
                     "当吹气达到训练标准时，会播放动作动画并自动停止录音。",
+            )
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("知道了") } },
+    )
+}
+
+@Composable
+private fun DurationTrainingHelp(onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("帮助") },
+        text = {
+            Text(
+                "等待领读音频播放结束，点击录音按钮开始录音并尽可能持续发音。\n\n" +
+                    "录音按钮变为停止图标时表示正在录音，可再次点击停止；未手动停止时，录音将在5秒后自动结束。\n\n" +
+                    "录音结束后，树的生长时间会反馈本次发音的音长。",
             )
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("知道了") } },
@@ -865,6 +956,7 @@ private fun TrainingPracticeMessage.text(): String =
         TrainingPracticeMessage.RecordingUnavailable -> "当前无法开始录音，请重试。"
         TrainingPracticeMessage.RecordingInterrupted -> "录音已中断，请重新录音。"
         TrainingPracticeMessage.FileError -> "录音文件处理失败，请重试。"
+        TrainingPracticeMessage.AnalysisFailed -> "未能检测到有效音长，请重新录音。"
         TrainingPracticeMessage.PromptPlaybackFailed -> "提示音播放失败，请重试。"
     }
 

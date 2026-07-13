@@ -34,6 +34,7 @@ sealed interface TrainingQuestionContent {
         val exampleAudioUrl: String,
         val successAudioUrl: String,
         val failedAudioUrl: String,
+        val guideAudioUrl: String = "",
     ) : TrainingQuestionContent {
         init {
             require(title.isNotBlank() || instruction.isNotBlank())

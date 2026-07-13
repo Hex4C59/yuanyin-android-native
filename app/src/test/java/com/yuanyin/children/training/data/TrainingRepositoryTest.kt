@@ -241,6 +241,31 @@ class TrainingRepositoryTest {
         }
 
     @Test
+    fun `duration completion sends one final empty voice record and rejects other templates`() =
+        runTest {
+            val api = FakeTrainingApi()
+            val repository = DefaultTrainingRepository(api)
+            val stage = durationStage()
+            val catalog = TrainingStageCatalog(TURN, listOf(stage))
+
+            assertEquals(
+                TrainingCompletionResult.InvalidRequest,
+                repository.completeDurationTraining("1001", course(), catalog, breathStage(), durationQuestion()),
+            )
+            assertEquals(0, api.recordCalls)
+
+            assertEquals(
+                TrainingCompletionResult.Success,
+                repository.completeDurationTraining("1001", course(), catalog, stage, durationQuestion()),
+            )
+            assertEquals(1, api.recordCalls)
+            assertEquals(473, api.recordPartId)
+            assertEquals("", api.recordVoiceUrl)
+            assertEquals(TURN, api.recordTurn)
+            assertEquals(2, api.recordStatus)
+        }
+
+    @Test
     fun `auditory identification completion uses the same frozen final record contract`() =
         runTest {
             val api = FakeTrainingApi()
@@ -421,6 +446,37 @@ class TrainingRepositoryTest {
                     exampleAudioUrl = "http://10.10.16.135/prompt.mp3",
                     successAudioUrl = "http://10.10.16.135/success.mp3",
                     failedAudioUrl = "",
+                ),
+        )
+
+    private fun durationStage() =
+        TrainingStage(
+            id = 21,
+            title = "音长训练",
+            learnedTimes = 0,
+            isUnlocked = true,
+            totalParts = 1,
+            template = StageTemplate.DurationTraining,
+            lastCompletedAt = "",
+        )
+
+    private fun durationQuestion() =
+        TrainingQuestion(
+            partId = 473,
+            page = 1,
+            totalPages = 1,
+            template = StageTemplate.DurationTraining,
+            content =
+                TrainingQuestionContent.Guided(
+                    title = "请尽可能持续发音/a:/",
+                    instruction = "",
+                    imageUrl = "",
+                    posterUrl = "http://10.10.16.135/tree.png",
+                    animationUrl = "http://10.10.16.135/tree.webm",
+                    exampleAudioUrl = "http://10.10.16.135/a.mp3",
+                    successAudioUrl = "http://10.10.16.135/success.mp3",
+                    failedAudioUrl = "",
+                    guideAudioUrl = "http://10.10.16.135/a-5.mp3",
                 ),
         )
 

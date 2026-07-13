@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "capturedAt": "2026-07-14",
+  "scope": "P7.3d Duration_training sanitized read-only contract",
+  "widgetSources": [
+    {
+      "path": "html/training/templates/Duration_training/win.html",
+      "sha256": "BE1C22010C41857769075744E73117887F6146FCAE0BFFFD6AA999D421439A4F"
+    },
+    {
+      "path": "html/training/templates/Duration_training/frm.html",
+      "sha256": "2108517BB75F11507DE85A5E70DDBCC9982AC0EF7253433D82A48E5BCDE2E936"
+    },
+    {
+      "path": "html/training/templates/Duration_training/help.html",
+      "sha256": "AA4FDBF00A5580A87BCD92A169A6AC2357BFB57DC7DB715F5DD4F0560B969E27"
+    }
+  ],
+  "deployedResource": {
+    "courseId": 101,
+    "stageId": 21,
+    "stageName": "音长训练",
+    "stageTemplate": "Duration_training",
+    "partsTotal": 1,
+    "partId": 73,
+    "text": "请尽可能持续发音/a:/",
+    "soundUrl": "http://10.10.16.135:5000/lansys/local-media/assets/common/audio/a.mp3",
+    "soundDurationSeconds": 7.524,
+    "guideSoundUrl": "http://10.10.16.135:5000/lansys/local-media/assets/common/audio/child-course-yinchang-a_5.mp3",
+    "guideSoundDurationSeconds": 6.048,
+    "posterUrl": "http://10.10.16.135:5000/lansys/local-media/assets/common/image/tree.png",
+    "animationUrl": "http://10.10.16.135:5000/lansys/local-media/assets/common/video/apptree.webm",
+    "animationCodec": "vp8",
+    "animationWidth": 640,
+    "animationHeight": 480,
+    "animationDurationSeconds": 7.4,
+    "successSoundUrl": "http://10.10.16.135:5000/lansys/local-media/assets/common/audio/training_success_sound.mp3"
+  },
+  "behavior": {
+    "promptMustCompleteBeforeRecording": true,
+    "recordingMaxMillis": 5000,
+    "captureFormat": "PCM_S16LE_16000_MONO",
+    "analysisInput": "RIFF_WAV_PCM_S16LE_16000_MONO",
+    "analysisOperation": "ShowToneDuration/detectDuration",
+    "feedbackMinimumSeconds": 0.5,
+    "feedbackMaximum": "min(detectedDuration, animation media duration)",
+    "voiceUpload": false,
+    "completionVoiceUrl": "",
+    "completionStatus": 2,
+    "excludedLegacyCall": "hcopyCustom callback result is never consumed by Duration_training"
+  },
+  "privacy": {
+    "containsCredentials": false,
+    "containsSessionCookie": false,
+    "containsUserRecording": false
+  }
+}

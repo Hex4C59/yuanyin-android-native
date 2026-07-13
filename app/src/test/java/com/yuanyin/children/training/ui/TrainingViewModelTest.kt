@@ -21,6 +21,15 @@ import com.yuanyin.children.core.audio.AudioRecording
 import com.yuanyin.children.core.audio.AudioSource
 import com.yuanyin.children.core.audio.LeveledAudioCapture
 import com.yuanyin.children.core.audio.PcmAudioFormat
+import com.yuanyin.children.core.audio.WavUploadPreparer
+import com.yuanyin.children.core.audio.analysis.SilenceDetection
+import com.yuanyin.children.core.audio.analysis.VoiceAnalysisError
+import com.yuanyin.children.core.audio.analysis.VoiceAnalysisResult
+import com.yuanyin.children.core.audio.analysis.VoiceAnalyzer
+import com.yuanyin.children.core.audio.analysis.VoiceDurationSeconds
+import com.yuanyin.children.core.audio.analysis.VoicePitchHz
+import com.yuanyin.children.core.audio.analysis.VoiceStrength
+import com.yuanyin.children.core.audio.analysis.VoiceTone
 import com.yuanyin.children.core.network.AppError
 import com.yuanyin.children.core.stage.StageTemplate
 import com.yuanyin.children.training.data.TrainingCompletionResult
@@ -38,13 +47,16 @@ import com.yuanyin.children.training.model.TrainingStage
 import com.yuanyin.children.training.model.TrainingStageCatalog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -59,6 +71,8 @@ class TrainingViewModelTest {
     private lateinit var playback: FakeTrainingAudioPlayback
     private lateinit var capture: FakeTrainingAudioCapture
     private lateinit var fileStore: FakeTrainingAudioFileStore
+    private lateinit var wavPreparer: FakeTrainingWavPreparer
+    private lateinit var voiceAnalyzer: FakeTrainingVoiceAnalyzer
     private lateinit var viewModel: TrainingViewModel
 
     @Before
@@ -68,7 +82,9 @@ class TrainingViewModelTest {
         playback = FakeTrainingAudioPlayback()
         capture = FakeTrainingAudioCapture()
         fileStore = FakeTrainingAudioFileStore()
-        viewModel = TrainingViewModel(repository, playback, capture, fileStore)
+        wavPreparer = FakeTrainingWavPreparer(fileStore.wavFile)
+        voiceAnalyzer = FakeTrainingVoiceAnalyzer()
+        viewModel = TrainingViewModel(repository, playback, capture, fileStore, wavPreparer, voiceAnalyzer)
     }
 
     @After
@@ -340,7 +356,7 @@ class TrainingViewModelTest {
             advanceUntilIdle()
 
             assertEquals(AudioSource.Remote(BREATH_PROMPT), playback.played.single())
-            viewModel.startBreathRecording()
+            viewModel.startPracticeRecording()
             advanceUntilIdle()
             assertEquals(0, capture.startCalls)
             assertEquals(TrainingPracticeMessage.CompletePromptFirst, viewModel.questionState.value.practice.message)
@@ -348,7 +364,7 @@ class TrainingViewModelTest {
             playback.complete()
             advanceUntilIdle()
             assertEquals(true, viewModel.questionState.value.practice.isPromptCompleted)
-            viewModel.startBreathRecording()
+            viewModel.startPracticeRecording()
             advanceUntilIdle()
             assertEquals(1, capture.startCalls)
             assertEquals(true, viewModel.questionState.value.practice.isRecording)
@@ -378,7 +394,7 @@ class TrainingViewModelTest {
             advanceUntilIdle()
             playback.complete()
             advanceUntilIdle()
-            viewModel.startBreathRecording()
+            viewModel.startPracticeRecording()
             advanceUntilIdle()
 
             viewModel.clearQuestion()
@@ -400,11 +416,11 @@ class TrainingViewModelTest {
             advanceUntilIdle()
             playback.complete()
             advanceUntilIdle()
-            viewModel.startBreathRecording()
+            viewModel.startPracticeRecording()
             advanceUntilIdle()
             capture.stopResult = AudioOperationResult.Failure(AudioError.FileIo)
 
-            viewModel.stopBreathRecording()
+            viewModel.stopPracticeRecording()
             advanceUntilIdle()
 
             assertEquals(false, viewModel.questionState.value.practice.isRecording)
@@ -426,14 +442,141 @@ class TrainingViewModelTest {
             advanceUntilIdle()
             repository.completionResult = TrainingCompletionResult.Success
 
-            viewModel.completeBreathTraining("1001")
-            viewModel.completeBreathTraining("1001")
+            viewModel.completePracticeTraining("1001")
+            viewModel.completePracticeTraining("1001")
             advanceUntilIdle()
 
             assertEquals(1, repository.breathCompletionCalls)
             assertEquals(2, repository.stageCalls)
             assertEquals(TrainingQuestionUiState(), viewModel.questionState.value)
         }
+
+    @Test
+    fun `duration recording uses five second wav analysis and deletes both private files`() =
+        runTest(dispatcher) {
+            repository.stageResult = TrainingStageListResult.Success(DURATION_CATALOG)
+            viewModel.loadStages("1001", COURSE)
+            advanceUntilIdle()
+            repository.questionResult = durationQuestion()
+            viewModel.openStage("1001", DURATION_STAGE)
+            advanceUntilIdle()
+
+            assertEquals(AudioSource.Remote(DURATION_PROMPT), playback.played.single())
+            viewModel.startPracticeRecording()
+            advanceUntilIdle()
+            assertEquals(0, capture.startCalls)
+
+            playback.complete()
+            advanceUntilIdle()
+            viewModel.playDurationGuide()
+            advanceUntilIdle()
+            assertEquals(AudioSource.Remote(DURATION_GUIDE), playback.played.last())
+
+            viewModel.startPracticeRecording()
+            advanceUntilIdle()
+            assertEquals(5_000L, capture.lastConfiguration?.maxDurationMillis)
+            viewModel.stopPracticeRecording()
+            advanceUntilIdle()
+
+            assertEquals(listOf(fileStore.rawFile), wavPreparer.recordings.map { it.file })
+            assertEquals(listOf(fileStore.wavFile), voiceAnalyzer.durationFiles)
+            assertEquals(1.75, viewModel.questionState.value.practice.durationSeconds)
+            assertEquals(true, viewModel.questionState.value.practice.hasRecorded)
+            assertEquals(false, viewModel.questionState.value.practice.isAnalyzing)
+            assertEquals(listOf("training-recording", "training-analysis"), fileStore.deletedIds)
+        }
+
+    @Test
+    fun `duration zero result uses legacy two second feedback and native failure stays retryable`() =
+        runTest(dispatcher) {
+            openDurationQuestion()
+            voiceAnalyzer.durationResult = VoiceAnalysisResult.Success(VoiceDurationSeconds(0.0))
+            viewModel.startPracticeRecording()
+            advanceUntilIdle()
+            viewModel.stopPracticeRecording()
+            advanceUntilIdle()
+            assertEquals(2.0, viewModel.questionState.value.practice.durationSeconds)
+
+            voiceAnalyzer.durationResult = VoiceAnalysisResult.Failure(VoiceAnalysisError.TooShort)
+            viewModel.startPracticeRecording()
+            advanceUntilIdle()
+            viewModel.stopPracticeRecording()
+            advanceUntilIdle()
+            assertEquals(TrainingPracticeMessage.AnalysisFailed, viewModel.questionState.value.practice.message)
+            assertEquals(null, viewModel.questionState.value.practice.durationSeconds)
+            assertEquals(listOf("training-recording", "training-analysis"), fileStore.deletedIds)
+        }
+
+    @Test
+    fun `leaving during duration analysis cancels work and deletes wav`() =
+        runTest(dispatcher) {
+            openDurationQuestion()
+            voiceAnalyzer.waitForever = true
+            viewModel.startPracticeRecording()
+            advanceUntilIdle()
+            viewModel.stopPracticeRecording()
+            runCurrent()
+            assertEquals(true, viewModel.questionState.value.practice.isAnalyzing)
+
+            viewModel.clearQuestion()
+            runCurrent()
+
+            assertEquals(TrainingQuestionUiState(), viewModel.questionState.value)
+            assertEquals(listOf("training-recording", "training-analysis"), fileStore.deletedIds)
+        }
+
+    @Test
+    fun `duration final completion is single flight and refreshes stages`() =
+        runTest(dispatcher) {
+            repository.stageResult = TrainingStageListResult.Success(DURATION_CATALOG)
+            viewModel.loadStages("1001", COURSE)
+            advanceUntilIdle()
+            repository.questionResult = durationQuestion()
+            viewModel.openStage("1001", DURATION_STAGE)
+            advanceUntilIdle()
+            repository.completionResult = TrainingCompletionResult.Success
+
+            viewModel.completePracticeTraining("1001")
+            viewModel.completePracticeTraining("1001")
+            advanceUntilIdle()
+
+            assertEquals(1, repository.durationCompletionCalls)
+            assertEquals(2, repository.stageCalls)
+            assertEquals(TrainingQuestionUiState(), viewModel.questionState.value)
+        }
+
+    private suspend fun TestScope.openDurationQuestion() {
+        repository.stageResult = TrainingStageListResult.Success(DURATION_CATALOG)
+        viewModel.loadStages("1001", COURSE)
+        advanceUntilIdle()
+        repository.questionResult = durationQuestion()
+        viewModel.openStage("1001", DURATION_STAGE)
+        advanceUntilIdle()
+        playback.complete()
+        advanceUntilIdle()
+    }
+
+    private fun durationQuestion() =
+        TrainingQuestionResult.Success(
+            TrainingQuestion(
+                partId = 473,
+                page = 1,
+                totalPages = 1,
+                template = StageTemplate.DurationTraining,
+                content =
+                    TrainingQuestionContent.Guided(
+                        title = "请尽可能持续发音/a:/",
+                        instruction = "",
+                        imageUrl = "",
+                        posterUrl = "http://10.10.16.135/tree.png",
+                        animationUrl = "http://10.10.16.135/tree.webm",
+                        exampleAudioUrl = DURATION_PROMPT,
+                        successAudioUrl = "http://10.10.16.135/success.mp3",
+                        failedAudioUrl = "",
+                        guideAudioUrl = DURATION_GUIDE,
+                    ),
+            ),
+        )
 
     private fun successQuestion(page: Int) =
         TrainingQuestionResult.Success(
@@ -579,6 +722,21 @@ class TrainingViewModelTest {
                 turn = "123e4567-e89b-12d3-a456-426614174000",
                 stages = listOf(BREATH_STAGE),
             )
+        val DURATION_STAGE =
+            TrainingStage(
+                id = 21,
+                title = "音长训练",
+                learnedTimes = 0,
+                isUnlocked = true,
+                totalParts = 1,
+                template = StageTemplate.DurationTraining,
+                lastCompletedAt = "",
+            )
+        val DURATION_CATALOG =
+            TrainingStageCatalog(
+                turn = "123e4567-e89b-12d3-a456-426614174000",
+                stages = listOf(DURATION_STAGE),
+            )
         const val PROMPT_AUDIO = "http://10.10.16.135/prompt.mp3"
         const val SUCCESS_AUDIO = "http://10.10.16.135/success.mp3"
         const val FAILED_AUDIO = "http://10.10.16.135/failed.mp3"
@@ -586,6 +744,8 @@ class TrainingViewModelTest {
         const val SUCCESS_POSTER = "http://10.10.16.135/success.png"
         const val BREATH_PROMPT = "http://10.10.16.135/breath-prompt.mp3"
         const val BREATH_SUCCESS = "http://10.10.16.135/breath-success.mp3"
+        const val DURATION_PROMPT = "http://10.10.16.135/duration-prompt.mp3"
+        const val DURATION_GUIDE = "http://10.10.16.135/duration-guide.mp3"
     }
 }
 
@@ -599,6 +759,7 @@ private class FakeTrainingRepository : TrainingRepository {
     var questionCalls = 0
     var completionCalls = 0
     var breathCompletionCalls = 0
+    var durationCompletionCalls = 0
 
     override suspend fun getOwnedCourses(
         userId: String,
@@ -647,6 +808,17 @@ private class FakeTrainingRepository : TrainingRepository {
         breathCompletionCalls += 1
         return completionResult
     }
+
+    override suspend fun completeDurationTraining(
+        userId: String,
+        course: TrainingCourse,
+        catalog: TrainingStageCatalog,
+        stage: TrainingStage,
+        finalQuestion: TrainingQuestion,
+    ): TrainingCompletionResult {
+        durationCompletionCalls += 1
+        return completionResult
+    }
 }
 
 private class FakeTrainingAudioCapture : LeveledAudioCapture {
@@ -658,6 +830,7 @@ private class FakeTrainingAudioCapture : LeveledAudioCapture {
     var stopCalls = 0
     var cancelCalls = 0
     var stopResult: AudioOperationResult? = null
+    var lastConfiguration: AudioCaptureConfiguration? = null
     private var activeFile: AudioFile? = null
 
     override val state: StateFlow<AudioCaptureState> = mutableState
@@ -670,6 +843,7 @@ private class FakeTrainingAudioCapture : LeveledAudioCapture {
         configuration: AudioCaptureConfiguration,
     ): AudioOperationResult {
         startCalls += 1
+        lastConfiguration = configuration
         activeFile = target
         mutableState.value = AudioCaptureState.Recording(target, 1)
         return AudioOperationResult.Accepted
@@ -710,18 +884,25 @@ private class FakeTrainingAudioCapture : LeveledAudioCapture {
 
 private class FakeTrainingAudioFileStore : AudioFileStore {
     val deletedIds = mutableListOf<String>()
-    private val file =
+    val rawFile =
         AudioFile(
             id = "training-recording",
             absolutePath = "/cache/audio/training-recording.pcm",
             purpose = AudioFilePurpose.Recording,
             container = AudioContainer.RawPcm,
         )
+    val wavFile =
+        AudioFile(
+            id = "training-analysis",
+            absolutePath = "/cache/audio/training-analysis.wav",
+            purpose = AudioFilePurpose.AlgorithmIntermediate,
+            container = AudioContainer.Wav,
+        )
 
     override suspend fun createTemporary(
         purpose: AudioFilePurpose,
         container: AudioContainer,
-    ): AudioFileResult = AudioFileResult.Success(file)
+    ): AudioFileResult = AudioFileResult.Success(if (container == AudioContainer.RawPcm) rawFile else wavFile)
 
     override suspend fun inspect(file: AudioFile): AudioFileInfoResult =
         AudioFileInfoResult.Success(AudioFileInfo(file, 0, 1))
@@ -735,6 +916,42 @@ private class FakeTrainingAudioFileStore : AudioFileStore {
         purpose: AudioFilePurpose,
         createdBeforeEpochMillis: Long,
     ): AudioCleanupResult = AudioCleanupResult(deletedFiles = 0, reclaimedBytes = 0, failedFiles = 0)
+}
+
+private class FakeTrainingWavPreparer(
+    private val wavFile: AudioFile,
+) : WavUploadPreparer {
+    val recordings = mutableListOf<AudioRecording>()
+
+    override suspend fun prepare(recording: AudioRecording): AudioFileResult {
+        recordings += recording
+        return AudioFileResult.Success(wavFile)
+    }
+}
+
+private class FakeTrainingVoiceAnalyzer : VoiceAnalyzer {
+    val durationFiles = mutableListOf<AudioFile>()
+    var durationResult: VoiceAnalysisResult<VoiceDurationSeconds> =
+        VoiceAnalysisResult.Success(VoiceDurationSeconds(1.75))
+    var waitForever = false
+
+    override suspend fun detectDuration(wav: AudioFile): VoiceAnalysisResult<VoiceDurationSeconds> {
+        durationFiles += wav
+        if (waitForever) awaitCancellation()
+        return durationResult
+    }
+
+    override suspend fun detectSilence(wav: AudioFile): VoiceAnalysisResult<SilenceDetection> =
+        VoiceAnalysisResult.Failure(VoiceAnalysisError.NativeFailure)
+
+    override suspend fun detectPitch(wav: AudioFile): VoiceAnalysisResult<VoicePitchHz> =
+        VoiceAnalysisResult.Failure(VoiceAnalysisError.NativeFailure)
+
+    override suspend fun detectStrength(wav: AudioFile): VoiceAnalysisResult<VoiceStrength> =
+        VoiceAnalysisResult.Failure(VoiceAnalysisError.NativeFailure)
+
+    override suspend fun detectTone(wav: AudioFile): VoiceAnalysisResult<VoiceTone> =
+        VoiceAnalysisResult.Failure(VoiceAnalysisError.NativeFailure)
 }
 
 private class FakeTrainingAudioPlayback : AudioPlayback {

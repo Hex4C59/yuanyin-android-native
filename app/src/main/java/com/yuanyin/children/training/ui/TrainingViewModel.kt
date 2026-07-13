@@ -20,6 +20,9 @@ import com.yuanyin.children.core.audio.AudioRecording
 import com.yuanyin.children.core.audio.AudioSource
 import com.yuanyin.children.core.audio.LeveledAudioCapture
 import com.yuanyin.children.core.audio.PcmAudioFormat
+import com.yuanyin.children.core.audio.WavUploadPreparer
+import com.yuanyin.children.core.audio.analysis.VoiceAnalysisResult
+import com.yuanyin.children.core.audio.analysis.VoiceAnalyzer
 import com.yuanyin.children.core.network.AppError
 import com.yuanyin.children.core.stage.StageTemplate
 import com.yuanyin.children.training.data.TrainingCompletionResult
@@ -72,6 +75,9 @@ data class TrainingPracticeUiState(
     val inputLevelPercent: Int = 0,
     val breathTriggered: Boolean = false,
     val hasRecorded: Boolean = false,
+    val isAnalyzing: Boolean = false,
+    val durationSeconds: Double? = null,
+    val durationFeedbackSequence: Int = 0,
     val message: TrainingPracticeMessage? = null,
 )
 
@@ -82,6 +88,7 @@ enum class TrainingPracticeMessage {
     RecordingUnavailable,
     RecordingInterrupted,
     FileError,
+    AnalysisFailed,
     PromptPlaybackFailed,
 }
 
@@ -114,6 +121,8 @@ class TrainingViewModel(
     private val audioPlayback: AudioPlayback,
     private val audioCapture: LeveledAudioCapture,
     private val audioFileStore: AudioFileStore,
+    private val wavPreparer: WavUploadPreparer,
+    private val voiceAnalyzer: VoiceAnalyzer,
 ) : ViewModel() {
     private val mutableCourseState = MutableStateFlow(TrainingCourseUiState())
     private val mutableStageState = MutableStateFlow(TrainingStageUiState())
@@ -125,7 +134,10 @@ class TrainingViewModel(
     private var stageJob: Job? = null
     private var questionJob: Job? = null
     private var recordingJob: Job? = null
+    private var processingJob: Job? = null
     private var activeRawFile: AudioFile? = null
+    private var activeWavFile: AudioFile? = null
+    private var activeRecordingTemplate: StageTemplate? = null
     private val restoredPageByStage = mutableMapOf<Int, Int>()
     private val playbackQueue = ArrayDeque<String>()
     private var sequencePlayback = false
@@ -180,11 +192,12 @@ class TrainingViewModel(
         viewModelScope.launch {
             audioCapture.events.collect { event ->
                 when (event) {
-                    is AudioCaptureEvent.Completed -> completeBreathRecording(event.recording)
+                    is AudioCaptureEvent.Completed -> processRecording(event.recording)
                     is AudioCaptureEvent.Interrupted -> {
                         if (activeRawFile == null) return@collect
-                        discardActiveRawFile()
+                        discardActiveAudioFiles()
                         recentInputLevels.clear()
+                        activeRecordingTemplate = null
                         mutableQuestionState.value =
                             mutableQuestionState.value.copy(
                                 practice =
@@ -201,7 +214,13 @@ class TrainingViewModel(
         viewModelScope.launch {
             audioCapture.inputLevelSamples.collect { level ->
                 val state = mutableQuestionState.value
-                if (!state.practice.isRecording || state.stage?.template != StageTemplate.BreathTraining) {
+                val template = state.stage?.template
+                if (!state.practice.isRecording || template !in RECORDING_PRACTICE_TEMPLATES) {
+                    return@collect
+                }
+                if (template == StageTemplate.DurationTraining) {
+                    mutableQuestionState.value =
+                        state.copy(practice = state.practice.copy(inputLevelPercent = level))
                     return@collect
                 }
                 recentInputLevels.addLast(level)
@@ -219,7 +238,7 @@ class TrainingViewModel(
                                 breathTriggered = state.practice.breathTriggered || triggered,
                             ),
                     )
-                if (triggered) stopBreathRecording()
+                if (triggered) stopPracticeRecording()
             }
         }
     }
@@ -347,19 +366,28 @@ class TrainingViewModel(
             )
     }
 
-    fun toggleBreathPrompt() {
-        val content = breathContent() ?: return
-        if (activePlayback.purpose == TrainingPlaybackPurpose.BreathPrompt) {
+    fun togglePracticePrompt() {
+        val content = recordingPracticeContent() ?: return
+        if (activePlayback.purpose == TrainingPlaybackPurpose.PracticePrompt) {
             stopPlayback()
             return
         }
         stopPlayback()
-        startBreathPrompt(content)
+        startPracticePrompt(content)
     }
 
-    fun startBreathRecording() {
+    fun playDurationGuide() {
+        val content = durationContent() ?: return
+        if (mutableQuestionState.value.practice.isRecording || mutableQuestionState.value.practice.isAnalyzing) return
+        val guideUrl = content.guideAudioUrl.takeIf(String::isNotBlank) ?: return
+        stopPlayback()
+        playAudio(guideUrl, TrainingPlaybackPurpose.DurationGuide)
+    }
+
+    fun startPracticeRecording() {
         val state = mutableQuestionState.value
-        if (state.stage?.template != StageTemplate.BreathTraining || state.question == null) return
+        val template = state.stage?.template ?: return
+        if (template !in RECORDING_PRACTICE_TEMPLATES || state.question == null) return
         if (!state.practice.isPromptCompleted) {
             mutableQuestionState.value =
                 state.copy(
@@ -367,12 +395,13 @@ class TrainingViewModel(
                 )
             return
         }
-        if (state.practice.isRecording || state.isCompleting) return
+        if (state.practice.isRecording || state.practice.isAnalyzing || state.isCompleting) return
         stopPlayback()
         recordingJob?.cancel()
+        processingJob?.cancel()
         recordingJob =
             viewModelScope.launch {
-                discardActiveRawFile()
+                discardActiveAudioFiles()
                 val target =
                     when (
                         val created =
@@ -388,8 +417,15 @@ class TrainingViewModel(
                         is AudioFileResult.Success -> created.file
                     }
                 activeRawFile = target
+                activeRecordingTemplate = template
                 recentInputLevels.clear()
-                when (val result = audioCapture.start(target, BREATH_CAPTURE_CONFIGURATION)) {
+                val configuration =
+                    if (template == StageTemplate.DurationTraining) {
+                        DURATION_CAPTURE_CONFIGURATION
+                    } else {
+                        BREATH_CAPTURE_CONFIGURATION
+                    }
+                when (val result = audioCapture.start(target, configuration)) {
                     AudioOperationResult.Accepted ->
                         mutableQuestionState.value =
                             mutableQuestionState.value.copy(
@@ -399,24 +435,26 @@ class TrainingViewModel(
                                         inputLevelPercent = 0,
                                         breathTriggered = false,
                                         hasRecorded = false,
+                                        isAnalyzing = false,
+                                        durationSeconds = null,
                                         message = null,
                                     ),
                             )
                     is AudioOperationResult.Failure -> {
                         updatePracticeFailure(result.error.toPracticeMessage())
                     }
-                    is AudioOperationResult.RecordingReady -> completeBreathRecording(result.recording)
+                    is AudioOperationResult.RecordingReady -> processRecording(result.recording)
                 }
             }
     }
 
-    fun stopBreathRecording() {
+    fun stopPracticeRecording() {
         if (!mutableQuestionState.value.practice.isRecording) return
         recordingJob?.cancel()
         recordingJob =
             viewModelScope.launch {
                 when (val result = audioCapture.stop()) {
-                    is AudioOperationResult.RecordingReady -> completeBreathRecording(result.recording)
+                    is AudioOperationResult.RecordingReady -> processRecording(result.recording)
                     is AudioOperationResult.Failure -> updatePracticeFailure(result.error.toPracticeMessage())
                     AudioOperationResult.Accepted -> Unit
                 }
@@ -529,7 +567,7 @@ class TrainingViewModel(
             }
     }
 
-    fun completeBreathTraining(userId: String) {
+    fun completePracticeTraining(userId: String) {
         val state = mutableQuestionState.value
         val course = state.course ?: return
         val stage = state.stage ?: return
@@ -539,7 +577,8 @@ class TrainingViewModel(
             state.isLoading ||
             state.isCompleting ||
             state.practice.isRecording ||
-            stage.template != StageTemplate.BreathTraining ||
+            state.practice.isAnalyzing ||
+            stage.template !in RECORDING_PRACTICE_TEMPLATES ||
             question.page != stage.totalParts
         ) {
             return
@@ -551,13 +590,13 @@ class TrainingViewModel(
             viewModelScope.launch {
                 when (
                     val result =
-                        repository.completeBreathTraining(
-                            userId,
-                            course,
-                            catalog,
-                            stage,
-                            question,
-                        )
+                        when (stage.template) {
+                            StageTemplate.BreathTraining ->
+                                repository.completeBreathTraining(userId, course, catalog, stage, question)
+                            StageTemplate.DurationTraining ->
+                                repository.completeDurationTraining(userId, course, catalog, stage, question)
+                            else -> TrainingCompletionResult.InvalidRequest
+                        }
                 ) {
                     TrainingCompletionResult.Success -> {
                         restoredPageByStage.remove(stage.id)
@@ -587,9 +626,15 @@ class TrainingViewModel(
             ?.takeIf { it.promptAudioUrl.isNotBlank() && it.feedback != null }
     }
 
-    private fun breathContent(): TrainingQuestionContent.Guided? {
+    private fun recordingPracticeContent(): TrainingQuestionContent.Guided? {
         val state = mutableQuestionState.value
-        if (state.stage?.template != StageTemplate.BreathTraining || state.isLoading) return null
+        if (state.stage?.template !in RECORDING_PRACTICE_TEMPLATES || state.isLoading) return null
+        return state.question?.content as? TrainingQuestionContent.Guided
+    }
+
+    private fun durationContent(): TrainingQuestionContent.Guided? {
+        val state = mutableQuestionState.value
+        if (state.stage?.template != StageTemplate.DurationTraining || state.isLoading) return null
         return state.question?.content as? TrainingQuestionContent.Guided
     }
 
@@ -622,7 +667,7 @@ class TrainingViewModel(
                             mutableQuestionState.value.identification.copy(isSelectionEnabled = true),
                     )
             TrainingPlaybackPurpose.IdentificationFailedFeedback -> replayIdentificationPrompt()
-            TrainingPlaybackPurpose.BreathPrompt ->
+            TrainingPlaybackPurpose.PracticePrompt ->
                 mutableQuestionState.value =
                     mutableQuestionState.value.copy(
                         practice =
@@ -632,7 +677,9 @@ class TrainingViewModel(
                                 message = null,
                             ),
                     )
-            TrainingPlaybackPurpose.BreathSuccess -> Unit
+            TrainingPlaybackPurpose.BreathSuccess,
+            TrainingPlaybackPurpose.DurationGuide,
+            -> Unit
             TrainingPlaybackPurpose.Choice,
             TrainingPlaybackPurpose.None,
             -> Unit
@@ -655,7 +702,7 @@ class TrainingViewModel(
                         identification =
                             mutableQuestionState.value.identification.copy(isSelectionEnabled = true),
                     )
-            TrainingPlaybackPurpose.BreathPrompt ->
+            TrainingPlaybackPurpose.PracticePrompt ->
                 mutableQuestionState.value =
                     mutableQuestionState.value.copy(
                         practice =
@@ -664,7 +711,9 @@ class TrainingViewModel(
                                 message = TrainingPracticeMessage.PromptPlaybackFailed,
                             ),
                     )
-            TrainingPlaybackPurpose.BreathSuccess -> Unit
+            TrainingPlaybackPurpose.BreathSuccess,
+            TrainingPlaybackPurpose.DurationGuide,
+            -> Unit
             TrainingPlaybackPurpose.Choice,
             TrainingPlaybackPurpose.Sequence,
             TrainingPlaybackPurpose.None,
@@ -716,7 +765,7 @@ class TrainingViewModel(
                     identification =
                         mutableQuestionState.value.identification.copy(isSelectionEnabled = true),
                 )
-        } else if (playback.purpose == TrainingPlaybackPurpose.BreathPrompt) {
+        } else if (playback.purpose == TrainingPlaybackPurpose.PracticePrompt) {
             mutableQuestionState.value =
                 mutableQuestionState.value.copy(
                     practice = mutableQuestionState.value.practice.copy(isPromptPlaying = false),
@@ -774,13 +823,13 @@ class TrainingViewModel(
                     }
                 mutableQuestionState.value = nextState
                 val question = nextState.question
-                if (stage.template == StageTemplate.BreathTraining && question != null) {
-                    startBreathPrompt(question.content as TrainingQuestionContent.Guided)
+                if (stage.template in RECORDING_PRACTICE_TEMPLATES && question != null) {
+                    startPracticePrompt(question.content as TrainingQuestionContent.Guided)
                 }
             }
     }
 
-    private fun startBreathPrompt(content: TrainingQuestionContent.Guided) {
+    private fun startPracticePrompt(content: TrainingQuestionContent.Guided) {
         if (content.exampleAudioUrl.isBlank()) {
             mutableQuestionState.value =
                 mutableQuestionState.value.copy(
@@ -792,12 +841,27 @@ class TrainingViewModel(
             mutableQuestionState.value.copy(
                 practice = TrainingPracticeUiState(isPromptPlaying = true),
             )
-        playAudio(content.exampleAudioUrl, TrainingPlaybackPurpose.BreathPrompt)
+        playAudio(content.exampleAudioUrl, TrainingPlaybackPurpose.PracticePrompt)
+    }
+
+    private fun processRecording(recording: AudioRecording) {
+        if (recording.file != activeRawFile) return
+        val template = activeRecordingTemplate ?: return
+        processingJob?.cancel()
+        processingJob =
+            viewModelScope.launch {
+                when (template) {
+                    StageTemplate.BreathTraining -> completeBreathRecording(recording)
+                    StageTemplate.DurationTraining -> analyzeDurationRecording(recording)
+                    else -> updatePracticeFailure(TrainingPracticeMessage.RecordingUnavailable)
+                }
+            }
     }
 
     private suspend fun completeBreathRecording(recording: AudioRecording) {
         if (recording.file != activeRawFile) return
         activeRawFile = null
+        activeRecordingTemplate = null
         audioFileStore.delete(recording.file)
         recentInputLevels.clear()
         val state = mutableQuestionState.value
@@ -812,42 +876,103 @@ class TrainingViewModel(
                     ),
             )
         if (state.practice.breathTriggered) {
-            breathContent()?.successAudioUrl?.takeIf(String::isNotBlank)?.let { successUrl ->
+            recordingPracticeContent()?.successAudioUrl?.takeIf(String::isNotBlank)?.let { successUrl ->
                 playAudio(successUrl, TrainingPlaybackPurpose.BreathSuccess)
             }
         }
     }
 
-    private suspend fun updatePracticeFailure(message: TrainingPracticeMessage) {
-        discardActiveRawFile()
-        recentInputLevels.clear()
+    private suspend fun analyzeDurationRecording(recording: AudioRecording) {
+        if (recording.file != activeRawFile) return
         mutableQuestionState.value =
             mutableQuestionState.value.copy(
                 practice =
                     mutableQuestionState.value.practice.copy(
                         isRecording = false,
                         inputLevelPercent = 0,
+                        isAnalyzing = true,
+                        message = null,
+                    ),
+            )
+        val wav =
+            when (val prepared = wavPreparer.prepare(recording)) {
+                is AudioFileResult.Failure -> {
+                    updatePracticeFailure(prepared.error.toPracticeMessage())
+                    return
+                }
+                is AudioFileResult.Success -> prepared.file
+            }
+        activeWavFile = wav
+        audioFileStore.delete(recording.file)
+        activeRawFile = null
+        when (val result = voiceAnalyzer.detectDuration(wav)) {
+            is VoiceAnalysisResult.Failure -> updatePracticeFailure(TrainingPracticeMessage.AnalysisFailed)
+            is VoiceAnalysisResult.Success -> {
+                audioFileStore.delete(wav)
+                activeWavFile = null
+                activeRecordingTemplate = null
+                val feedbackSeconds =
+                    if (result.value.value > 0.0) {
+                        result.value.value.coerceIn(MIN_DURATION_FEEDBACK_SECONDS, MAX_DURATION_RECORDING_SECONDS)
+                    } else {
+                        DEFAULT_DURATION_FEEDBACK_SECONDS
+                    }
+                val state = mutableQuestionState.value
+                mutableQuestionState.value =
+                    state.copy(
+                        practice =
+                            state.practice.copy(
+                                isAnalyzing = false,
+                                hasRecorded = true,
+                                durationSeconds = feedbackSeconds,
+                                durationFeedbackSequence = state.practice.durationFeedbackSequence + 1,
+                                message = null,
+                            ),
+                    )
+            }
+        }
+    }
+
+    private suspend fun updatePracticeFailure(message: TrainingPracticeMessage) {
+        discardActiveAudioFiles()
+        recentInputLevels.clear()
+        activeRecordingTemplate = null
+        mutableQuestionState.value =
+            mutableQuestionState.value.copy(
+                practice =
+                    mutableQuestionState.value.practice.copy(
+                        isRecording = false,
+                        inputLevelPercent = 0,
+                        isAnalyzing = false,
+                        durationSeconds = null,
                         message = message,
                     ),
             )
     }
 
     private fun cancelActiveRecording() {
-        val file = activeRawFile
+        val rawFile = activeRawFile
+        val wavFile = activeWavFile
         val wasRecording = mutableQuestionState.value.practice.isRecording
         activeRawFile = null
+        activeWavFile = null
+        activeRecordingTemplate = null
         recentInputLevels.clear()
         recordingJob?.cancel()
+        processingJob?.cancel()
         recordingJob =
             viewModelScope.launch {
                 if (wasRecording) audioCapture.cancel()
-                file?.let { audioFileStore.delete(it) }
+                rawFile?.let { audioFileStore.delete(it) }
+                wavFile?.let { audioFileStore.delete(it) }
             }
     }
 
-    private suspend fun discardActiveRawFile() {
+    private suspend fun discardActiveAudioFiles() {
         activeRawFile?.let { audioFileStore.delete(it) }
+        activeWavFile?.let { audioFileStore.delete(it) }
         activeRawFile = null
+        activeWavFile = null
     }
 
     companion object {
@@ -856,17 +981,31 @@ class TrainingViewModel(
                 StageTemplate.AuditoryDiscrimination,
                 StageTemplate.AuditoryIdentification,
             )
+        private val RECORDING_PRACTICE_TEMPLATES =
+            setOf(
+                StageTemplate.BreathTraining,
+                StageTemplate.DurationTraining,
+            )
 
         fun factory(
             repository: TrainingRepository,
             audioPlayback: AudioPlayback,
             audioCapture: LeveledAudioCapture,
             audioFileStore: AudioFileStore,
+            wavPreparer: WavUploadPreparer,
+            voiceAnalyzer: VoiceAnalyzer,
         ): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                    TrainingViewModel(repository, audioPlayback, audioCapture, audioFileStore) as T
+                    TrainingViewModel(
+                        repository,
+                        audioPlayback,
+                        audioCapture,
+                        audioFileStore,
+                        wavPreparer,
+                        voiceAnalyzer,
+                    ) as T
             }
     }
 }
@@ -878,8 +1017,9 @@ private enum class TrainingPlaybackPurpose {
     IdentificationPrompt,
     IdentificationSuccessFeedback,
     IdentificationFailedFeedback,
-    BreathPrompt,
+    PracticePrompt,
     BreathSuccess,
+    DurationGuide,
 }
 
 private data class ActiveTrainingPlayback(
@@ -937,6 +1077,17 @@ private val BREATH_CAPTURE_CONFIGURATION =
         maxDurationMillis = 10_000,
     )
 
+private val DURATION_CAPTURE_CONFIGURATION =
+    AudioCaptureConfiguration(
+        format = PcmAudioFormat.SpeechAnalysis,
+        container = AudioContainer.RawPcm,
+        bufferSizeBytes = 3_200,
+        maxDurationMillis = 5_000,
+    )
+
 private const val BREATH_LEVEL_WINDOW_SIZE = 5
 private const val BREATH_LEVEL_MIN_SAMPLES = 3
 private const val BREATH_TRIGGER_LEVEL = 45.0
+private const val MIN_DURATION_FEEDBACK_SECONDS = 0.5
+private const val DEFAULT_DURATION_FEEDBACK_SECONDS = 2.0
+private const val MAX_DURATION_RECORDING_SECONDS = 5.0

@@ -6,6 +6,7 @@ import com.yuanyin.children.auth.model.UserMode
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -160,6 +161,60 @@ class NetworkModuleTest {
             assertFalse(logs.joinToString().contains("123456"))
             assertFalse(logs.joinToString().contains("13800138000"))
         }
+
+    @Test
+    fun rehabRenderUsesTheFrozenAuthenticatedMultipartContract() =
+        runTest {
+            server.enqueue(
+                MockResponse()
+                    .setHeader("Content-Type", "application/json")
+                    .setBody(
+                        """{"success":true,"status":"success","output_format":"mp4","profile_trajectory_video_url":"http://10.10.16.135:5000/ai-service/runtime/outputs/point/job/profile_trajectory.mp4"}""",
+                    ),
+            )
+            val api =
+                NetworkModule(
+                    baseUrl = server.url("/lansys/").toString(),
+                    logSink = logs::add,
+                ).rehabApi
+
+            val response =
+                api.renderAudio(
+                    file =
+                        MultipartBody.Part.createFormData(
+                            "file",
+                            "a.wav",
+                            byteArrayOf(1, 2, 3, 4).toRequestBody("audio/wav".toMediaType()),
+                        ),
+                    vowel = "a".toRequestBody("text/plain".toMediaType()),
+                    outputFormat = "mp4".toRequestBody("text/plain".toMediaType()),
+                )
+            val request = server.takeRequest()
+            val body = request.body.readUtf8()
+
+            assertTrue(response.body()?.success == true)
+            assertEquals("/lansys/ai/render/audio", request.path)
+            assertTrue(body.contains("name=\"file\"; filename=\"a.wav\""))
+            assertTrue(body.contains("Content-Type: audio/wav"))
+            assertTrue(body.contains("name=\"vowel\""))
+            assertTrue(body.contains("\r\n\r\na\r\n"))
+            assertTrue(body.contains("name=\"outputFormat\""))
+            assertTrue(body.contains("\r\n\r\nmp4\r\n"))
+        }
+
+    @Test
+    fun rehabClientHasOneBoundedCallAndNoAutomaticRetry() {
+        val client =
+            NetworkModule(
+                baseUrl = server.url("/lansys/").toString(),
+                logSink = logs::add,
+            ).rehabOkHttpClient
+
+        assertEquals(180_000, client.callTimeoutMillis)
+        assertEquals(180_000, client.readTimeoutMillis)
+        assertEquals(180_000, client.writeTimeoutMillis)
+        assertFalse(client.retryOnConnectionFailure)
+    }
 
     @Test
     fun passwordSignInMapsRealUnauthorizedShapeAndRetriesOneServerFailure() =

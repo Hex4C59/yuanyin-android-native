@@ -13,6 +13,7 @@ import com.yuanyin.children.course.ui.CourseViewModel
 import com.yuanyin.children.history.ui.HistoryViewModel
 import com.yuanyin.children.news.ui.NewsViewModel
 import com.yuanyin.children.profile.ui.ProfileViewModel
+import com.yuanyin.children.rehab.ui.RehabViewModel
 import com.yuanyin.children.settings.ui.SettingsViewModel
 import com.yuanyin.children.training.ui.TrainingViewModel
 import com.yuanyin.children.ui.YuanyinApp
@@ -58,6 +59,16 @@ class MainActivity : ComponentActivity() {
     private val historyViewModel: HistoryViewModel by viewModels {
         HistoryViewModel.factory((application as YuanyinApplication).appContainer.historyRepository)
     }
+    private val rehabViewModel: RehabViewModel by viewModels {
+        (application as YuanyinApplication).appContainer.let { container ->
+            RehabViewModel.factory(
+                container.rehabRepository,
+                container.audioCapture,
+                container.audioFileStore,
+                container.wavUploadPreparer,
+            )
+        }
+    }
     private val settingsViewModel: SettingsViewModel by viewModels {
         SettingsViewModel.factory((application as YuanyinApplication).appContainer.settingsRepository)
     }
@@ -75,6 +86,7 @@ class MainActivity : ComponentActivity() {
                 newsViewModel,
                 profileViewModel,
                 historyViewModel,
+                rehabViewModel,
                 settingsViewModel,
                 (application as YuanyinApplication).appContainer.authenticatedHttpClient,
             )

@@ -128,8 +128,8 @@ P4已关闭；训练文件上传仍须在P7单独建立同等级的服务端安�
   - P7.3c-P7.3k `NOT_STARTED`：呼吸、音长、新呼吸一、新呼吸二、音高控制、发音、音节发音、声调和词语学习；在各自开工前继续按录音/非录音依赖拆分。
 - P7.4 `NOT_STARTED`：迁移课程评估、老人评估、认知评估和结果展示。
 - P7.5a `VERIFIED`：冻结六元音康复真实契约。部署态Java接口要求JSESSIONID与multipart `file`、`vowel`、`outputFormat=mp4`；客户端上传文件固定为16 kHz、单声道、Signed 16-bit Little-endian RIFF WAV，AI生成允许180秒且不自动重试。真实非用户`a`元音48.3秒返回`success=true/status=success`，`profile_trajectory_video_url`与`output_url`均为批准内网`/ai-service/` MP4；匿名401、无效元音502/`err_vowel_unsupported`、无效格式400/`err_output_format_unsupported`已冻结。六个H.264/AAC参考MP4均HTTP 200且哈希锁定，证据见`evidence/p7/p7.5a-rehab-contract.json`。
-- P7.5b `NOT_STARTED`：实现首元音`a`纵向链路并替换“暂无康复项目”占位：标准示范播放完成后解锁录音，手动停止或5秒自动停止，将应用私有Raw PCM转换为真实RIFF WAV，经共享会话与网络策略上传，显示最多180秒等待、可控失败重试和内网轨迹MP4。上传失败仅暂存本次文件供手工重试；成功、取消、重新录音、退出与过期清理文件。
-- P7.5c `NOT_STARTED`：把首元音链路扩展为固定`a/o/e/i/u/v`六项顺序；未完成前项不得跳过，已完成项可回看或重录，六项结束显示完成态。Expanded使用顶部元音进度与标准示范/轨迹对比双栏，Compact/Medium纵向自适应；覆盖权限拒绝、录音/输入设备/后台中断、上传失败、旋转/多窗口恢复、双真机录音和AI回显。依据ADR-056可实现和提交，但P5.4b2延期门禁关闭前保持`IN_PROGRESS`。
+- P7.5b `VERIFIED`：首元音`a`原生链路已替换“暂无康复项目”占位。带声参考MP4完整播放后解锁5秒应用私有Raw PCM录音，转换为16 kHz单声道RIFF WAV；共享JSESSIONID/Wi-Fi策略的专用客户端固定180秒且不自动重试，只接受批准内网轨迹MP4。失败仅保留本次WAV供手工重试，成功、重新录音、离页和24小时过期均清理；华为Android 12参考视频首帧、WAV字节、multipart、状态机和完整常规回归通过，证据见`evidence/p7/p7.5b-rehab-tablet.png`。
+- P7.5c `IN_PROGRESS`：原生页面已扩展为固定`a/o/e/i/u/v`顺序，未完成前项不得跳过，已完成项可回看或重录，六项结束显示完成态；Expanded采用顶部元音进度与示范/轨迹双栏，Compact/Medium纵向自适应。权限拒绝、后台/输入中断、上传失败、旋转保持的契约与华为平板/Galaxy手机常规UI已验证，证据见`evidence/p7/p7.5c-rehab-expanded-tablet.png`和`evidence/p7/p7.5c-rehab-compact-phone.png`。双真机真实发声到AI回显及P5.4b2延期外部音频门禁未关闭前保持`IN_PROGRESS`。
 
 退出条件：每个模板在功能矩阵中独立 `VERIFIED`；无动态字符串直接实例化未知页面；中断恢复可验证。
 

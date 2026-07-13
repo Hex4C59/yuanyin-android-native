@@ -20,6 +20,8 @@ import com.yuanyin.children.core.audio.DefaultAudioPlayback
 import com.yuanyin.children.core.audio.DefaultAudioSourceResolver
 import com.yuanyin.children.core.audio.InterruptibleAudioCapture
 import com.yuanyin.children.core.audio.Media3PlaybackEngine
+import com.yuanyin.children.core.audio.PcmWavUploadPreparer
+import com.yuanyin.children.core.audio.WavUploadPreparer
 import com.yuanyin.children.core.audio.analysis.AndroidToneAnalysisFiles
 import com.yuanyin.children.core.audio.analysis.DefaultPlpExtractor
 import com.yuanyin.children.core.audio.analysis.DefaultVoiceAnalyzer
@@ -45,6 +47,8 @@ import com.yuanyin.children.profile.data.DefaultProfileRepository
 import com.yuanyin.children.profile.data.DefaultRegionRepository
 import com.yuanyin.children.profile.data.ProfileRepository
 import com.yuanyin.children.profile.data.RegionRepository
+import com.yuanyin.children.rehab.data.DefaultRehabRepository
+import com.yuanyin.children.rehab.data.RehabRepository
 import com.yuanyin.children.settings.data.DefaultSettingsRepository
 import com.yuanyin.children.settings.data.SettingsRepository
 import com.yuanyin.children.training.data.DefaultTrainingRepository
@@ -85,6 +89,7 @@ class AppContainer(
             driverFactory = AndroidAudioRecordDriverFactory(context, audioCallbackExecutor),
             scope = applicationScope,
         )
+    val wavUploadPreparer: WavUploadPreparer = PcmWavUploadPreparer(audioFileStore)
     val voiceAnalyzer: VoiceAnalyzer by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         DefaultVoiceAnalyzer(
             fileStore = audioFileStore,
@@ -139,4 +144,5 @@ class AppContainer(
         )
     val historyRepository: HistoryRepository = DefaultHistoryRepository(networkModule.historyApi)
     val trainingRepository: TrainingRepository = DefaultTrainingRepository(networkModule.trainingApi)
+    val rehabRepository: RehabRepository = DefaultRehabRepository(networkModule.rehabApi)
 }

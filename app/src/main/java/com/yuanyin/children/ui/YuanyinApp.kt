@@ -33,6 +33,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -73,6 +74,10 @@ import com.yuanyin.children.profile.ui.ProfileUiState
 import com.yuanyin.children.profile.ui.ProfileViewModel
 import com.yuanyin.children.profile.ui.ProvinceEditScreen
 import com.yuanyin.children.profile.ui.SexEditScreen
+import com.yuanyin.children.rehab.model.RehabVowel
+import com.yuanyin.children.rehab.ui.RehabScreen
+import com.yuanyin.children.rehab.ui.RehabUiState
+import com.yuanyin.children.rehab.ui.RehabViewModel
 import com.yuanyin.children.settings.ui.AboutScreen
 import com.yuanyin.children.settings.ui.SettingsScreen
 import com.yuanyin.children.settings.ui.SettingsViewModel
@@ -145,6 +150,7 @@ fun YuanyinApp(
     newsViewModel: NewsViewModel,
     profileViewModel: ProfileViewModel,
     historyViewModel: HistoryViewModel,
+    rehabViewModel: RehabViewModel,
     settingsViewModel: SettingsViewModel,
     authenticatedMediaHttpClient: OkHttpClient,
 ) {
@@ -165,6 +171,7 @@ fun YuanyinApp(
                         newsViewModel = newsViewModel,
                         profileViewModel = profileViewModel,
                         historyViewModel = historyViewModel,
+                        rehabViewModel = rehabViewModel,
                         settingsViewModel = settingsViewModel,
                         onLogout = loginViewModel::logout,
                         isSigningOut = loginUiState.isSigningOut,
@@ -204,6 +211,7 @@ private fun AuthenticatedApp(
     newsViewModel: NewsViewModel,
     profileViewModel: ProfileViewModel,
     historyViewModel: HistoryViewModel,
+    rehabViewModel: RehabViewModel,
     settingsViewModel: SettingsViewModel,
     onLogout: () -> Unit,
     isSigningOut: Boolean,
@@ -223,6 +231,7 @@ private fun AuthenticatedApp(
     val regionUiState by profileViewModel.regionUiState.collectAsState()
     val learningHistoryUiState by historyViewModel.learningState.collectAsState()
     val evaluationHistoryUiState by historyViewModel.evaluationState.collectAsState()
+    val rehabUiState by rehabViewModel.uiState.collectAsState()
     val settingsUiState by settingsViewModel.uiState.collectAsState()
 
     NavHost(navController = navController, startDestination = MainShellRoute) {
@@ -248,6 +257,15 @@ private fun AuthenticatedApp(
                 onTrainingToggleIdentificationPrompt = trainingViewModel::toggleAuditoryIdentificationPrompt,
                 onTrainingIdentificationChoice = trainingViewModel::chooseAuditoryIdentification,
                 onTrainingCompleteAuditoryChoice = { trainingViewModel.completeAuditoryChoice(userId) },
+                rehabUiState = rehabUiState,
+                onRehabDemoCompleted = rehabViewModel::markDemoCompleted,
+                onRehabVowelSelected = rehabViewModel::selectVowel,
+                onRehabNextVowel = rehabViewModel::advanceToNextVowel,
+                onRehabRecord = rehabViewModel::startRecording,
+                onRehabStopRecording = rehabViewModel::stopRecording,
+                onRehabPermissionDenied = rehabViewModel::reportPermissionDenied,
+                onRehabRetryUpload = rehabViewModel::retryUpload,
+                onRehabLeave = rehabViewModel::leaveScreen,
                 courseListUiState = courseListUiState,
                 courseDetailUiState = courseDetailUiState,
                 onCoursesVisible = { courseViewModel.loadCourses(userId, userMode) },
@@ -468,6 +486,15 @@ fun YuanyinMainShell(
     onTrainingToggleIdentificationPrompt: () -> Unit = {},
     onTrainingIdentificationChoice: (Int) -> Unit = {},
     onTrainingCompleteAuditoryChoice: () -> Unit = {},
+    rehabUiState: RehabUiState? = null,
+    onRehabDemoCompleted: () -> Unit = {},
+    onRehabVowelSelected: (RehabVowel) -> Unit = {},
+    onRehabNextVowel: () -> Unit = {},
+    onRehabRecord: () -> Unit = {},
+    onRehabStopRecording: () -> Unit = {},
+    onRehabPermissionDenied: () -> Unit = {},
+    onRehabRetryUpload: () -> Unit = {},
+    onRehabLeave: () -> Unit = {},
     courseListUiState: CourseListUiState? = null,
     courseDetailUiState: CourseDetailUiState? = null,
     onCoursesVisible: () -> Unit = {},
@@ -497,6 +524,17 @@ fun YuanyinMainShell(
     }
     var selectedCourseId by rememberSaveable { mutableStateOf<Int?>(null) }
     var selectedNewsId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var previousDestination by remember { mutableStateOf(selectedDestination) }
+
+    LaunchedEffect(selectedDestination) {
+        if (
+            previousDestination == TopLevelDestination.Rehabilitation &&
+            selectedDestination != TopLevelDestination.Rehabilitation
+        ) {
+            onRehabLeave()
+        }
+        previousDestination = selectedDestination
+    }
 
     NavigationSuiteScaffold(
         navigationSuiteType = NavigationSuiteType.NavigationBar,
@@ -538,6 +576,14 @@ fun YuanyinMainShell(
             onTrainingToggleIdentificationPrompt = onTrainingToggleIdentificationPrompt,
             onTrainingIdentificationChoice = onTrainingIdentificationChoice,
             onTrainingCompleteAuditoryChoice = onTrainingCompleteAuditoryChoice,
+            rehabUiState = rehabUiState,
+            onRehabDemoCompleted = onRehabDemoCompleted,
+            onRehabVowelSelected = onRehabVowelSelected,
+            onRehabNextVowel = onRehabNextVowel,
+            onRehabRecord = onRehabRecord,
+            onRehabStopRecording = onRehabStopRecording,
+            onRehabPermissionDenied = onRehabPermissionDenied,
+            onRehabRetryUpload = onRehabRetryUpload,
             courseListUiState = courseListUiState,
             courseDetailUiState = courseDetailUiState,
             onCoursesVisible = onCoursesVisible,
@@ -599,6 +645,14 @@ private fun DestinationScreen(
     onTrainingToggleIdentificationPrompt: () -> Unit,
     onTrainingIdentificationChoice: (Int) -> Unit,
     onTrainingCompleteAuditoryChoice: () -> Unit,
+    rehabUiState: RehabUiState?,
+    onRehabDemoCompleted: () -> Unit,
+    onRehabVowelSelected: (RehabVowel) -> Unit,
+    onRehabNextVowel: () -> Unit,
+    onRehabRecord: () -> Unit,
+    onRehabStopRecording: () -> Unit,
+    onRehabPermissionDenied: () -> Unit,
+    onRehabRetryUpload: () -> Unit,
     courseListUiState: CourseListUiState?,
     courseDetailUiState: CourseDetailUiState?,
     onCoursesVisible: () -> Unit,
@@ -688,6 +742,18 @@ private fun DestinationScreen(
                             onToggleIdentificationPrompt = onTrainingToggleIdentificationPrompt,
                             onIdentificationChoice = onTrainingIdentificationChoice,
                             onCompleteAuditoryChoice = onTrainingCompleteAuditoryChoice,
+                        )
+                    }
+                    destination == TopLevelDestination.Rehabilitation && rehabUiState != null -> {
+                        RehabScreen(
+                            uiState = rehabUiState,
+                            onDemoCompleted = onRehabDemoCompleted,
+                            onVowelSelected = onRehabVowelSelected,
+                            onNextVowel = onRehabNextVowel,
+                            onRecord = onRehabRecord,
+                            onStopRecording = onRehabStopRecording,
+                            onPermissionDenied = onRehabPermissionDenied,
+                            onRetryUpload = onRehabRetryUpload,
                         )
                     }
                     destination == TopLevelDestination.Courses && courseListUiState != null -> {

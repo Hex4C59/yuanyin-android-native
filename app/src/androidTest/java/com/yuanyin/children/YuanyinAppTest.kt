@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -74,12 +75,15 @@ import com.yuanyin.children.profile.ui.ProfileUiState
 import com.yuanyin.children.profile.ui.ProvinceEditScreen
 import com.yuanyin.children.profile.ui.RegionUiState
 import com.yuanyin.children.profile.ui.SexEditScreen
+import com.yuanyin.children.rehab.ui.RehabUiState
 import com.yuanyin.children.settings.ui.AboutScreen
 import com.yuanyin.children.settings.ui.SettingsScreen
 import com.yuanyin.children.settings.ui.SettingsUiState
+import com.yuanyin.children.ui.LocalAuthenticatedMediaHttpClient
 import com.yuanyin.children.ui.YuanyinLayout
 import com.yuanyin.children.ui.YuanyinMainShell
 import com.yuanyin.children.ui.theme.YuanyinTheme
+import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -99,12 +103,12 @@ class YuanyinAppTest {
     fun switchesAcrossAllFiveTopLevelDestinations() {
         composeRule.activity.setContent {
             YuanyinTheme {
-                YuanyinMainShell()
+                YuanyinMainShell(rehabUiState = RehabUiState())
             }
         }
         mapOf(
             "训练" to "暂无训练计划",
-            "康复" to "暂无康复项目",
+            "康复" to "元音康复",
             "课程" to "暂无课程",
             "资讯" to "暂无资讯",
             "我的" to "账户已登录",
@@ -112,6 +116,122 @@ class YuanyinAppTest {
             composeRule.onAllNodes(hasText(label) and hasClickAction())[0].performClick()
             composeRule.onAllNodesWithText(label).assertCountEquals(1)
             composeRule.onNodeWithText(emptyLabel).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun rehabDestinationReplacesPlaceholderAndKeepsRecordingLockedUntilDemoCompletion() {
+        composeRule.activity.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(
+                LocalAuthenticatedMediaHttpClient provides OkHttpClient(),
+            ) {
+                YuanyinTheme {
+                    YuanyinMainShell(rehabUiState = RehabUiState())
+                }
+            }
+        }
+
+        composeRule.onAllNodes(hasText("康复") and hasClickAction())[0].performClick()
+        composeRule.onNodeWithText("元音康复").assertIsDisplayed()
+        composeRule.onAllNodesWithText("暂无康复项目").assertCountEquals(0)
+        composeRule.onNodeWithText("开始录音").assertIsNotEnabled()
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule
+                .onAllNodes(hasStateDescription("视频已开始播放"))
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+
+        val evidenceFile =
+            File(
+                InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null),
+                "p7.5b-rehab-tablet.png",
+            )
+        FileOutputStream(evidenceFile).use { stream ->
+            InstrumentationRegistry
+                .getInstrumentation()
+                .uiAutomation
+                .takeScreenshot()
+                .compress(Bitmap.CompressFormat.PNG, 100, stream)
+        }
+    }
+
+    @Test
+    fun rehabExpandedLayoutShowsSixOrderedVowelsAndSideBySideMedia() {
+        val completedA =
+            RehabUiState(
+                completedVideoUrls =
+                    mapOf(
+                        com.yuanyin.children.rehab.model.RehabVowel.A to
+                            "http://10.10.16.135:5000/ai-service/runtime/outputs/point/job/profile_trajectory.mp4",
+                    ),
+            )
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                YuanyinMainShell(rehabUiState = completedA)
+            }
+        }
+
+        composeRule.onAllNodes(hasText("康复") and hasClickAction())[0].performClick()
+        composeRule.onNodeWithContentDescription("a元音已完成").assertIsDisplayed()
+        listOf("a", "o", "e", "i", "u", "ü").forEach { vowel ->
+            composeRule.onAllNodesWithText(vowel).assertCountEquals(1)
+        }
+        val demoBounds = composeRule.onNodeWithText("标准示范").fetchSemanticsNode().boundsInRoot
+        val resultBounds = composeRule.onNodeWithText("我的发音轨迹").fetchSemanticsNode().boundsInRoot
+        assertTrue("Expanded rehab media must share one row", abs(demoBounds.center.y - resultBounds.center.y) < 8f)
+        assertTrue("Expanded rehab result must be to the right", demoBounds.center.x < resultBounds.center.x)
+        captureSystemEvidence("p7.5c-rehab-expanded-tablet.png")
+    }
+
+    @Test
+    fun rehabCompactLayoutStacksMediaWithoutOverlap() {
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                Box(Modifier.width(388.dp).height(760.dp)) {
+                    YuanyinMainShell(rehabUiState = RehabUiState())
+                }
+            }
+        }
+
+        composeRule.onAllNodes(hasText("康复") and hasClickAction())[0].performClick()
+        val demoBounds = composeRule.onNodeWithText("标准示范").fetchSemanticsNode().boundsInRoot
+        val resultBounds = composeRule.onNodeWithText("我的发音轨迹").fetchSemanticsNode().boundsInRoot
+        assertTrue("Compact rehab result must stack below the demo", demoBounds.bottom < resultBounds.top)
+        composeRule.onNodeWithText("我的发音轨迹").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("开始录音").performScrollTo().assertIsNotEnabled()
+        captureSystemEvidence("p7.5c-rehab-compact-phone.png")
+    }
+
+    @Test
+    fun leavingRehabInvokesCleanupOnce() {
+        var leaveCalls = 0
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                YuanyinMainShell(
+                    rehabUiState = RehabUiState(),
+                    onRehabLeave = { leaveCalls += 1 },
+                )
+            }
+        }
+
+        composeRule.onAllNodes(hasText("康复") and hasClickAction())[0].performClick()
+        composeRule.onAllNodes(hasText("课程") and hasClickAction())[0].performClick()
+        composeRule.runOnIdle { assertEquals(1, leaveCalls) }
+    }
+
+    private fun captureSystemEvidence(fileName: String) {
+        val evidenceFile =
+            File(
+                InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null),
+                fileName,
+            )
+        FileOutputStream(evidenceFile).use { stream ->
+            InstrumentationRegistry
+                .getInstrumentation()
+                .uiAutomation
+                .takeScreenshot()
+                .compress(Bitmap.CompressFormat.PNG, 100, stream)
         }
     }
 

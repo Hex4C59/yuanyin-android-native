@@ -7,6 +7,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -37,20 +38,33 @@ fun InternalMediaVideo(
     videoUrl: String,
     mediaDescription: String,
     modifier: Modifier = Modifier,
+    muted: Boolean = true,
+    repeat: Boolean = true,
+    showControls: Boolean = false,
+    autoPlay: Boolean = true,
+    onPlaybackCompleted: () -> Unit = {},
+    onPlaybackError: () -> Unit = {},
 ) {
     val okHttpClient = requireNotNull(LocalAuthenticatedMediaHttpClient.current)
     val approvedUrl = requireNotNull(videoUrl.approvedInternalMediaUrlOrNull()?.takeIf(String::isNotBlank))
     val context = LocalContext.current.applicationContext
     val lifecycleOwner = LocalLifecycleOwner.current
+    val currentOnPlaybackCompleted by rememberUpdatedState(onPlaybackCompleted)
+    val currentOnPlaybackError by rememberUpdatedState(onPlaybackError)
     var videoState by remember(approvedUrl) { mutableStateOf(InternalVideoState.Loading) }
     val videoPlayer =
-        remember(context, approvedUrl, okHttpClient) {
+        remember(context, approvedUrl, okHttpClient, muted, repeat, autoPlay) {
             ExoPlayer
                 .Builder(context)
                 .build()
                 .apply {
-                    repeatMode = androidx.media3.common.Player.REPEAT_MODE_ONE
-                    volume = 0f
+                    repeatMode =
+                        if (repeat) {
+                            androidx.media3.common.Player.REPEAT_MODE_ONE
+                        } else {
+                            androidx.media3.common.Player.REPEAT_MODE_OFF
+                        }
+                    volume = if (muted) 0f else 1f
                     setMediaSource(
                         DefaultMediaSourceFactory(OkHttpDataSource.Factory(okHttpClient))
                             .createMediaSource(MediaItem.fromUri(approvedUrl)),
@@ -63,11 +77,19 @@ fun InternalMediaVideo(
 
                             override fun onPlayerError(error: PlaybackException) {
                                 videoState = InternalVideoState.Failed
+                                currentOnPlaybackError()
+                            }
+
+                            override fun onPlaybackStateChanged(playbackState: Int) {
+                                if (playbackState == Player.STATE_ENDED) {
+                                    videoState = InternalVideoState.Completed
+                                    currentOnPlaybackCompleted()
+                                }
                             }
                         },
                     )
                     prepare()
-                    playWhenReady = true
+                    playWhenReady = autoPlay
                 }
         }
     DisposableEffect(videoPlayer) {
@@ -77,7 +99,7 @@ fun InternalMediaVideo(
         val observer =
             LifecycleEventObserver { _, event ->
                 when (event) {
-                    Lifecycle.Event.ON_START -> videoPlayer.play()
+                    Lifecycle.Event.ON_START -> if (autoPlay) videoPlayer.play()
                     Lifecycle.Event.ON_STOP -> videoPlayer.pause()
                     else -> Unit
                 }
@@ -93,7 +115,7 @@ fun InternalMediaVideo(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT,
                     )
-                useController = false
+                useController = showControls
                 setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
                 player = videoPlayer
             }
@@ -103,7 +125,10 @@ fun InternalMediaVideo(
                 contentDescription = mediaDescription
                 stateDescription = videoState.description
             },
-        update = { it.player = videoPlayer },
+        update = {
+            it.player = videoPlayer
+            it.useController = showControls
+        },
     )
 }
 
@@ -112,5 +137,6 @@ private enum class InternalVideoState(
 ) {
     Loading("视频加载中"),
     Playing("视频已开始播放"),
+    Completed("视频播放完成"),
     Failed("视频播放失败"),
 }

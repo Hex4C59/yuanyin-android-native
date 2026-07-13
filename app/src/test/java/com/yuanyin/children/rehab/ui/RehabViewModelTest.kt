@@ -1,0 +1,238 @@
+package com.yuanyin.children.rehab.ui
+
+import com.yuanyin.children.core.audio.AudioCaptureConfiguration
+import com.yuanyin.children.core.audio.AudioCaptureEvent
+import com.yuanyin.children.core.audio.AudioCaptureState
+import com.yuanyin.children.core.audio.AudioCleanupResult
+import com.yuanyin.children.core.audio.AudioContainer
+import com.yuanyin.children.core.audio.AudioError
+import com.yuanyin.children.core.audio.AudioFile
+import com.yuanyin.children.core.audio.AudioFileInfo
+import com.yuanyin.children.core.audio.AudioFileInfoResult
+import com.yuanyin.children.core.audio.AudioFilePurpose
+import com.yuanyin.children.core.audio.AudioFileResult
+import com.yuanyin.children.core.audio.AudioFileStore
+import com.yuanyin.children.core.audio.AudioOperationResult
+import com.yuanyin.children.core.audio.AudioRecording
+import com.yuanyin.children.core.audio.InterruptibleAudioCapture
+import com.yuanyin.children.core.audio.PcmAudioFormat
+import com.yuanyin.children.core.audio.WavUploadPreparer
+import com.yuanyin.children.core.network.AppError
+import com.yuanyin.children.rehab.data.RehabRepository
+import com.yuanyin.children.rehab.data.RehabUploadResult
+import com.yuanyin.children.rehab.model.RehabVowel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class RehabViewModelTest {
+    private val dispatcher = StandardTestDispatcher()
+    private lateinit var repository: FakeRehabRepository
+    private lateinit var capture: FakeRehabCapture
+    private lateinit var store: FakeRehabFileStore
+    private lateinit var preparer: FakeWavPreparer
+    private lateinit var viewModel: RehabViewModel
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(dispatcher)
+        repository = FakeRehabRepository()
+        capture = FakeRehabCapture()
+        store = FakeRehabFileStore()
+        preparer = FakeWavPreparer()
+        viewModel = RehabViewModel(repository, capture, store, preparer, now = { 100_000_000L })
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun `requires the demonstration and records with the frozen five second format`() =
+        runTest(dispatcher) {
+            viewModel.startRecording()
+            advanceUntilIdle()
+            assertEquals(RehabMessage.CompleteDemoFirst, viewModel.uiState.value.message)
+            assertEquals(null, capture.configuration)
+
+            viewModel.markDemoCompleted()
+            viewModel.startRecording()
+            advanceUntilIdle()
+
+            assertTrue(viewModel.uiState.value.isRecording)
+            assertEquals(PcmAudioFormat.SpeechAnalysis, capture.configuration?.format)
+            assertEquals(AudioContainer.RawPcm, capture.configuration?.container)
+            assertEquals(5_000L, capture.configuration?.maxDurationMillis)
+        }
+
+    @Test
+    fun `manual stop prepares wav uploads once and cleans private files on success`() =
+        runTest(dispatcher) {
+            repository.result = RehabUploadResult.Success(VIDEO_URL)
+            viewModel.markDemoCompleted()
+            viewModel.startRecording()
+            advanceUntilIdle()
+            capture.stopResult = AudioOperationResult.RecordingReady(recording(store.rawFile))
+
+            viewModel.stopRecording()
+            advanceUntilIdle()
+
+            assertEquals(VIDEO_URL, viewModel.uiState.value.currentResultVideoUrl)
+            assertFalse(viewModel.uiState.value.hasPendingUpload)
+            assertEquals(listOf(RehabVowel.A), repository.vowels)
+            assertTrue(store.deleted.contains(store.rawFile))
+            assertTrue(store.deleted.contains(store.wavFile))
+            assertEquals(RehabVowel.O, viewModel.uiState.value.nextVowel)
+
+            viewModel.advanceToNextVowel()
+            assertEquals(RehabVowel.O, viewModel.uiState.value.currentVowel)
+            viewModel.selectVowel(RehabVowel.E)
+            assertEquals(RehabVowel.O, viewModel.uiState.value.currentVowel)
+            viewModel.selectVowel(RehabVowel.A)
+            assertEquals(RehabVowel.A, viewModel.uiState.value.currentVowel)
+        }
+
+    @Test
+    fun `failed upload retains only wav and retries after explicit action`() =
+        runTest(dispatcher) {
+            repository.result = RehabUploadResult.Failure(AppError.Timeout)
+            viewModel.markDemoCompleted()
+            viewModel.startRecording()
+            advanceUntilIdle()
+            capture.stopResult = AudioOperationResult.RecordingReady(recording(store.rawFile))
+            viewModel.stopRecording()
+            advanceUntilIdle()
+
+            assertEquals(RehabMessage.Timeout, viewModel.uiState.value.message)
+            assertTrue(viewModel.uiState.value.canRetry)
+            assertFalse(store.deleted.contains(store.wavFile))
+
+            repository.result = RehabUploadResult.Success(VIDEO_URL)
+            viewModel.retryUpload()
+            advanceUntilIdle()
+            assertEquals(2, repository.vowels.size)
+            assertEquals(VIDEO_URL, viewModel.uiState.value.currentResultVideoUrl)
+            assertTrue(store.deleted.contains(store.wavFile))
+        }
+
+    @Test
+    fun `permission denial and background interruption stay explicit`() =
+        runTest(dispatcher) {
+            viewModel.reportPermissionDenied()
+            assertEquals(RehabMessage.PermissionDenied, viewModel.uiState.value.message)
+
+            viewModel.markDemoCompleted()
+            viewModel.startRecording()
+            advanceUntilIdle()
+            capture.emitInterrupted(AudioError.AppBackgrounded)
+            advanceUntilIdle()
+
+            assertFalse(viewModel.uiState.value.isRecording)
+            assertEquals(RehabMessage.RecordingInterrupted, viewModel.uiState.value.message)
+        }
+
+    private fun recording(file: AudioFile) = AudioRecording.fromBytes(file, PcmAudioFormat.SpeechAnalysis, 32_000)
+
+    private companion object {
+        const val VIDEO_URL =
+            "http://10.10.16.135:5000/ai-service/runtime/outputs/point/job/profile_trajectory.mp4"
+    }
+}
+
+private class FakeRehabRepository : RehabRepository {
+    var result: RehabUploadResult = RehabUploadResult.InvalidResponse
+    val vowels = mutableListOf<RehabVowel>()
+
+    override suspend fun upload(
+        vowel: RehabVowel,
+        wavFile: AudioFile,
+    ): RehabUploadResult {
+        vowels += vowel
+        return result
+    }
+}
+
+private class FakeRehabCapture : InterruptibleAudioCapture {
+    private val mutableState = MutableStateFlow<AudioCaptureState>(AudioCaptureState.Idle)
+    private val mutableEvents = MutableSharedFlow<AudioCaptureEvent>(extraBufferCapacity = 1)
+    override val state: StateFlow<AudioCaptureState> = mutableState
+    override val events: Flow<AudioCaptureEvent> = mutableEvents
+    var configuration: AudioCaptureConfiguration? = null
+    var stopResult: AudioOperationResult = AudioOperationResult.Failure(AudioError.InvalidState)
+
+    override suspend fun start(
+        target: AudioFile,
+        configuration: AudioCaptureConfiguration,
+    ): AudioOperationResult {
+        this.configuration = configuration
+        return AudioOperationResult.Accepted
+    }
+
+    override suspend fun stop(): AudioOperationResult = stopResult
+
+    override suspend fun cancel(): AudioOperationResult = AudioOperationResult.Accepted
+
+    override suspend fun interrupt(error: AudioError): AudioOperationResult = AudioOperationResult.Accepted
+
+    suspend fun emitInterrupted(error: AudioError) {
+        mutableEvents.emit(AudioCaptureEvent.Interrupted(error))
+    }
+}
+
+private class FakeRehabFileStore : AudioFileStore {
+    val rawFile = AudioFile("rehab-raw", "/audio/rehab.raw", AudioFilePurpose.Recording, AudioContainer.RawPcm)
+    val wavFile =
+        AudioFile(
+            "rehab-wav",
+            "/audio/rehab.wav",
+            AudioFilePurpose.AlgorithmIntermediate,
+            AudioContainer.Wav,
+        )
+    val deleted = mutableListOf<AudioFile>()
+
+    override suspend fun createTemporary(
+        purpose: AudioFilePurpose,
+        container: AudioContainer,
+    ): AudioFileResult = AudioFileResult.Success(if (container == AudioContainer.RawPcm) rawFile else wavFile)
+
+    override suspend fun inspect(file: AudioFile): AudioFileInfoResult =
+        AudioFileInfoResult.Success(AudioFileInfo(file, 0, 0))
+
+    override suspend fun delete(file: AudioFile): AudioOperationResult {
+        deleted += file
+        return AudioOperationResult.Accepted
+    }
+
+    override suspend fun clearExpired(
+        purpose: AudioFilePurpose,
+        createdBeforeEpochMillis: Long,
+    ) = AudioCleanupResult(0, 0, 0)
+}
+
+private class FakeWavPreparer : WavUploadPreparer {
+    override suspend fun prepare(recording: AudioRecording): AudioFileResult =
+        AudioFileResult.Success(
+            AudioFile(
+                "rehab-wav",
+                "/audio/rehab.wav",
+                AudioFilePurpose.AlgorithmIntermediate,
+                AudioContainer.Wav,
+            ),
+        )
+}

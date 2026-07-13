@@ -186,3 +186,5 @@ P6.1固定 `ndkVersion=28.2.13676358`、CMake 3.22.1和C++17。`tools/audio/Invo
 2026-07-12 P6.3使用华为 `MRO-W00` ARM64/4 KB平板对旧ARM64 `hcopyCustom` 生成的830x14黄金PLP做逐帧对比，并在同设备完成34项仪器测试；纯Kotlin实现RMSE为6.36e-5、最大绝对偏差6.21e-4。临时启动 `yuanyin_16k_api35` 后，PLP黄金与JNI共3项通过，随后卸载测试包并关闭模拟器。
 
 2026-07-12 P6.4确认最终APK只含 `libandroidx.graphics.path.so`、`libyuanyin_audio_core.so` 和 `libyuanyin_audio_jni.so`。Debug/Staging各含arm64-v8a和x86_64六个条目，Release仅含arm64-v8a三个条目；`verifyNativeLibraries` 对全部15个条目验证ELF64机器、依赖白名单和每个LOAD段至少0x4000对齐。华为平板独立Native探针再次得到五项旧值及受控异常码，设备临时目录自动删除。
+
+2026-07-13 P7.5b/c使用显式串号在华为`MRO-W00` Android 12平板验证真实内网参考MP4首帧、六元音Expanded双栏和73项完整常规仪器0失败（7项私有用例按设计跳过）；Galaxy`SM-S9110` Android 16手机验证388dp纵向康复布局通过。Galaxy完整套件卡在既有登录表单测试并达到300秒工具上限，已终止残留Debug instrumentation，不记为完整通过。双真机真实发声AI回显仍待P7.5c门禁。

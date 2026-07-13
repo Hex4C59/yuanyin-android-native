@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -24,6 +26,27 @@ import java.io.ByteArrayOutputStream
 @OptIn(ExperimentalCoroutinesApi::class)
 class DefaultAudioCaptureTest {
     @Test
+    fun `normalizes signed little endian pcm into a bounded input level`() {
+        assertEquals(0, normalizedPcm16LevelPercent(ByteArray(8), 8))
+
+        val fullScale =
+            byteArrayOf(
+                0xFF.toByte(),
+                0x7F,
+                0x00,
+                0x80.toByte(),
+            )
+
+        assertTrue(normalizedPcm16LevelPercent(fullScale, fullScale.size) in 95..100)
+        assertEquals(0, normalizedPcm16LevelPercent(fullScale, 0))
+
+        val controlledBreathLevel = byteArrayOf(0x00, 0x01, 0x00, 0x01)
+        val quietNoiseLevel = byteArrayOf(0x10, 0x00, 0x10, 0x00)
+        assertTrue(normalizedPcm16LevelPercent(controlledBreathLevel, controlledBreathLevel.size) in 50..60)
+        assertTrue(normalizedPcm16LevelPercent(quietNoiseLevel, quietNoiseLevel.size) < 45)
+    }
+
+    @Test
     fun `automatic completion writes exact bounded pcm and emits recording`() =
         runTest {
             val fixture = fixture()
@@ -37,10 +60,31 @@ class DefaultAudioCaptureTest {
             assertEquals(3_200, event.recording.byteCount)
             assertEquals(100, event.recording.durationMillis)
             assertEquals(AudioCaptureState.Idle, fixture.capture.state.value)
+            assertEquals(0, fixture.capture.inputLevelPercent.value)
             assertEquals(3_200, fixture.output.size())
             assertArrayEquals(ByteArray(3_200) { 0x2A }, fixture.output.toByteArray())
             assertTrue(fixture.driver.stopped)
             assertTrue(fixture.driver.released)
+        }
+
+    @Test
+    fun `identical pcm buffers emit distinct input level samples`() =
+        runTest {
+            val fixture = fixture()
+            val samples =
+                async {
+                    fixture.capture.inputLevelSamples
+                        .take(3)
+                        .toList()
+                }
+            runCurrent()
+
+            assertEquals(AudioOperationResult.Accepted, fixture.capture.start(recordingFile(), shortConfiguration()))
+            advanceUntilIdle()
+
+            val emittedSamples = samples.await()
+            assertEquals(3, emittedSamples.size)
+            assertEquals(1, emittedSamples.distinct().size)
         }
 
     @Test
@@ -128,6 +172,22 @@ class DefaultAudioCaptureTest {
         }
 
     @Test
+    fun `read failure removes partial file and resets input level`() =
+        runTest {
+            val fixture = fixture(readFailureAfter = 1)
+            val interrupted = async { fixture.capture.events.first() }
+            runCurrent()
+
+            assertEquals(AudioOperationResult.Accepted, fixture.capture.start(recordingFile(), shortConfiguration()))
+            advanceUntilIdle()
+
+            assertEquals(AudioCaptureEvent.Interrupted(AudioError.FileIo), interrupted.await())
+            assertEquals(AudioCaptureState.Failed(AudioError.FileIo), fixture.capture.state.value)
+            assertEquals(0, fixture.capture.inputLevelPercent.value)
+            assertEquals(listOf("recording_1"), fixture.fileStore.deletedIds)
+        }
+
+    @Test
     fun `visible boundary interrupts recording when host stops`() =
         runTest {
             val capture = BoundaryFakeAudioCapture()
@@ -148,8 +208,9 @@ class DefaultAudioCaptureTest {
         hasPermission: Boolean = true,
         ownsTarget: Boolean = true,
         driverFailure: Throwable? = null,
+        readFailureAfter: Int? = null,
     ): Fixture {
-        val driver = FakeAudioRecordDriver()
+        val driver = FakeAudioRecordDriver(readFailureAfter)
         val fileStore = FakeAudioFileStore(ownsTarget)
         val output = ByteArrayOutputStream()
         val dispatcher = StandardTestDispatcher(testScheduler)
@@ -228,16 +289,21 @@ private class BoundaryFakeAudioCapture : InterruptibleAudioCapture {
     }
 }
 
-private class FakeAudioRecordDriver : AudioRecordDriver {
+private class FakeAudioRecordDriver(
+    private val readFailureAfter: Int? = null,
+) : AudioRecordDriver {
     var started = false
     var stopped = false
     var released = false
+    private var readCount = 0
 
     override fun start() {
         started = true
     }
 
     override fun read(buffer: ByteArray): Int {
+        if (readFailureAfter != null && readCount >= readFailureAfter) error("read failed")
+        readCount += 1
         buffer.fill(0x2A)
         return buffer.size
     }

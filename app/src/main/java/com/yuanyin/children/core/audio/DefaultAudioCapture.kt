@@ -6,6 +6,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,6 +19,9 @@ import kotlinx.coroutines.sync.withLock
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.OutputStream
+import kotlin.math.log10
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 class DefaultAudioCapture(
     private val fileStore: AudioFileStore,
@@ -27,14 +31,19 @@ class DefaultAudioCapture(
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val clock: () -> Long = System::currentTimeMillis,
     private val outputFactory: (AudioFile) -> OutputStream = { FileOutputStream(it.absolutePath) },
-) : InterruptibleAudioCapture {
+) : LeveledAudioCapture {
     private val mutex = Mutex()
     private val mutableState = MutableStateFlow<AudioCaptureState>(AudioCaptureState.Idle)
     private val mutableEvents = MutableSharedFlow<AudioCaptureEvent>(extraBufferCapacity = 1)
+    private val mutableInputLevelPercent = MutableStateFlow(0)
+    private val mutableInputLevelSamples =
+        MutableSharedFlow<Int>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private var activeSession: CaptureSession? = null
 
     override val state: StateFlow<AudioCaptureState> = mutableState.asStateFlow()
     override val events: Flow<AudioCaptureEvent> = mutableEvents.asSharedFlow()
+    override val inputLevelPercent: StateFlow<Int> = mutableInputLevelPercent.asStateFlow()
+    override val inputLevelSamples: Flow<Int> = mutableInputLevelSamples.asSharedFlow()
 
     override suspend fun start(
         target: AudioFile,
@@ -42,6 +51,7 @@ class DefaultAudioCapture(
     ): AudioOperationResult =
         mutex.withLock {
             if (activeSession != null) return@withLock AudioOperationResult.Failure(AudioError.Busy)
+            mutableInputLevelPercent.value = 0
             if (!permissionChecker.hasRecordPermission()) {
                 return@withLock AudioOperationResult.Failure(AudioError.PermissionDenied)
             }
@@ -63,6 +73,7 @@ class DefaultAudioCapture(
                 }
             activeSession = session
             try {
+                mutableInputLevelPercent.value = 0
                 session.driver.start()
                 mutableState.value = AudioCaptureState.Recording(target, session.startedAtEpochMillis)
                 session.job = scope.launch(dispatcher) { recordUntilComplete(session) }
@@ -90,6 +101,7 @@ class DefaultAudioCapture(
         session.job?.cancelAndJoin()
         closeSession(session)
         fileStore.delete(session.target)
+        mutableInputLevelPercent.value = 0
         mutableState.value = AudioCaptureState.Idle
         return AudioOperationResult.Accepted
     }
@@ -100,6 +112,7 @@ class DefaultAudioCapture(
         session.job?.cancelAndJoin()
         closeSession(session)
         fileStore.delete(session.target)
+        mutableInputLevelPercent.value = 0
         mutableState.value = AudioCaptureState.Failed(error)
         mutableEvents.emit(AudioCaptureEvent.Interrupted(error))
         return AudioOperationResult.Accepted
@@ -144,6 +157,9 @@ class DefaultAudioCapture(
                 val readBuffer = if (bytesToRead == buffer.size) buffer else ByteArray(bytesToRead)
                 val count = session.driver.read(readBuffer)
                 check(count > 0) { "AudioRecord read failed: $count" }
+                val inputLevel = normalizedPcm16LevelPercent(readBuffer, count)
+                mutableInputLevelPercent.value = inputLevel
+                mutableInputLevelSamples.tryEmit(inputLevel)
                 session.output.write(readBuffer, 0, count)
                 session.byteCount += count
             }
@@ -161,6 +177,7 @@ class DefaultAudioCapture(
             if (claimSession(session)) {
                 closeSession(session)
                 fileStore.delete(session.target)
+                mutableInputLevelPercent.value = 0
                 mutableState.value = AudioCaptureState.Failed(AudioError.FileIo)
                 mutableEvents.emit(AudioCaptureEvent.Interrupted(AudioError.FileIo))
             }
@@ -177,11 +194,13 @@ class DefaultAudioCapture(
                     format = session.configuration.format,
                     byteCount = session.byteCount,
                 )
+            mutableInputLevelPercent.value = 0
             mutableState.value = AudioCaptureState.Idle
             AudioOperationResult.RecordingReady(recording)
         } catch (_: Exception) {
             closeSession(session)
             fileStore.delete(session.target)
+            mutableInputLevelPercent.value = 0
             mutableState.value = AudioCaptureState.Failed(AudioError.FileIo)
             AudioOperationResult.Failure(AudioError.FileIo)
         }
@@ -230,3 +249,27 @@ class DefaultAudioCapture(
         ) : SessionCreation
     }
 }
+
+internal fun normalizedPcm16LevelPercent(
+    buffer: ByteArray,
+    byteCount: Int,
+): Int {
+    val boundedCount = byteCount.coerceIn(0, buffer.size) and -2
+    if (boundedCount == 0) return 0
+    var sumSquares = 0.0
+    var offset = 0
+    while (offset < boundedCount) {
+        val sample =
+            ((buffer[offset].toInt() and 0xFF) or (buffer[offset + 1].toInt() shl 8)).toShort().toInt()
+        sumSquares += sample.toDouble() * sample
+        offset += 2
+    }
+    val rms = sqrt(sumSquares / (boundedCount / 2))
+    if (rms <= 0.0) return 0
+    val decibelsFullScale = 20.0 * log10(rms / Short.MAX_VALUE)
+    return (
+        ((decibelsFullScale - INPUT_LEVEL_FLOOR_DBFS) / -INPUT_LEVEL_FLOOR_DBFS) * 100.0
+    ).roundToInt().coerceIn(0, 100)
+}
+
+private const val INPUT_LEVEL_FLOOR_DBFS = -90.0

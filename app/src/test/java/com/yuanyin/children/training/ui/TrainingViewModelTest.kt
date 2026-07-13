@@ -1,12 +1,26 @@
 package com.yuanyin.children.training.ui
 
 import com.yuanyin.children.auth.model.UserMode
+import com.yuanyin.children.core.audio.AudioCaptureConfiguration
+import com.yuanyin.children.core.audio.AudioCaptureEvent
+import com.yuanyin.children.core.audio.AudioCaptureState
+import com.yuanyin.children.core.audio.AudioCleanupResult
+import com.yuanyin.children.core.audio.AudioContainer
 import com.yuanyin.children.core.audio.AudioError
+import com.yuanyin.children.core.audio.AudioFile
+import com.yuanyin.children.core.audio.AudioFileInfo
+import com.yuanyin.children.core.audio.AudioFileInfoResult
+import com.yuanyin.children.core.audio.AudioFilePurpose
+import com.yuanyin.children.core.audio.AudioFileResult
+import com.yuanyin.children.core.audio.AudioFileStore
 import com.yuanyin.children.core.audio.AudioOperationResult
 import com.yuanyin.children.core.audio.AudioPlayback
 import com.yuanyin.children.core.audio.AudioPlaybackEvent
 import com.yuanyin.children.core.audio.AudioPlaybackState
+import com.yuanyin.children.core.audio.AudioRecording
 import com.yuanyin.children.core.audio.AudioSource
+import com.yuanyin.children.core.audio.LeveledAudioCapture
+import com.yuanyin.children.core.audio.PcmAudioFormat
 import com.yuanyin.children.core.network.AppError
 import com.yuanyin.children.core.stage.StageTemplate
 import com.yuanyin.children.training.data.TrainingCompletionResult
@@ -43,6 +57,8 @@ class TrainingViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private lateinit var repository: FakeTrainingRepository
     private lateinit var playback: FakeTrainingAudioPlayback
+    private lateinit var capture: FakeTrainingAudioCapture
+    private lateinit var fileStore: FakeTrainingAudioFileStore
     private lateinit var viewModel: TrainingViewModel
 
     @Before
@@ -50,7 +66,9 @@ class TrainingViewModelTest {
         Dispatchers.setMain(dispatcher)
         repository = FakeTrainingRepository()
         playback = FakeTrainingAudioPlayback()
-        viewModel = TrainingViewModel(repository, playback)
+        capture = FakeTrainingAudioCapture()
+        fileStore = FakeTrainingAudioFileStore()
+        viewModel = TrainingViewModel(repository, playback, capture, fileStore)
     }
 
     @After
@@ -311,6 +329,112 @@ class TrainingViewModelTest {
             assertEquals(2, repository.stageCalls)
         }
 
+    @Test
+    fun `breath prompt gates recording and sustained level triggers one clean completion`() =
+        runTest(dispatcher) {
+            repository.stageResult = TrainingStageListResult.Success(BREATH_CATALOG)
+            viewModel.loadStages("1001", COURSE)
+            advanceUntilIdle()
+            repository.questionResult = successQuestion(page = 1)
+            viewModel.openStage("1001", BREATH_STAGE)
+            advanceUntilIdle()
+
+            assertEquals(AudioSource.Remote(BREATH_PROMPT), playback.played.single())
+            viewModel.startBreathRecording()
+            advanceUntilIdle()
+            assertEquals(0, capture.startCalls)
+            assertEquals(TrainingPracticeMessage.CompletePromptFirst, viewModel.questionState.value.practice.message)
+
+            playback.complete()
+            advanceUntilIdle()
+            assertEquals(true, viewModel.questionState.value.practice.isPromptCompleted)
+            viewModel.startBreathRecording()
+            advanceUntilIdle()
+            assertEquals(1, capture.startCalls)
+            assertEquals(true, viewModel.questionState.value.practice.isRecording)
+
+            capture.emitLevel(55)
+            advanceUntilIdle()
+            capture.emitLevel(55)
+            advanceUntilIdle()
+            capture.emitLevel(55)
+            advanceUntilIdle()
+
+            assertEquals(1, capture.stopCalls)
+            assertEquals(false, viewModel.questionState.value.practice.isRecording)
+            assertEquals(true, viewModel.questionState.value.practice.breathTriggered)
+            assertEquals(listOf("training-recording"), fileStore.deletedIds)
+            assertEquals(AudioSource.Remote(BREATH_SUCCESS), playback.played.last())
+        }
+
+    @Test
+    fun `leaving a breath question cancels capture and deletes its private file`() =
+        runTest(dispatcher) {
+            repository.stageResult = TrainingStageListResult.Success(BREATH_CATALOG)
+            viewModel.loadStages("1001", COURSE)
+            advanceUntilIdle()
+            repository.questionResult = successQuestion(page = 1)
+            viewModel.openStage("1001", BREATH_STAGE)
+            advanceUntilIdle()
+            playback.complete()
+            advanceUntilIdle()
+            viewModel.startBreathRecording()
+            advanceUntilIdle()
+
+            viewModel.clearQuestion()
+            advanceUntilIdle()
+
+            assertEquals(1, capture.cancelCalls)
+            assertEquals(listOf("training-recording"), fileStore.deletedIds)
+            assertEquals(TrainingQuestionUiState(), viewModel.questionState.value)
+        }
+
+    @Test
+    fun `breath stop failure reports error and still deletes its private file`() =
+        runTest(dispatcher) {
+            repository.stageResult = TrainingStageListResult.Success(BREATH_CATALOG)
+            viewModel.loadStages("1001", COURSE)
+            advanceUntilIdle()
+            repository.questionResult = successQuestion(page = 1)
+            viewModel.openStage("1001", BREATH_STAGE)
+            advanceUntilIdle()
+            playback.complete()
+            advanceUntilIdle()
+            viewModel.startBreathRecording()
+            advanceUntilIdle()
+            capture.stopResult = AudioOperationResult.Failure(AudioError.FileIo)
+
+            viewModel.stopBreathRecording()
+            advanceUntilIdle()
+
+            assertEquals(false, viewModel.questionState.value.practice.isRecording)
+            assertEquals(TrainingPracticeMessage.FileError, viewModel.questionState.value.practice.message)
+            assertEquals(listOf("training-recording"), fileStore.deletedIds)
+        }
+
+    @Test
+    fun `breath final completion is single flight and refreshes stages`() =
+        runTest(dispatcher) {
+            repository.stageResult = TrainingStageListResult.Success(BREATH_CATALOG)
+            viewModel.loadStages("1001", COURSE)
+            advanceUntilIdle()
+            repository.questionResult = successQuestion(page = 1)
+            viewModel.openStage("1001", BREATH_STAGE)
+            advanceUntilIdle()
+            repository.questionResult = successQuestion(page = 2)
+            viewModel.nextQuestion("1001")
+            advanceUntilIdle()
+            repository.completionResult = TrainingCompletionResult.Success
+
+            viewModel.completeBreathTraining("1001")
+            viewModel.completeBreathTraining("1001")
+            advanceUntilIdle()
+
+            assertEquals(1, repository.breathCompletionCalls)
+            assertEquals(2, repository.stageCalls)
+            assertEquals(TrainingQuestionUiState(), viewModel.questionState.value)
+        }
+
     private fun successQuestion(page: Int) =
         TrainingQuestionResult.Success(
             TrainingQuestion(
@@ -325,8 +449,8 @@ class TrainingViewModelTest {
                         imageUrl = "",
                         posterUrl = "http://10.10.16.135/poster.png",
                         animationUrl = "http://10.10.16.135/action.webm",
-                        exampleAudioUrl = "",
-                        successAudioUrl = "",
+                        exampleAudioUrl = BREATH_PROMPT,
+                        successAudioUrl = BREATH_SUCCESS,
                         failedAudioUrl = "",
                     ),
             ),
@@ -440,11 +564,28 @@ class TrainingViewModelTest {
                 turn = "123e4567-e89b-12d3-a456-426614174000",
                 stages = listOf(IDENTIFICATION_STAGE),
             )
+        val BREATH_STAGE =
+            TrainingStage(
+                id = 19,
+                title = "呼吸训练",
+                learnedTimes = 0,
+                isUnlocked = true,
+                totalParts = 2,
+                template = StageTemplate.BreathTraining,
+                lastCompletedAt = "",
+            )
+        val BREATH_CATALOG =
+            TrainingStageCatalog(
+                turn = "123e4567-e89b-12d3-a456-426614174000",
+                stages = listOf(BREATH_STAGE),
+            )
         const val PROMPT_AUDIO = "http://10.10.16.135/prompt.mp3"
         const val SUCCESS_AUDIO = "http://10.10.16.135/success.mp3"
         const val FAILED_AUDIO = "http://10.10.16.135/failed.mp3"
         const val SUCCESS_VIDEO = "http://10.10.16.135/success.webm"
         const val SUCCESS_POSTER = "http://10.10.16.135/success.png"
+        const val BREATH_PROMPT = "http://10.10.16.135/breath-prompt.mp3"
+        const val BREATH_SUCCESS = "http://10.10.16.135/breath-success.mp3"
     }
 }
 
@@ -457,6 +598,7 @@ private class FakeTrainingRepository : TrainingRepository {
     var stageCalls = 0
     var questionCalls = 0
     var completionCalls = 0
+    var breathCompletionCalls = 0
 
     override suspend fun getOwnedCourses(
         userId: String,
@@ -494,6 +636,105 @@ private class FakeTrainingRepository : TrainingRepository {
         completionCalls += 1
         return completionResult
     }
+
+    override suspend fun completeBreathTraining(
+        userId: String,
+        course: TrainingCourse,
+        catalog: TrainingStageCatalog,
+        stage: TrainingStage,
+        finalQuestion: TrainingQuestion,
+    ): TrainingCompletionResult {
+        breathCompletionCalls += 1
+        return completionResult
+    }
+}
+
+private class FakeTrainingAudioCapture : LeveledAudioCapture {
+    private val mutableState = MutableStateFlow<AudioCaptureState>(AudioCaptureState.Idle)
+    private val mutableEvents = MutableSharedFlow<AudioCaptureEvent>(extraBufferCapacity = 1)
+    private val mutableInputLevel = MutableStateFlow(0)
+    private val mutableInputLevelSamples = MutableSharedFlow<Int>(extraBufferCapacity = 8)
+    var startCalls = 0
+    var stopCalls = 0
+    var cancelCalls = 0
+    var stopResult: AudioOperationResult? = null
+    private var activeFile: AudioFile? = null
+
+    override val state: StateFlow<AudioCaptureState> = mutableState
+    override val events: Flow<AudioCaptureEvent> = mutableEvents
+    override val inputLevelPercent: StateFlow<Int> = mutableInputLevel
+    override val inputLevelSamples: Flow<Int> = mutableInputLevelSamples
+
+    override suspend fun start(
+        target: AudioFile,
+        configuration: AudioCaptureConfiguration,
+    ): AudioOperationResult {
+        startCalls += 1
+        activeFile = target
+        mutableState.value = AudioCaptureState.Recording(target, 1)
+        return AudioOperationResult.Accepted
+    }
+
+    override suspend fun stop(): AudioOperationResult {
+        stopCalls += 1
+        val file = requireNotNull(activeFile)
+        activeFile = null
+        mutableState.value = AudioCaptureState.Idle
+        mutableInputLevel.value = 0
+        stopResult?.let { return it }
+        return AudioOperationResult.RecordingReady(
+            AudioRecording.fromBytes(file, PcmAudioFormat.SpeechAnalysis, 3_200),
+        )
+    }
+
+    override suspend fun cancel(): AudioOperationResult {
+        cancelCalls += 1
+        activeFile = null
+        mutableState.value = AudioCaptureState.Idle
+        mutableInputLevel.value = 0
+        return AudioOperationResult.Accepted
+    }
+
+    override suspend fun interrupt(error: AudioError): AudioOperationResult {
+        activeFile = null
+        mutableState.value = AudioCaptureState.Failed(error)
+        mutableEvents.emit(AudioCaptureEvent.Interrupted(error))
+        return AudioOperationResult.Accepted
+    }
+
+    fun emitLevel(level: Int) {
+        mutableInputLevel.value = level
+        mutableInputLevelSamples.tryEmit(level)
+    }
+}
+
+private class FakeTrainingAudioFileStore : AudioFileStore {
+    val deletedIds = mutableListOf<String>()
+    private val file =
+        AudioFile(
+            id = "training-recording",
+            absolutePath = "/cache/audio/training-recording.pcm",
+            purpose = AudioFilePurpose.Recording,
+            container = AudioContainer.RawPcm,
+        )
+
+    override suspend fun createTemporary(
+        purpose: AudioFilePurpose,
+        container: AudioContainer,
+    ): AudioFileResult = AudioFileResult.Success(file)
+
+    override suspend fun inspect(file: AudioFile): AudioFileInfoResult =
+        AudioFileInfoResult.Success(AudioFileInfo(file, 0, 1))
+
+    override suspend fun delete(file: AudioFile): AudioOperationResult {
+        if (file.id !in deletedIds) deletedIds += file.id
+        return AudioOperationResult.Accepted
+    }
+
+    override suspend fun clearExpired(
+        purpose: AudioFilePurpose,
+        createdBeforeEpochMillis: Long,
+    ): AudioCleanupResult = AudioCleanupResult(deletedFiles = 0, reclaimedBytes = 0, failedFiles = 0)
 }
 
 private class FakeTrainingAudioPlayback : AudioPlayback {

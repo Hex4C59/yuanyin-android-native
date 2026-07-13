@@ -1,5 +1,6 @@
 package com.yuanyin.children.training.ui
 
+import android.Manifest
 import android.graphics.Bitmap
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
@@ -299,6 +300,103 @@ class TrainingScreensInstrumentedTest {
                 .asAndroidBitmap()
                 .compress(Bitmap.CompressFormat.PNG, 100, stream)
         }
+    }
+
+    @Test
+    fun breathTrainingGatesRecordingAndKeepsControlsBounded() {
+        InstrumentationRegistry
+            .getInstrumentation()
+            .uiAutomation
+            .grantRuntimePermission(
+                InstrumentationRegistry.getInstrumentation().targetContext.packageName,
+                Manifest.permission.RECORD_AUDIO,
+            )
+        val course = trainingCourse()
+        val stage =
+            TrainingStage(
+                id = 19,
+                title = "呼吸训练",
+                learnedTimes = 0,
+                isUnlocked = true,
+                totalParts = 1,
+                template = StageTemplate.BreathTraining,
+                lastCompletedAt = "",
+            )
+        var promptClicks = 0
+        var recordClicks = 0
+        var stopClicks = 0
+        var completionClicks = 0
+        composeRule.activity.setContent {
+            var practice by remember { mutableStateOf(TrainingPracticeUiState()) }
+            YuanyinTheme {
+                TrainingCatalogScreen(
+                    courseState = TrainingCourseUiState(hasLoaded = true, courses = listOf(course)),
+                    stageState =
+                        TrainingStageUiState(
+                            course = course,
+                            catalog = TrainingStageCatalog("f9499c90-038f-4ee3-8567-407393234006", listOf(stage)),
+                        ),
+                    questionState =
+                        TrainingQuestionUiState(
+                            course = course,
+                            stage = stage,
+                            requestedPage = 1,
+                            question =
+                                TrainingQuestion(
+                                    partId = 391,
+                                    page = 1,
+                                    totalPages = 1,
+                                    template = StageTemplate.BreathTraining,
+                                    content =
+                                        TrainingQuestionContent.Guided(
+                                            title = "点击录音按钮，吹灭蜡烛",
+                                            instruction = "",
+                                            imageUrl = "",
+                                            posterUrl = "http://10.10.16.135/poster.png",
+                                            animationUrl = "http://10.10.16.135/action.webm",
+                                            exampleAudioUrl = "http://10.10.16.135/prompt.mp3",
+                                            successAudioUrl = "http://10.10.16.135/success.mp3",
+                                            failedAudioUrl = "",
+                                        ),
+                                ),
+                            practice = practice,
+                        ),
+                    expanded = true,
+                    onCoursesVisible = {},
+                    onCourseClick = {},
+                    onCourseBack = {},
+                    onCourseRetry = {},
+                    onStageRetry = {},
+                    onToggleBreathPrompt = {
+                        promptClicks += 1
+                        practice = practice.copy(isPromptCompleted = true)
+                    },
+                    onStartBreathRecording = {
+                        recordClicks += 1
+                        practice = practice.copy(isRecording = true, inputLevelPercent = 62)
+                    },
+                    onStopBreathRecording = {
+                        stopClicks += 1
+                        practice = practice.copy(isRecording = false, hasRecorded = true)
+                    },
+                    onCompleteBreathTraining = { completionClicks += 1 },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("帮助").assertIsDisplayed()
+        composeRule.onNodeWithText("知道了").performClick()
+        composeRule.onNodeWithContentDescription("开始呼吸录音").assertIsNotEnabled()
+        composeRule.onNodeWithContentDescription("播放呼吸提示音").performClick()
+        assertEquals(1, promptClicks)
+        composeRule.onNodeWithContentDescription("开始呼吸录音").assertIsEnabled().performClick()
+        assertEquals(1, recordClicks)
+        composeRule.onNodeWithText("录音中，最长10秒").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("停止呼吸录音").assertIsDisplayed().performClick()
+        assertEquals(1, stopClicks)
+        composeRule.onNodeWithText("本题录音已完成").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("完成呼吸训练").performClick()
+        assertEquals(1, completionClicks)
     }
 
     @Test

@@ -216,6 +216,31 @@ class TrainingRepositoryTest {
         }
 
     @Test
+    fun `breath completion sends one final empty voice record and rejects nonfinal pages`() =
+        runTest {
+            val api = FakeTrainingApi()
+            val repository = DefaultTrainingRepository(api)
+            val stage = breathStage()
+            val catalog = TrainingStageCatalog(TURN, listOf(stage))
+
+            assertEquals(
+                TrainingCompletionResult.InvalidRequest,
+                repository.completeBreathTraining("1001", course(), catalog, stage, breathQuestion(page = 1)),
+            )
+            assertEquals(0, api.recordCalls)
+
+            assertEquals(
+                TrainingCompletionResult.Success,
+                repository.completeBreathTraining("1001", course(), catalog, stage, breathQuestion(page = 2)),
+            )
+            assertEquals(1, api.recordCalls)
+            assertEquals(392, api.recordPartId)
+            assertEquals("", api.recordVoiceUrl)
+            assertEquals(TURN, api.recordTurn)
+            assertEquals(2, api.recordStatus)
+        }
+
+    @Test
     fun `auditory identification completion uses the same frozen final record contract`() =
         runTest {
             val api = FakeTrainingApi()
@@ -366,6 +391,36 @@ class TrainingRepositoryTest {
                             TrainingChoiceOption(0, "坡", "http://10.10.16.135/po.png", "", false),
                             TrainingChoiceOption(1, "趴", "http://10.10.16.135/pa.png", "", true),
                         ),
+                ),
+        )
+
+    private fun breathStage() =
+        TrainingStage(
+            id = 19,
+            title = "呼吸训练",
+            learnedTimes = 0,
+            isUnlocked = true,
+            totalParts = 2,
+            template = StageTemplate.BreathTraining,
+            lastCompletedAt = "",
+        )
+
+    private fun breathQuestion(page: Int) =
+        TrainingQuestion(
+            partId = 390 + page,
+            page = page,
+            totalPages = 2,
+            template = StageTemplate.BreathTraining,
+            content =
+                TrainingQuestionContent.Guided(
+                    title = "吹灭蜡烛",
+                    instruction = "",
+                    imageUrl = "",
+                    posterUrl = "http://10.10.16.135/poster.png",
+                    animationUrl = "http://10.10.16.135/action.webm",
+                    exampleAudioUrl = "http://10.10.16.135/prompt.mp3",
+                    successAudioUrl = "http://10.10.16.135/success.mp3",
+                    failedAudioUrl = "",
                 ),
         )
 

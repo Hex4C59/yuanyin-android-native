@@ -123,11 +123,14 @@ P4已关闭；训练文件上传仍须在P7单独建立同等级的服务端安�
 - P7.1 `VERIFIED`：建立19项大小写精确的 `StageTemplateRegistry`，覆盖当前Widget的11项训练与8项后端动态评估模板；未知、空白、路径样式、无Widget实现的历史 `Accuracy_Eval` 和客户端固定汇总页 `Eval_Result` 均拒绝，不再拼接动态路径。当前真实Java后端7个评估模板返回的8项 `stageEnName` 全部在注册表内。
 - P7.2a `VERIFIED`：迁移已购训练课程与阶段目录，冻结 `getMycourses` / `getCourseStage` 旧拼写字段、轮次、进度、解锁、注册表映射以及加载/空/错/未知模板状态；课程封面和阶段标记复用Widget资源，Compact课程到阶段导航与Expanded双窗格均由同一状态源驱动。本切片不启动录音或提供无效训练按钮。
 - P7.2b `VERIFIED`：冻结 `resource/getPartInfo` 单题表单与11个部署中训练模板资源样本；后端 `data` 字符串只在Repository边界解析为听觉选择题或引导媒体题，全部媒体经过内网白名单。公共状态覆盖有界翻页、失败重试、返回后按阶段恢复上次成功页、空题和损坏响应；题目完成不再使用 `partsTotal + 1` 越界页。本切片不启动录音、播放、上传或提交结果。
-- P7.2c `NOT_STARTED`：为依赖麦克风的训练模板接入真实录音、语音分析、安全上传、记录与阶段解锁；用Compose对话框、应用私有文件API等平台能力替代旧 `dialogBox`/`fs` 插件，不复制插件运行时。依据ADR-056可先完成契约、实现、自动化和现有设备验证，但P5.4b2a2/P5.4b2b未关闭前不得把本节点或任何依赖真实录放的模板标记为`VERIFIED`。P5.3/P5.4b1已验证的前台内网播放继续供非录音模板使用。
+- P7.2c `IN_PROGRESS`：为依赖麦克风的训练模板接入真实录音、语音分析、安全上传、记录与阶段解锁；用Compose对话框、应用私有文件API等平台能力替代旧 `dialogBox`/`fs` 插件，不复制插件运行时。依据ADR-056可先完成契约、实现、自动化和现有设备验证，但P5.4b2a2/P5.4b2b未关闭前不得把本节点或任何依赖真实录放的模板标记为`VERIFIED`。P5.3/P5.4b1已验证的前台内网播放继续供非录音模板使用。
+  - P7.2c-a `IN_PROGRESS`：已以无需语音上传的`Breath_training`建立共享录音执行链路：提示音完成门禁、16 kHz单声道PCM、逐缓冲区实时音量、10秒兜底、手动停止、权限/系统中断、翻页/离页清理和最后一题单次完成记录。呼吸训练沿用Widget的空`voiceURL`，不得为形成上传链路而伪造媒体地址。软件契约、华为Android 12平板与Galaxy Android 16手机真实麦克风、可控公开测试音源、真实后端完成副作用和精确回滚均已通过；仍受ADR-056延期外部音频门禁阻止，不标记`VERIFIED`。
+  - P7.2c-b `NOT_STARTED`：为`NewBreathOne/NewBreathTwo/Pronounce/Syllable/Word/Pitch/Tone`冻结并实现不向客户端下发Secret的训练语音上传；旧七牛插件、长期密钥和本地文件路径不得进入新客户端。`Duration_training`只使用本地音长分析，按模板节点接入共享链路。
 - P7.3 `IN_PROGRESS`：按风险逐个迁移训练模板；每项独立验收和提交，不以公共题目浏览冒充模板交互完成。
   - P7.3a `VERIFIED`：听觉分辨；已迁移两项图片/单项示范音、顺序播放、首学帮助、有界翻页和旧兼容完成记录。完成仅提交空 `voiceURL`、最终题 `partID`、当前 `turn` 与 `status=2`；华为Android 12平板真实内网资源播放、完成返回阶段列表和数据库副作用核验/回滚已通过。
   - P7.3b `VERIFIED`：听觉辨识；题干播放完成后解锁选项，答错先播放失败反馈再自动重播题干，答对播放成功反馈并以共享会话的Media3循环播放视频。完成沿用最终题、空`voiceURL`、有效`turn`和`status=2`契约；华为Android 12平板四题真实内网音频、视频首帧、完成返回及数据库副作用核验/回滚已通过。
-  - P7.3c-P7.3k `NOT_STARTED`：呼吸、音长、新呼吸一、新呼吸二、音高控制、发音、音节发音、声调和词语学习；在各自开工前继续按录音/非录音依赖拆分。
+  - P7.3c `IN_PROGRESS`：呼吸训练；已按Widget事实实现提示音结束后最多10秒PCM录音，以最近5个逐缓冲区音量样本、至少3项且平均值大于45、当前值小于100触发动作动画并停止，最后一题以空`voiceURL`和`status=2`记录完成。当前设备与真实后端子切片已关闭，证据见`evidence/p7/p7.3c-real-breath-*.png`；ADR-056延期门禁关闭前仍不得标记`VERIFIED`。
+  - P7.3d-P7.3k `NOT_STARTED`：音长、新呼吸一、新呼吸二、音高控制、发音、音节发音、声调和词语学习；在各自开工前继续按本地分析/安全上传依赖拆分。
 - P7.4 `NOT_STARTED`：迁移课程评估、老人评估、认知评估和结果展示。
 - P7.5a `VERIFIED`：冻结六元音康复真实契约。部署态Java接口要求JSESSIONID与multipart `file`、`vowel`、`outputFormat=mp4`；客户端上传文件固定为16 kHz、单声道、Signed 16-bit Little-endian RIFF WAV，AI生成允许180秒且不自动重试。真实非用户`a`元音48.3秒返回`success=true/status=success`，`profile_trajectory_video_url`与`output_url`均为批准内网`/ai-service/` MP4；匿名401、无效元音502/`err_vowel_unsupported`、无效格式400/`err_output_format_unsupported`已冻结。六个H.264/AAC参考MP4均HTTP 200且哈希锁定，证据见`evidence/p7/p7.5a-rehab-contract.json`。
 - P7.5b `VERIFIED`：首元音`a`原生链路已替换“暂无康复项目”占位。带声参考MP4完整播放后解锁5秒应用私有Raw PCM录音，转换为16 kHz单声道RIFF WAV；共享JSESSIONID/Wi-Fi策略的专用客户端固定180秒且不自动重试，只接受批准内网轨迹MP4。失败仅保留本次WAV供手工重试，成功、重新录音、离页和24小时过期均清理；华为Android 12参考视频首帧、WAV字节、multipart、状态机和完整常规回归通过，证据见`evidence/p7/p7.5b-rehab-tablet.png`。

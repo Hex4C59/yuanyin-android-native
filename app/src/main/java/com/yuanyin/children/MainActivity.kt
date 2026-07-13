@@ -41,7 +41,12 @@ class MainActivity : ComponentActivity() {
     }
     private val trainingViewModel: TrainingViewModel by viewModels {
         (application as YuanyinApplication).appContainer.let { container ->
-            TrainingViewModel.factory(container.trainingRepository, container.audioPlayback)
+            TrainingViewModel.factory(
+                container.trainingRepository,
+                container.audioPlayback,
+                container.audioCapture,
+                container.audioFileStore,
+            )
         }
     }
     private val newsViewModel: NewsViewModel by viewModels {

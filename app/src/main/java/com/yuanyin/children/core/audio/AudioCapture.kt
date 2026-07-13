@@ -108,3 +108,8 @@ interface AudioCapture {
 interface InterruptibleAudioCapture : AudioCapture {
     suspend fun interrupt(error: AudioError): AudioOperationResult
 }
+
+interface LeveledAudioCapture : InterruptibleAudioCapture {
+    val inputLevelPercent: StateFlow<Int>
+    val inputLevelSamples: Flow<Int>
+}

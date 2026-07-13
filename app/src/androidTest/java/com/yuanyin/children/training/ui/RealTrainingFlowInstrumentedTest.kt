@@ -1,23 +1,26 @@
 package com.yuanyin.children.training.ui
 
+import android.Manifest
 import android.graphics.Bitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
+import android.media.AudioAttributes
+import android.media.AudioManager
+import android.media.MediaPlayer
+import android.os.SystemClock
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.yuanyin.children.MainActivity
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -129,6 +132,27 @@ class RealTrainingFlowInstrumentedTest {
         }
     }
 
+    @Test
+    fun recordsAndCompletesARealBreathTraining() {
+        recordControlledBreathSignal()
+        captureEvidence(
+            InstrumentationRegistry.getArguments().getString("evidenceName")
+                ?: "p7.3c-real-breath-tablet.png",
+        )
+
+        composeRule.onNodeWithContentDescription("完成呼吸训练").performClick()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithContentDescription("完成呼吸训练").fetchSemanticsNodes().isEmpty() &&
+                composeRule.onAllNodesWithText("可学习").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun recordsARealBreathSignalWithoutBackendMutation() {
+        recordControlledBreathSignal()
+        InstrumentationRegistry.getArguments().getString("evidenceName")?.let(::captureEvidence)
+    }
+
     private fun signInWithPrivateSyntheticAccount() {
         val arguments = InstrumentationRegistry.getArguments()
         val phone = arguments.getString("privatePhone").orEmpty()
@@ -159,6 +183,113 @@ class RealTrainingFlowInstrumentedTest {
         }
     }
 
+    private fun recordControlledBreathSignal() {
+        signInWithPrivateSyntheticAccount()
+        InstrumentationRegistry
+            .getInstrumentation()
+            .uiAutomation
+            .grantRuntimePermission(
+                InstrumentationRegistry.getInstrumentation().targetContext.packageName,
+                Manifest.permission.RECORD_AUDIO,
+            )
+        openFirstCourseStages("气息训练")
+        composeRule.onNodeWithText("气息训练").performClick()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithText("知道了").fetchSemanticsNodes().isNotEmpty() ||
+                composeRule.onAllNodesWithText("1/1").fetchSemanticsNodes().isNotEmpty()
+        }
+        if (composeRule.onAllNodesWithText("知道了").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithText("知道了").performClick()
+        }
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithContentDescription("重播呼吸提示音").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        val audioDirectory = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "audio")
+        audioDirectory.listFiles().orEmpty().forEach(File::delete)
+        composeRule.onNodeWithContentDescription("开始呼吸录音").performClick()
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("录音中，最长10秒").fetchSemanticsNodes().isNotEmpty()
+        }
+        assertTrue(audioDirectory.listFiles().orEmpty().isNotEmpty())
+
+        val controlledSignal = startControlledBreathSignal()
+        try {
+            var maxLevelPercent = 0
+            val deadline = SystemClock.elapsedRealtime() + 9_000
+            while (
+                SystemClock.elapsedRealtime() < deadline &&
+                composeRule.onAllNodesWithText("已达到训练标准").fetchSemanticsNodes().isEmpty()
+            ) {
+                val progressNodes =
+                    composeRule
+                        .onAllNodes(
+                            SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo),
+                        ).fetchSemanticsNodes()
+                progressNodes.forEach { node ->
+                    val current = node.config[SemanticsProperties.ProgressBarRangeInfo].current
+                    maxLevelPercent = maxOf(maxLevelPercent, (current * 100).toInt())
+                }
+                SystemClock.sleep(100)
+            }
+            assertTrue(
+                "Controlled breath signal did not reach the threshold; max level was $maxLevelPercent%",
+                composeRule.onAllNodesWithText("已达到训练标准").fetchSemanticsNodes().isNotEmpty(),
+            )
+        } finally {
+            controlledSignal.close()
+        }
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            audioDirectory.listFiles().orEmpty().isEmpty()
+        }
+        assertTrue(audioDirectory.listFiles().orEmpty().isEmpty())
+        assertTrue(
+            composeRule.onAllNodesWithContentDescription("呼吸训练达标动画").fetchSemanticsNodes().isNotEmpty(),
+        )
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule
+                .onAllNodes(
+                    SemanticsMatcher.expectValue(
+                        SemanticsProperties.StateDescription,
+                        "视频已开始播放",
+                    ),
+                ).fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        SystemClock.sleep(500)
+    }
+
+    private fun startControlledBreathSignal(): ControlledSignal {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val audioManager = instrumentation.targetContext.getSystemService(AudioManager::class.java)
+        val originalVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+        audioManager.setStreamVolume(
+            AudioManager.STREAM_MUSIC,
+            audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC),
+            0,
+        )
+        val signalFile = File(instrumentation.targetContext.cacheDir, "controlled-breath.wav")
+        instrumentation.context.assets.open("audio/matrix/strength-loud.wav").use { input ->
+            FileOutputStream(signalFile).use(input::copyTo)
+        }
+        val player =
+            MediaPlayer().apply {
+                setAudioAttributes(
+                    AudioAttributes
+                        .Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build(),
+                )
+                setDataSource(signalFile.absolutePath)
+                isLooping = true
+                setVolume(1f, 1f)
+                prepare()
+                start()
+            }
+        return ControlledSignal(player, signalFile, audioManager, originalVolume)
+    }
+
     private fun captureEvidence(fileName: String) {
         val output =
             File(
@@ -166,11 +297,25 @@ class RealTrainingFlowInstrumentedTest {
                 fileName,
             )
         FileOutputStream(output).use { stream ->
-            composeRule
-                .onRoot()
-                .captureToImage()
-                .asAndroidBitmap()
+            InstrumentationRegistry
+                .getInstrumentation()
+                .uiAutomation
+                .takeScreenshot()
                 .compress(Bitmap.CompressFormat.PNG, 100, stream)
+        }
+    }
+
+    private data class ControlledSignal(
+        val player: MediaPlayer,
+        val file: File,
+        val audioManager: AudioManager,
+        val originalVolume: Int,
+    ) {
+        fun close() {
+            runCatching { player.stop() }
+            player.release()
+            file.delete()
+            audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, originalVolume, 0)
         }
     }
 }

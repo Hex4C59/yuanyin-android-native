@@ -252,6 +252,12 @@ private fun AuthenticatedApp(
                 onTrainingToggleIdentificationPrompt = trainingViewModel::toggleAuditoryIdentificationPrompt,
                 onTrainingIdentificationChoice = trainingViewModel::chooseAuditoryIdentification,
                 onTrainingCompleteAuditoryChoice = { trainingViewModel.completeAuditoryChoice(userId) },
+                onTrainingToggleBreathPrompt = trainingViewModel::toggleBreathPrompt,
+                onTrainingStartBreathRecording = trainingViewModel::startBreathRecording,
+                onTrainingStopBreathRecording = trainingViewModel::stopBreathRecording,
+                onTrainingPermissionDenied = trainingViewModel::reportTrainingPermissionDenied,
+                onTrainingCompleteBreath = { trainingViewModel.completeBreathTraining(userId) },
+                onTrainingLeave = trainingViewModel::clearQuestion,
                 rehabUiState = rehabUiState,
                 onRehabDemoCompleted = rehabViewModel::markDemoCompleted,
                 onRehabVowelSelected = rehabViewModel::selectVowel,
@@ -481,6 +487,12 @@ fun YuanyinMainShell(
     onTrainingToggleIdentificationPrompt: () -> Unit = {},
     onTrainingIdentificationChoice: (Int) -> Unit = {},
     onTrainingCompleteAuditoryChoice: () -> Unit = {},
+    onTrainingToggleBreathPrompt: () -> Unit = {},
+    onTrainingStartBreathRecording: () -> Unit = {},
+    onTrainingStopBreathRecording: () -> Unit = {},
+    onTrainingPermissionDenied: () -> Unit = {},
+    onTrainingCompleteBreath: () -> Unit = {},
+    onTrainingLeave: () -> Unit = {},
     rehabUiState: RehabUiState? = null,
     onRehabDemoCompleted: () -> Unit = {},
     onRehabVowelSelected: (RehabVowel) -> Unit = {},
@@ -522,6 +534,12 @@ fun YuanyinMainShell(
     var previousDestination by remember { mutableStateOf(selectedDestination) }
 
     LaunchedEffect(selectedDestination) {
+        if (
+            previousDestination == TopLevelDestination.Training &&
+            selectedDestination != TopLevelDestination.Training
+        ) {
+            onTrainingLeave()
+        }
         if (
             previousDestination == TopLevelDestination.Rehabilitation &&
             selectedDestination != TopLevelDestination.Rehabilitation
@@ -571,6 +589,11 @@ fun YuanyinMainShell(
             onTrainingToggleIdentificationPrompt = onTrainingToggleIdentificationPrompt,
             onTrainingIdentificationChoice = onTrainingIdentificationChoice,
             onTrainingCompleteAuditoryChoice = onTrainingCompleteAuditoryChoice,
+            onTrainingToggleBreathPrompt = onTrainingToggleBreathPrompt,
+            onTrainingStartBreathRecording = onTrainingStartBreathRecording,
+            onTrainingStopBreathRecording = onTrainingStopBreathRecording,
+            onTrainingPermissionDenied = onTrainingPermissionDenied,
+            onTrainingCompleteBreath = onTrainingCompleteBreath,
             rehabUiState = rehabUiState,
             onRehabDemoCompleted = onRehabDemoCompleted,
             onRehabVowelSelected = onRehabVowelSelected,
@@ -639,6 +662,11 @@ private fun DestinationScreen(
     onTrainingToggleIdentificationPrompt: () -> Unit,
     onTrainingIdentificationChoice: (Int) -> Unit,
     onTrainingCompleteAuditoryChoice: () -> Unit,
+    onTrainingToggleBreathPrompt: () -> Unit,
+    onTrainingStartBreathRecording: () -> Unit,
+    onTrainingStopBreathRecording: () -> Unit,
+    onTrainingPermissionDenied: () -> Unit,
+    onTrainingCompleteBreath: () -> Unit,
     rehabUiState: RehabUiState?,
     onRehabDemoCompleted: () -> Unit,
     onRehabVowelSelected: (RehabVowel) -> Unit,
@@ -736,6 +764,11 @@ private fun DestinationScreen(
                             onToggleIdentificationPrompt = onTrainingToggleIdentificationPrompt,
                             onIdentificationChoice = onTrainingIdentificationChoice,
                             onCompleteAuditoryChoice = onTrainingCompleteAuditoryChoice,
+                            onToggleBreathPrompt = onTrainingToggleBreathPrompt,
+                            onStartBreathRecording = onTrainingStartBreathRecording,
+                            onStopBreathRecording = onTrainingStopBreathRecording,
+                            onTrainingPermissionDenied = onTrainingPermissionDenied,
+                            onCompleteBreathTraining = onTrainingCompleteBreath,
                         )
                     }
                     destination == TopLevelDestination.Rehabilitation && rehabUiState != null -> {

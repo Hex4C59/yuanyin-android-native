@@ -51,6 +51,14 @@ interface TrainingRepository {
         stage: TrainingStage,
         finalQuestion: TrainingQuestion,
     ): TrainingCompletionResult
+
+    suspend fun completeBreathTraining(
+        userId: String,
+        course: TrainingCourse,
+        catalog: TrainingStageCatalog,
+        stage: TrainingStage,
+        finalQuestion: TrainingQuestion,
+    ): TrainingCompletionResult
 }
 
 sealed interface TrainingCourseListResult {
@@ -168,8 +176,29 @@ class DefaultTrainingRepository(
         stage: TrainingStage,
         finalQuestion: TrainingQuestion,
     ): TrainingCompletionResult {
+        if (stage.template !in AUDITORY_CHOICE_TEMPLATES) return TrainingCompletionResult.InvalidRequest
+        return completeWithoutVoice(userId, course, catalog, stage, finalQuestion)
+    }
+
+    override suspend fun completeBreathTraining(
+        userId: String,
+        course: TrainingCourse,
+        catalog: TrainingStageCatalog,
+        stage: TrainingStage,
+        finalQuestion: TrainingQuestion,
+    ): TrainingCompletionResult {
+        if (stage.template != StageTemplate.BreathTraining) return TrainingCompletionResult.InvalidRequest
+        return completeWithoutVoice(userId, course, catalog, stage, finalQuestion)
+    }
+
+    private suspend fun completeWithoutVoice(
+        userId: String,
+        course: TrainingCourse,
+        catalog: TrainingStageCatalog,
+        stage: TrainingStage,
+        finalQuestion: TrainingQuestion,
+    ): TrainingCompletionResult {
         if (
-            stage.template !in AUDITORY_CHOICE_TEMPLATES ||
             finalQuestion.template != stage.template ||
             finalQuestion.page != stage.totalParts ||
             finalQuestion.totalPages != stage.totalParts ||
@@ -307,16 +336,16 @@ class DefaultTrainingRepository(
             com.yuanyin.children.core.stage.StageTemplate.BreathTraining,
             com.yuanyin.children.core.stage.StageTemplate.DurationTraining,
             com.yuanyin.children.core.stage.StageTemplate.PitchControl,
-            -> guidedContent(titleKey = "text", instructionKey = null)
+            -> guidedContent(template, titleKey = "text", instructionKey = null)
             com.yuanyin.children.core.stage.StageTemplate.NewBreathOneTraining,
             com.yuanyin.children.core.stage.StageTemplate.NewBreathTwoTraining,
             com.yuanyin.children.core.stage.StageTemplate.PronounceTraining,
             com.yuanyin.children.core.stage.StageTemplate.SyllablePronunciation,
-            -> guidedContent(titleKey = "picture_text", instructionKey = "txt_url")
+            -> guidedContent(template, titleKey = "picture_text", instructionKey = "txt_url")
             com.yuanyin.children.core.stage.StageTemplate.ToneTraining ->
-                guidedContent(titleKey = "title", instructionKey = null)
+                guidedContent(template, titleKey = "title", instructionKey = null)
             com.yuanyin.children.core.stage.StageTemplate.WordLearning ->
-                guidedContent(titleKey = "title", instructionKey = "text")
+                guidedContent(template, titleKey = "title", instructionKey = "text")
             else -> null
         }
 
@@ -362,6 +391,7 @@ class DefaultTrainingRepository(
     }
 
     private fun JsonObject.guidedContent(
+        template: StageTemplate,
         titleKey: String,
         instructionKey: String?,
     ): TrainingQuestionContent.Guided? {
@@ -370,9 +400,9 @@ class DefaultTrainingRepository(
         val image = media("picture_url", required = false) ?: return null
         val poster = media("poster_url", required = false) ?: return null
         val animation = media("animation_url", required = true) ?: return null
-        val exampleAudio = media("repeat_soundurl", required = false) ?: return null
+        val repeatAudio = media("repeat_soundurl", required = false) ?: return null
         val fallbackAudio = media("sound_url", required = false) ?: return null
-        val success =
+        val explicitSuccess =
             (media("success", required = false) ?: return null).ifBlank {
                 media("success_sound", required = false) ?: return null
             }
@@ -384,8 +414,18 @@ class DefaultTrainingRepository(
                 imageUrl = image,
                 posterUrl = poster,
                 animationUrl = animation,
-                exampleAudioUrl = exampleAudio.ifBlank { fallbackAudio },
-                successAudioUrl = success,
+                exampleAudioUrl =
+                    if (template == StageTemplate.BreathTraining || template == StageTemplate.DurationTraining) {
+                        fallbackAudio
+                    } else {
+                        repeatAudio.ifBlank { fallbackAudio }
+                    },
+                successAudioUrl =
+                    if (template == StageTemplate.BreathTraining) {
+                        repeatAudio
+                    } else {
+                        explicitSuccess
+                    },
                 failedAudioUrl = failed,
             )
         }.getOrNull()

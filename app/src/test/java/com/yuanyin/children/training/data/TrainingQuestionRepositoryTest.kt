@@ -73,6 +73,16 @@ class TrainingQuestionRepositoryTest {
                     ).question.content,
                 )
             assertEquals("bà ba\n爸 爸", guided.instruction)
+
+            api.response = response(guided(text = "吹灭蜡烛"))
+            val breath =
+                expect<TrainingQuestionContent.Guided>(
+                    expect<TrainingQuestionResult.Success>(
+                        repository.getQuestion("1001", COURSE, stage(StageTemplate.BreathTraining), 1),
+                    ).question.content,
+                )
+            assertEquals("http://10.10.16.135:5000/lansys/local-media/example.mp3", breath.exampleAudioUrl)
+            assertEquals("http://10.10.16.135:5000/lansys/local-media/guide.mp3", breath.successAudioUrl)
         }
 
     @Test

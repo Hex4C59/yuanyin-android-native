@@ -18,7 +18,7 @@ import com.yuanyin.children.core.audio.AudioPlayback
 import com.yuanyin.children.core.audio.DefaultAudioCapture
 import com.yuanyin.children.core.audio.DefaultAudioPlayback
 import com.yuanyin.children.core.audio.DefaultAudioSourceResolver
-import com.yuanyin.children.core.audio.InterruptibleAudioCapture
+import com.yuanyin.children.core.audio.LeveledAudioCapture
 import com.yuanyin.children.core.audio.Media3PlaybackEngine
 import com.yuanyin.children.core.audio.PcmWavUploadPreparer
 import com.yuanyin.children.core.audio.WavUploadPreparer
@@ -82,7 +82,7 @@ class AppContainer(
             if (::playbackCacheCleaner.isInitialized) playbackCacheCleaner() else true
         }
     val audioFileStore: AudioFileStore = AndroidAudioFileStore(context)
-    val audioCapture: InterruptibleAudioCapture =
+    val audioCapture: LeveledAudioCapture =
         DefaultAudioCapture(
             fileStore = audioFileStore,
             permissionChecker = AndroidAudioPermissionChecker(context),

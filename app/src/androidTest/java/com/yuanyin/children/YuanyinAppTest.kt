@@ -6,14 +6,19 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -24,8 +29,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -114,7 +123,16 @@ class YuanyinAppTest {
             "我的" to "账户已登录",
         ).forEach { (label, emptyLabel) ->
             composeRule.onAllNodes(hasText(label) and hasClickAction())[0].performClick()
-            composeRule.onAllNodesWithText(label).assertCountEquals(1)
+            composeRule.waitUntil(timeoutMillis = 5_000) {
+                runCatching {
+                    composeRule
+                        .onNodeWithContentDescription(label)
+                        .fetchSemanticsNode()
+                        .config[SemanticsProperties.Selected]
+                }.getOrDefault(false)
+            }
+            composeRule.onNodeWithContentDescription(label).assertIsSelected()
+            composeRule.onAllNodesWithText(label).assertCountEquals(2)
             composeRule.onNodeWithText(emptyLabel).assertIsDisplayed()
         }
     }
@@ -195,6 +213,9 @@ class YuanyinAppTest {
         }
 
         composeRule.onAllNodes(hasText("康复") and hasClickAction())[0].performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("标准示范").fetchSemanticsNodes().isNotEmpty()
+        }
         val demoBounds = composeRule.onNodeWithText("标准示范").fetchSemanticsNode().boundsInRoot
         val resultBounds = composeRule.onNodeWithText("我的发音轨迹").fetchSemanticsNode().boundsInRoot
         assertTrue("Compact rehab result must stack below the demo", demoBounds.bottom < resultBounds.top)
@@ -217,6 +238,7 @@ class YuanyinAppTest {
 
         composeRule.onAllNodes(hasText("康复") and hasClickAction())[0].performClick()
         composeRule.onAllNodes(hasText("课程") and hasClickAction())[0].performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) { leaveCalls == 1 }
         composeRule.runOnIdle { assertEquals(1, leaveCalls) }
     }
 
@@ -293,22 +315,30 @@ class YuanyinAppTest {
     }
 
     @Test
-    fun showsBackendAccountModeAsNonInteractiveWidgetHeader() {
+    fun showsBackendAccountModeInProfileInsteadOfTheGlobalHeader() {
         composeRule.activity.setContent {
             YuanyinTheme {
-                YuanyinMainShell(userMode = UserMode.Child)
+                YuanyinMainShell(
+                    userMode = UserMode.Child,
+                    profileUiState = ProfileUiState(userId = "1001", profile = sampleProfile()),
+                )
             }
         }
-        composeRule.onNodeWithText("儿童版").assertIsDisplayed()
-        composeRule.onAllNodes(hasText("儿童版") and hasClickAction()).assertCountEquals(0)
+        composeRule.onNodeWithText("儿童版").assertDoesNotExist()
+        composeRule.onAllNodes(hasText("我的") and hasClickAction())[0].performClick()
+        composeRule.onNodeWithText("儿童模式").assertIsDisplayed()
 
         composeRule.activity.setContent {
             YuanyinTheme {
-                YuanyinMainShell(userMode = UserMode.Elder)
+                YuanyinMainShell(
+                    userMode = UserMode.Elder,
+                    profileUiState = ProfileUiState(userId = "1001", profile = sampleProfile()),
+                )
             }
         }
-        composeRule.onNodeWithText("老人版").assertIsDisplayed()
-        composeRule.onAllNodes(hasText("老人版") and hasClickAction()).assertCountEquals(0)
+        composeRule.onNodeWithText("老人版").assertDoesNotExist()
+        composeRule.onAllNodes(hasText("我的") and hasClickAction())[0].performClick()
+        composeRule.onNodeWithText("老人模式").assertIsDisplayed()
     }
 
     @Test
@@ -490,8 +520,9 @@ class YuanyinAppTest {
             }
         }
 
-        composeRule.onNodeWithText("敬请期待").assertIsDisplayed()
-        composeRule.onNodeWithText("找课程").assertIsDisplayed()
+        composeRule.onNodeWithText("敬请期待").assertDoesNotExist()
+        composeRule.onNodeWithText("找课程").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("刷新课程").assertDoesNotExist()
         composeRule.onNodeWithText("测试课程").assertIsDisplayed().performClick()
         composeRule.onNodeWithText("￥0").assertIsDisplayed()
         composeRule.onNodeWithText("专题数：3").assertIsDisplayed()
@@ -581,25 +612,144 @@ class YuanyinAppTest {
     }
 
     @Test
+    fun singleNewsUsesViewportWithoutPermanentRefreshAction() {
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                Box(Modifier.width(388.dp).height(320.dp).testTag("news-test-viewport")) {
+                    NewsListScreen(
+                        uiState =
+                            NewsListUiState(
+                                hasLoaded = true,
+                                news = listOf(NewsSummary(7, "测试资讯", "资讯摘要", "2024-01-01", "")),
+                            ),
+                        onRetry = {},
+                        onNewsClick = {},
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("刷新资讯").assertDoesNotExist()
+        val scrollNode = composeRule.onNode(hasScrollAction())
+        val scrollRange =
+            scrollNode
+                .fetchSemanticsNode()
+                .config[SemanticsProperties.VerticalScrollAxisRange]
+        assertEquals(0f, scrollRange.maxValue(), 0.01f)
+
+        val titleTopBefore =
+            composeRule
+                .onNodeWithText("测试资讯", substring = true)
+                .fetchSemanticsNode()
+                .boundsInRoot.top
+        scrollNode.performTouchInput { swipeUp() }
+        composeRule.waitForIdle()
+        val titleTopAfter =
+            composeRule
+                .onNodeWithText("测试资讯", substring = true)
+                .fetchSemanticsNode()
+                .boundsInRoot.top
+        val viewportBottom =
+            composeRule
+                .onNodeWithTag("news-test-viewport")
+                .fetchSemanticsNode()
+                .boundsInRoot.bottom
+        val summaryBottom =
+            composeRule
+                .onNodeWithText("资讯摘要")
+                .fetchSemanticsNode()
+                .boundsInRoot.bottom
+
+        assertEquals(titleTopBefore, titleTopAfter, 0.5f)
+        assertTrue("Single news summary must stay above the viewport bottom", summaryBottom <= viewportBottom)
+    }
+
+    @Test
+    fun pullingNewsListRefreshesOnceAndBlocksWhileRefreshing() {
+        var refreshes = 0
+        val isRefreshing = mutableStateOf(false)
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                Box(Modifier.width(388.dp).height(640.dp)) {
+                    NewsListScreen(
+                        uiState =
+                            NewsListUiState(
+                                hasLoaded = true,
+                                isLoading = isRefreshing.value,
+                                news = listOf(NewsSummary(7, "测试资讯", "资讯摘要", "2024-01-01", "")),
+                            ),
+                        onRetry = {
+                            refreshes += 1
+                            isRefreshing.value = true
+                        },
+                        onNewsClick = {},
+                    )
+                }
+            }
+        }
+
+        val scrollNode = composeRule.onNode(hasScrollAction())
+        scrollNode.performTouchInput { swipeDown() }
+        composeRule.waitForIdle()
+        assertEquals(1, refreshes)
+
+        scrollNode.performTouchInput { swipeDown() }
+        composeRule.waitForIdle()
+        assertEquals(1, refreshes)
+    }
+
+    @Test
+    fun multipleNewsItemsRemainScrollable() {
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                Box(Modifier.width(388.dp).height(320.dp)) {
+                    NewsListScreen(
+                        uiState =
+                            NewsListUiState(
+                                hasLoaded = true,
+                                news =
+                                    listOf(
+                                        NewsSummary(7, "资讯一", "摘要一", "2024-01-01", ""),
+                                        NewsSummary(8, "资讯二", "摘要二", "2024-01-02", ""),
+                                    ),
+                            ),
+                        onRetry = {},
+                        onNewsClick = {},
+                    )
+                }
+            }
+        }
+
+        val scrollRange =
+            composeRule
+                .onNode(hasScrollAction())
+                .fetchSemanticsNode()
+                .config[SemanticsProperties.VerticalScrollAxisRange]
+        assertTrue("Multiple news cards must remain scrollable", scrollRange.maxValue() > 0f)
+    }
+
+    @Test
     fun showsNewsDetailImagesQrCodeAndHelp() {
         composeRule.activity.setContent {
             YuanyinTheme {
-                NewsDetailScreen(
-                    uiState =
-                        NewsDetailUiState(
-                            newsId = 7,
-                            news =
-                                NewsDetail(
-                                    id = 7,
-                                    title = "测试资讯",
-                                    content = "资讯正文",
-                                    time = "2024-01-01",
-                                    images = listOf(NewsImage("", "图片说明")),
-                                ),
-                        ),
-                    onBack = {},
-                    onRetry = {},
-                )
+                Box(Modifier.width(388.dp).height(640.dp)) {
+                    NewsDetailScreen(
+                        uiState =
+                            NewsDetailUiState(
+                                newsId = 7,
+                                news =
+                                    NewsDetail(
+                                        id = 7,
+                                        title = "测试资讯",
+                                        content = "资讯正文",
+                                        time = "2024-01-01",
+                                        images = listOf(NewsImage("", "图片说明")),
+                                    ),
+                            ),
+                        onBack = {},
+                        onRetry = {},
+                    )
+                }
             }
         }
 
@@ -607,7 +757,10 @@ class YuanyinAppTest {
         composeRule.onNodeWithText("测试资讯").assertIsDisplayed()
         composeRule.onNodeWithText("资讯正文").assertIsDisplayed()
         composeRule.onNodeWithText("图片说明").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("缘音种声二维码").assertExists()
+        composeRule
+            .onNode(hasScrollAction())
+            .performScrollToNode(hasContentDescription("缘音种声二维码"))
+        composeRule.onNodeWithContentDescription("缘音种声二维码").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("帮助").performClick()
         composeRule.onNodeWithText("联系人：张嘉玲").assertIsDisplayed()
         composeRule.onNodeWithText("联系电话：0755-86392177").assertIsDisplayed()
@@ -642,27 +795,30 @@ class YuanyinAppTest {
         var logoutClicks = 0
         composeRule.activity.setContent {
             YuanyinTheme {
-                ProfileHomeScreen(
-                    uiState = ProfileUiState(userId = "1001", profile = sampleProfile()),
-                    onRetry = {},
-                    onProfileClick = { profileClicks += 1 },
-                    onLearningHistoryClick = { learningClicks += 1 },
-                    onEvaluationHistoryClick = { evaluationClicks += 1 },
-                    onSettingsClick = { settingsClicks += 1 },
-                    onLogout = { logoutClicks += 1 },
-                    isSigningOut = false,
-                )
+                Box(Modifier.width(388.dp).height(640.dp)) {
+                    ProfileHomeScreen(
+                        uiState = ProfileUiState(userId = "1001", profile = sampleProfile()),
+                        userMode = UserMode.Child,
+                        onRetry = {},
+                        onProfileClick = { profileClicks += 1 },
+                        onLearningHistoryClick = { learningClicks += 1 },
+                        onEvaluationHistoryClick = { evaluationClicks += 1 },
+                        onSettingsClick = { settingsClicks += 1 },
+                        onLogout = { logoutClicks += 1 },
+                        isSigningOut = false,
+                    )
+                }
             }
         }
 
         composeRule.onNodeWithText("测试儿童").assertIsDisplayed()
+        composeRule.onNodeWithText("儿童模式").assertIsDisplayed()
         composeRule.onNodeWithText("广东-深圳  2018-06-01  男").assertIsDisplayed()
         composeRule.onNodeWithTag("profile-summary").performClick()
-        composeRule.onNodeWithText("个人资料").performClick()
-        composeRule.onNodeWithText("学习记录").performClick()
-        composeRule.onNodeWithText("评估记录").performClick()
-        composeRule.onNodeWithText("设置").performClick()
-        composeRule.onNodeWithText("退出登录").performClick()
+        listOf("个人资料", "学习记录", "评估记录", "设置").forEach { label ->
+            composeRule.onNodeWithTag("profile-action-$label").performScrollTo().performClick()
+        }
+        composeRule.onNodeWithTag("profile-logout").performScrollTo().performClick()
         composeRule.onNodeWithText("账户管理").assertDoesNotExist()
         composeRule.onNodeWithText("修改密码").assertDoesNotExist()
         assertEquals(2, profileClicks)
@@ -691,7 +847,10 @@ class YuanyinAppTest {
     @Test
     fun profileDashboardUsesSupportingPaneAtExpandedWidth() {
         showProfileDashboard(width = 960.dp)
+        composeRule.waitForIdle()
 
+        val density = composeRule.activity.resources.displayMetrics.density
+        val viewport = composeRule.onNodeWithTag("profile-test-viewport").fetchSemanticsNode().boundsInRoot
         val summary = composeRule.onNodeWithTag("profile-summary").fetchSemanticsNode().boundsInRoot
         val actions = composeRule.onNodeWithTag("profile-actions").fetchSemanticsNode().boundsInRoot
         val logout = composeRule.onNodeWithTag("profile-logout").fetchSemanticsNode().boundsInRoot
@@ -699,6 +858,15 @@ class YuanyinAppTest {
         assertTrue("Expanded profile summary must be left of the action grid", summary.right <= actions.left)
         assertTrue("Expanded logout must remain below the profile summary", logout.top >= summary.bottom)
         assertTrue("Expanded logout must remain inside the supporting pane", logout.right <= actions.left)
+        assertTrue(
+            "Expanded profile actions must fill the available height",
+            viewport.bottom - actions.bottom <= 25f * density,
+        )
+        assertTrue(
+            "Expanded profile logout must anchor to the content bottom",
+            viewport.bottom - logout.bottom <= 25f * density,
+        )
+        assertTrue("Expanded profile summary must grow with the viewport", summary.height >= 400f * density)
         assertProfileActionGrid()
     }
 
@@ -747,30 +915,40 @@ class YuanyinAppTest {
         var provinceClicks = 0
         composeRule.activity.setContent {
             YuanyinTheme {
-                ProfileDetailScreen(
-                    uiState = ProfileUiState(userId = "1001", profile = sampleProfile()),
-                    onBack = { backClicks += 1 },
-                    onRetry = {},
-                    onAvatarClick = { avatarClicks += 1 },
-                    onNicknameClick = { nicknameClicks += 1 },
-                    onSexClick = { sexClicks += 1 },
-                    onBurdenTypeClick = { burdenClicks += 1 },
-                    onBirthdayClick = { birthdayClicks += 1 },
-                    onProvinceClick = { provinceClicks += 1 },
-                )
+                Box(Modifier.width(388.dp).height(760.dp)) {
+                    ProfileDetailScreen(
+                        uiState = ProfileUiState(userId = "1001", profile = sampleProfile()),
+                        onBack = { backClicks += 1 },
+                        onRetry = {},
+                        onAvatarClick = { avatarClicks += 1 },
+                        onNicknameClick = { nicknameClicks += 1 },
+                        onSexClick = { sexClicks += 1 },
+                        onBurdenTypeClick = { burdenClicks += 1 },
+                        onBirthdayClick = { birthdayClicks += 1 },
+                        onProvinceClick = { provinceClicks += 1 },
+                    )
+                }
             }
         }
 
         composeRule.onNodeWithText("个人资料").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("头像").performClick()
-        composeRule.onNodeWithText("昵称").assertIsDisplayed().performClick()
-        composeRule.onNodeWithText("测试儿童").assertIsDisplayed()
-        composeRule.onNodeWithText("病种").assertIsDisplayed().performClick()
-        composeRule.onNodeWithText("发音障碍").assertIsDisplayed()
+        composeRule
+            .onNodeWithText("昵称")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.onNodeWithText("测试儿童").performScrollTo().assertIsDisplayed()
+        composeRule
+            .onNodeWithText("病种")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.onNodeWithText("发音障碍").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("保存").assertDoesNotExist()
-        composeRule.onNodeWithText("性别").performClick()
-        composeRule.onNodeWithText("生日").performClick()
-        composeRule.onNodeWithText("地域").performClick()
+        listOf("性别", "生日", "地域").forEach { label ->
+            composeRule.onNodeWithText(label, useUnmergedTree = true).performScrollTo().performClick()
+        }
         composeRule.onNodeWithContentDescription("返回").performClick()
         assertEquals(1, backClicks)
         assertEquals(1, avatarClicks)
@@ -814,21 +992,29 @@ class YuanyinAppTest {
         var completionClicks = 0
         composeRule.activity.setContent {
             YuanyinTheme {
-                ProfileDetailScreen(
-                    uiState = ProfileUiState(userId = "1001", profile = emptyProfile),
-                    onBack = {},
-                    onRetry = {},
-                    onNicknameClick = { completionClicks += 1 },
-                    onSexClick = { completionClicks += 1 },
-                    onBurdenTypeClick = { completionClicks += 1 },
-                    onBirthdayClick = { completionClicks += 1 },
-                    onProvinceClick = { completionClicks += 1 },
-                )
+                Box(Modifier.width(388.dp).height(640.dp)) {
+                    ProfileDetailScreen(
+                        uiState = ProfileUiState(userId = "1001", profile = emptyProfile),
+                        onBack = {},
+                        onRetry = {},
+                        onNicknameClick = { completionClicks += 1 },
+                        onSexClick = { completionClicks += 1 },
+                        onBurdenTypeClick = { completionClicks += 1 },
+                        onBirthdayClick = { completionClicks += 1 },
+                        onProvinceClick = { completionClicks += 1 },
+                    )
+                }
             }
         }
+        composeRule.waitForIdle()
         composeRule.onAllNodesWithText("未设置").assertCountEquals(5)
-        listOf("昵称", "病种", "性别", "生日", "地域").forEach { label ->
-            composeRule.onNodeWithText(label).performClick()
+        listOf("昵称", "病种", "性别").forEach { label ->
+            composeRule.onNodeWithText(label, useUnmergedTree = true).performScrollTo().performClick()
+        }
+        composeRule.onNode(hasScrollAction()).performTouchInput { swipeUp() }
+        composeRule.waitForIdle()
+        listOf("生日", "地域").forEach { label ->
+            composeRule.onNodeWithText(label, useUnmergedTree = true).performScrollTo().performClick()
         }
         assertEquals(5, completionClicks)
         captureRootEvidence("p3.7-empty-profile-tablet.png")
@@ -963,7 +1149,7 @@ class YuanyinAppTest {
             }
         }
 
-        composeRule.onNodeWithText("找课程").assertIsDisplayed()
+        composeRule.onNodeWithText("找课程").assertDoesNotExist()
         composeRule.onNodeWithText("课程详情").assertDoesNotExist()
         composeRule.onNodeWithText("待选课程").performClick()
         assertEquals(2001, selectedCourseId)
@@ -993,7 +1179,7 @@ class YuanyinAppTest {
             }
         }
 
-        composeRule.onNodeWithText("找课程").assertIsDisplayed()
+        composeRule.onNodeWithText("找课程").assertDoesNotExist()
         composeRule.onNodeWithText("课程详情").assertIsDisplayed()
         composeRule.onAllNodesWithText("双栏课程").assertCountEquals(2)
         composeRule.onNodeWithContentDescription("返回").assertDoesNotExist()
@@ -1027,7 +1213,7 @@ class YuanyinAppTest {
     }
 
     @Test
-    fun expandedNewsBrowserKeepsListDetailAndHelpVisible() {
+    fun expandedNewsBrowserShowsOnlyFullWidthDetailAndHelp() {
         var closeClicks = 0
         composeRule.activity.setContent {
             YuanyinTheme {
@@ -1051,7 +1237,7 @@ class YuanyinAppTest {
         }
 
         composeRule.onNodeWithText("资讯详情").assertIsDisplayed()
-        composeRule.onAllNodesWithText("双栏资讯", substring = true).assertCountEquals(2)
+        composeRule.onAllNodesWithText("双栏资讯", substring = true).assertCountEquals(1)
         composeRule.onNodeWithContentDescription("帮助").performClick()
         composeRule.onNodeWithText("联系人：张嘉玲").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("返回").assertDoesNotExist()
@@ -1081,6 +1267,8 @@ class YuanyinAppTest {
                                 listOf(
                                     CourseSummary(2001, "课程一", "", 0.0, 1),
                                     CourseSummary(2002, "课程二", "", 0.0, 1),
+                                    CourseSummary(2003, "课程三", "", 0.0, 1),
+                                    CourseSummary(2004, "课程四", "", 0.0, 1),
                                 ),
                         ),
                     courseDetailUiState = CourseDetailUiState(),
@@ -1098,6 +1286,7 @@ class YuanyinAppTest {
                     newsDetailUiState = NewsDetailUiState(),
                     onNewsRefresh = { newsRefreshes += 1 },
                     onExpandedNewsClick = newsRequests::add,
+                    profileUiState = ProfileUiState(userId = "1001", profile = sampleProfile()),
                 )
             }
         }
@@ -1106,8 +1295,18 @@ class YuanyinAppTest {
         composeRule.waitForIdle()
         assertEquals(emptyList<Int>(), courseRequests)
         composeRule.onNodeWithText("课程详情").assertDoesNotExist()
+        val rootBounds = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
+        val density = composeRule.activity.resources.displayMetrics.density
+        val courseFourBounds = composeRule.onNodeWithText("课程四").fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "Expanded course grid must reach the window edge",
+            rootBounds.right - courseFourBounds.right <= 26f * density,
+        )
+        composeRule.onNodeWithText("敬请期待").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("刷新课程").assertDoesNotExist()
         captureRootEvidence("p3.6-course-list-tablet.png")
-        composeRule.onNodeWithContentDescription("刷新课程").performClick()
+        composeRule.onNode(hasScrollAction()).performTouchInput { swipeDown() }
+        composeRule.waitForIdle()
         assertEquals(1, courseRefreshes)
         composeRule.onNodeWithText("课程一").performClick()
         composeRule.waitForIdle()
@@ -1123,18 +1322,38 @@ class YuanyinAppTest {
         composeRule.waitForIdle()
         assertEquals(emptyList<Int>(), newsRequests)
         composeRule.onNodeWithText("资讯详情").assertDoesNotExist()
+        val newsBounds = composeRule.onNodeWithText("资讯一", substring = true).fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "Expanded news card must reach the window edge",
+            rootBounds.right - newsBounds.right <= 26f * density,
+        )
         captureRootEvidence("p3.6-news-list-tablet.png")
-        composeRule.onNodeWithContentDescription("刷新资讯").performClick()
+        composeRule.onNode(hasScrollAction()).performTouchInput { swipeDown() }
+        composeRule.waitForIdle()
         assertEquals(1, newsRefreshes)
         composeRule.onNodeWithText("资讯一", substring = true).performClick()
         composeRule.waitForIdle()
         assertEquals(listOf(7), newsRequests)
         composeRule.onNodeWithText("资讯详情").assertIsDisplayed()
+        composeRule.onNodeWithText("资讯二", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("关闭资讯详情").performClick()
+        composeRule.waitForIdle()
+        composeRule
+            .onNode(hasScrollAction())
+            .performScrollToNode(hasText("资讯二", substring = true))
         composeRule.onNodeWithText("资讯二", substring = true).performClick()
         composeRule.waitForIdle()
         assertEquals(listOf(7, 8), newsRequests)
         composeRule.onNodeWithContentDescription("关闭资讯详情").performClick()
         composeRule.onNodeWithText("资讯详情").assertDoesNotExist()
+
+        composeRule.onAllNodes(hasText("我的") and hasClickAction())[0].performClick()
+        composeRule.waitForIdle()
+        val profileActions = composeRule.onNodeWithTag("profile-actions").fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "Expanded profile actions must reach the window edge",
+            rootBounds.right - profileActions.right <= 25f * density,
+        )
     }
 
     @Test
@@ -1252,8 +1471,13 @@ class YuanyinAppTest {
                 )
             }
         }
+        composeRule.waitForIdle()
         composeRule.onNodeWithText("广东省-深圳市-南山区").assertIsDisplayed()
         composeRule.onNodeWithText("福田区").performClick()
+        composeRule.waitForIdle()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("确认").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithText("确认").performClick()
         assertEquals("广东省-深圳市-福田区", savedProvince)
     }
@@ -1281,8 +1505,12 @@ class YuanyinAppTest {
         composeRule.onNodeWithText("清除缓存").performClick()
         composeRule.onNodeWithText("确定清除已缓存的图片和临时文件？").assertIsDisplayed()
         composeRule.onNodeWithText("清除").performClick()
+        composeRule.waitForIdle()
         assertEquals(1, clearClicks)
-        composeRule.onNodeWithText("关于").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("关于").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("关于").assertIsDisplayed().performClick()
         assertEquals(1, aboutClicks)
         composeRule.onNodeWithText("消息推送").assertDoesNotExist()
         composeRule.onNodeWithText("软件升级").assertDoesNotExist()
@@ -1322,7 +1550,7 @@ class YuanyinAppTest {
     ) {
         composeRule.activity.setContent {
             YuanyinTheme {
-                Box(Modifier.width(width).height(720.dp)) {
+                Box(Modifier.width(width).height(720.dp).testTag("profile-test-viewport")) {
                     ProfileHomeScreen(
                         uiState = ProfileUiState(userId = profile.id.toString(), profile = profile),
                         onRetry = {},
@@ -1336,6 +1564,7 @@ class YuanyinAppTest {
                 }
             }
         }
+        composeRule.waitForIdle()
     }
 
     private fun assertStackedProfileDashboard() {

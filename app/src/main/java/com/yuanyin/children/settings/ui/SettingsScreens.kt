@@ -15,21 +15,16 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.yuanyin.children.BuildConfig
 import com.yuanyin.children.R
 import com.yuanyin.children.ui.YuanyinLayout
+import com.yuanyin.children.ui.YuanyinTopBar
 import java.util.Locale
 
 private val LegacySettingsBlue = Color(0xFF03A9F4)
@@ -110,7 +106,7 @@ fun AboutScreen(onBack: () -> Unit) {
             Image(
                 painter = painterResource(R.drawable.app_logo_with_name),
                 contentDescription = "缘音",
-                modifier = Modifier.fillMaxWidth(0.62f).widthIn(max = 360.dp),
+                modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
                 contentScale = ContentScale.FillWidth,
             )
             Text("版本 ${BuildConfig.VERSION_NAME}", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -182,7 +178,6 @@ private fun SettingsValueRow(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SettingsScaffold(
     title: String,
@@ -191,20 +186,7 @@ private fun SettingsScaffold(
 ) {
     Scaffold(
         topBar = {
-            CenterAlignedTopAppBar(
-                title = { Text(title) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
-                    }
-                },
-                colors =
-                    TopAppBarDefaults.topAppBarColors(
-                        containerColor = LegacySettingsBlue,
-                        titleContentColor = Color.White,
-                        navigationIconContentColor = Color.White,
-                    ),
-            )
+            YuanyinTopBar(title = title, onBack = onBack)
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {

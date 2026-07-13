@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,7 +24,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.material.icons.outlined.PersonOutline
@@ -33,16 +33,13 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,11 +52,14 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.yuanyin.children.R
+import com.yuanyin.children.auth.model.UserMode
 import com.yuanyin.children.profile.model.UserProfile
 import com.yuanyin.children.ui.InternalMediaImage
 import com.yuanyin.children.ui.YuanyinLayout
+import com.yuanyin.children.ui.YuanyinTopBar
 
 private val LegacyProfileBlue = Color(0xFF03A9F4)
 private val LegacyLogoutCoral = Color(0xFFF96D73)
@@ -71,6 +71,8 @@ private const val PROFILE_LOGOUT_TAG = "profile-logout"
 @Composable
 fun ProfileHomeScreen(
     uiState: ProfileUiState,
+    modifier: Modifier = Modifier,
+    userMode: UserMode = UserMode.Elder,
     onRetry: () -> Unit,
     onProfileClick: () -> Unit,
     onLearningHistoryClick: () -> Unit,
@@ -78,7 +80,6 @@ fun ProfileHomeScreen(
     onSettingsClick: () -> Unit,
     onLogout: () -> Unit,
     isSigningOut: Boolean,
-    modifier: Modifier = Modifier,
 ) {
     when {
         uiState.isLoading || (uiState.profile == null && uiState.message == null) -> ProfileLoadingState(modifier)
@@ -86,6 +87,7 @@ fun ProfileHomeScreen(
         uiState.profile != null ->
             ProfileHomeContent(
                 profile = uiState.profile,
+                userMode = userMode,
                 onProfileClick = onProfileClick,
                 onLearningHistoryClick = onLearningHistoryClick,
                 onEvaluationHistoryClick = onEvaluationHistoryClick,
@@ -100,6 +102,7 @@ fun ProfileHomeScreen(
 @Composable
 private fun ProfileHomeContent(
     profile: UserProfile,
+    userMode: UserMode,
     onProfileClick: () -> Unit,
     onLearningHistoryClick: () -> Unit,
     onEvaluationHistoryClick: () -> Unit,
@@ -110,20 +113,23 @@ private fun ProfileHomeContent(
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val expanded = maxWidth >= YuanyinLayout.listDetailMinWidth
+        val portraitTablet = maxWidth >= 600.dp && maxHeight >= 700.dp
         val scrollState = rememberScrollState()
 
         if (expanded) {
-            Column(Modifier.fillMaxSize().verticalScroll(scrollState)) {
+            if (maxHeight >= 480.dp) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 24.dp),
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 24.dp),
                     horizontalArrangement = Arrangement.spacedBy(24.dp),
-                    verticalAlignment = Alignment.Top,
                 ) {
-                    Column(Modifier.width(312.dp)) {
+                    Column(Modifier.width(312.dp).fillMaxHeight()) {
                         ProfileSummaryCard(
                             profile = profile,
+                            userMode = userMode,
                             expanded = true,
                             onClick = onProfileClick,
+                            modifier = Modifier.fillMaxWidth().weight(1f),
+                            fillsHeight = true,
                         )
                         Spacer(Modifier.height(20.dp))
                         ProfileLogoutButton(
@@ -137,8 +143,72 @@ private fun ProfileHomeContent(
                         onLearningHistoryClick = onLearningHistoryClick,
                         onEvaluationHistoryClick = onEvaluationHistoryClick,
                         onSettingsClick = onSettingsClick,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        fillsHeight = true,
                     )
+                }
+            } else {
+                Column(Modifier.fillMaxSize().verticalScroll(scrollState)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 24.dp),
+                        horizontalArrangement = Arrangement.spacedBy(24.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Column(Modifier.width(312.dp)) {
+                            ProfileSummaryCard(
+                                profile = profile,
+                                userMode = userMode,
+                                expanded = true,
+                                onClick = onProfileClick,
+                            )
+                            Spacer(Modifier.height(20.dp))
+                            ProfileLogoutButton(
+                                onLogout = onLogout,
+                                isSigningOut = isSigningOut,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        ProfileActionGrid(
+                            onProfileClick = onProfileClick,
+                            onLearningHistoryClick = onLearningHistoryClick,
+                            onEvaluationHistoryClick = onEvaluationHistoryClick,
+                            onSettingsClick = onSettingsClick,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+        } else if (portraitTablet) {
+            val actionCardHeight = if (maxHeight >= 960.dp) 200.dp else 168.dp
+            Box(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 20.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(Modifier.widthIn(max = 760.dp).fillMaxWidth()) {
+                    ProfileSummaryCard(
+                        profile = profile,
+                        userMode = userMode,
+                        expanded = false,
+                        onClick = onProfileClick,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(20.dp))
+                    ProfileActionGrid(
+                        onProfileClick = onProfileClick,
+                        onLearningHistoryClick = onLearningHistoryClick,
+                        onEvaluationHistoryClick = onEvaluationHistoryClick,
+                        onSettingsClick = onSettingsClick,
+                        modifier = Modifier.fillMaxWidth(),
+                        cardHeight = actionCardHeight,
+                    )
+                    Spacer(Modifier.height(20.dp))
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        ProfileLogoutButton(
+                            onLogout = onLogout,
+                            isSigningOut = isSigningOut,
+                            modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
+                        )
+                    }
                 }
             }
         } else {
@@ -152,6 +222,7 @@ private fun ProfileHomeContent(
             ) {
                 ProfileSummaryCard(
                     profile = profile,
+                    userMode = userMode,
                     expanded = false,
                     onClick = onProfileClick,
                     modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth(),
@@ -179,9 +250,11 @@ private fun ProfileHomeContent(
 @Composable
 private fun ProfileSummaryCard(
     profile: UserProfile,
+    userMode: UserMode,
     expanded: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    fillsHeight: Boolean = false,
 ) {
     val summary =
         listOf(
@@ -199,7 +272,12 @@ private fun ProfileSummaryCard(
     ) {
         if (expanded) {
             Column(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 260.dp).padding(24.dp),
+                modifier =
+                    if (fillsHeight) {
+                        Modifier.fillMaxSize().padding(24.dp)
+                    } else {
+                        Modifier.fillMaxWidth().heightIn(min = 260.dp).padding(24.dp)
+                    },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
@@ -213,6 +291,7 @@ private fun ProfileSummaryCard(
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
                 )
+                ProfileModeLabel(userMode, Modifier.padding(top = 10.dp))
                 if (summary.isNotBlank()) {
                     Text(
                         text = summary,
@@ -250,6 +329,7 @@ private fun ProfileSummaryCard(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    ProfileModeLabel(userMode, Modifier.padding(top = 6.dp))
                     if (summary.isNotBlank()) {
                         Text(
                             text = summary,
@@ -272,19 +352,50 @@ private fun ProfileSummaryCard(
 }
 
 @Composable
+private fun ProfileModeLabel(
+    userMode: UserMode,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(4.dp),
+        color = Color.White.copy(alpha = 0.18f),
+        contentColor = Color.White,
+    ) {
+        Text(
+            text = userMode.modeLabel,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelLarge,
+        )
+    }
+}
+
+@Composable
 private fun ProfileActionGrid(
     onProfileClick: () -> Unit,
     onLearningHistoryClick: () -> Unit,
     onEvaluationHistoryClick: () -> Unit,
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
+    fillsHeight: Boolean = false,
+    cardHeight: Dp = 128.dp,
 ) {
     Column(
-        modifier = modifier.testTag(PROFILE_ACTIONS_TAG),
+        modifier =
+            if (fillsHeight) {
+                modifier.fillMaxHeight().testTag(PROFILE_ACTIONS_TAG)
+            } else {
+                modifier.testTag(PROFILE_ACTIONS_TAG)
+            },
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier =
+                if (fillsHeight) {
+                    Modifier.fillMaxWidth().weight(1f)
+                } else {
+                    Modifier.fillMaxWidth()
+                },
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             ProfileActionCard(
@@ -292,16 +403,25 @@ private fun ProfileActionGrid(
                 label = "个人资料",
                 onClick = onProfileClick,
                 modifier = Modifier.weight(1f),
+                fillsHeight = fillsHeight,
+                cardHeight = cardHeight,
             )
             ProfileActionCard(
                 icon = Icons.Outlined.School,
                 label = "学习记录",
                 onClick = onLearningHistoryClick,
                 modifier = Modifier.weight(1f),
+                fillsHeight = fillsHeight,
+                cardHeight = cardHeight,
             )
         }
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier =
+                if (fillsHeight) {
+                    Modifier.fillMaxWidth().weight(1f)
+                } else {
+                    Modifier.fillMaxWidth()
+                },
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             ProfileActionCard(
@@ -309,12 +429,16 @@ private fun ProfileActionGrid(
                 label = "评估记录",
                 onClick = onEvaluationHistoryClick,
                 modifier = Modifier.weight(1f),
+                fillsHeight = fillsHeight,
+                cardHeight = cardHeight,
             )
             ProfileActionCard(
                 icon = Icons.Outlined.Settings,
                 label = "设置",
                 onClick = onSettingsClick,
                 modifier = Modifier.weight(1f),
+                fillsHeight = fillsHeight,
+                cardHeight = cardHeight,
             )
         }
     }
@@ -326,10 +450,17 @@ private fun ProfileActionCard(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    fillsHeight: Boolean = false,
+    cardHeight: Dp = 128.dp,
 ) {
     Card(
         onClick = onClick,
-        modifier = modifier.height(128.dp).testTag("profile-action-$label"),
+        modifier =
+            if (fillsHeight) {
+                modifier.fillMaxHeight().testTag("profile-action-$label")
+            } else {
+                modifier.height(cardHeight).testTag("profile-action-$label")
+            },
         shape = ProfileCardShape,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -368,7 +499,7 @@ private fun ProfileLogoutButton(
     Button(
         onClick = onLogout,
         enabled = !isSigningOut,
-        modifier = modifier.testTag(PROFILE_LOGOUT_TAG),
+        modifier = modifier.heightIn(min = 48.dp).testTag(PROFILE_LOGOUT_TAG),
         colors = ButtonDefaults.buttonColors(containerColor = LegacyLogoutCoral),
         shape = RoundedCornerShape(4.dp),
     ) {
@@ -380,7 +511,6 @@ private fun ProfileLogoutButton(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileDetailScreen(
     uiState: ProfileUiState,
@@ -395,20 +525,7 @@ fun ProfileDetailScreen(
 ) {
     Scaffold(
         topBar = {
-            CenterAlignedTopAppBar(
-                title = { Text("个人资料") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
-                    }
-                },
-                colors =
-                    TopAppBarDefaults.topAppBarColors(
-                        containerColor = LegacyProfileBlue,
-                        titleContentColor = Color.White,
-                        navigationIconContentColor = Color.White,
-                    ),
-            )
+            YuanyinTopBar(title = "个人资料", onBack = onBack)
         },
     ) { padding ->
         Box(

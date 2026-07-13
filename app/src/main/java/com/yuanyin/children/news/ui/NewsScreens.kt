@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -17,7 +18,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
@@ -25,7 +25,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -35,7 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,9 +54,10 @@ import com.yuanyin.children.news.model.NewsDetail
 import com.yuanyin.children.news.model.NewsSummary
 import com.yuanyin.children.ui.InternalMediaImage
 import com.yuanyin.children.ui.YuanyinLayout
+import com.yuanyin.children.ui.YuanyinTopBar
 
-private val LegacyNewsBlue = Color(0xFF03A9F4)
 private val LegacyHelpRed = Color(0xFFD32F2F)
+private val SingleNewsViewportMinHeight = 320.dp
 
 @Composable
 fun NewsListScreen(
@@ -88,6 +88,7 @@ fun NewsListScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun NewsList(
     news: List<NewsSummary>,
@@ -96,28 +97,46 @@ private fun NewsList(
     onNewsClick: (Int) -> Unit,
     modifier: Modifier,
 ) {
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = YuanyinLayout.sectionSpacing),
-        verticalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),
-    ) {
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = onRetry, enabled = !isRefreshing) {
-                    if (isRefreshing) {
-                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val fillsViewport = news.size == 1 && maxHeight >= SingleNewsViewportMinHeight
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = {
+                if (!isRefreshing) {
+                    onRetry()
+                }
+            },
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding =
+                    if (fillsViewport) {
+                        PaddingValues()
                     } else {
-                        Icon(Icons.Default.Refresh, contentDescription = "刷新资讯")
+                        PaddingValues(bottom = YuanyinLayout.sectionSpacing)
+                    },
+                verticalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),
+            ) {
+                if (fillsViewport) {
+                    val item = news.single()
+                    item(key = item.id) {
+                        NewsCard(
+                            news = item,
+                            onClick = { onNewsClick(item.id) },
+                            modifier =
+                                Modifier
+                                    .fillParentMaxHeight()
+                                    .padding(vertical = YuanyinLayout.inlineSpacing),
+                            fillsViewport = true,
+                        )
+                    }
+                } else {
+                    items(items = news, key = NewsSummary::id) { item ->
+                        NewsCard(news = item, onClick = { onNewsClick(item.id) })
                     }
                 }
             }
-        }
-        items(items = news, key = NewsSummary::id) { item ->
-            NewsCard(news = item, onClick = { onNewsClick(item.id) })
         }
     }
 }
@@ -126,21 +145,27 @@ private fun NewsList(
 private fun NewsCard(
     news: NewsSummary,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    fillsViewport: Boolean = false,
 ) {
     Card(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(6.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
     ) {
-        Box {
+        Box(
+            modifier =
+                if (fillsViewport) {
+                    Modifier.fillMaxWidth().weight(1f)
+                } else {
+                    Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                },
+        ) {
             InternalMediaImage(
                 imageUrl = news.imageUrl,
                 contentDescription = news.title,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(16f / 9f),
+                modifier = Modifier.fillMaxSize(),
             )
             Text(
                 text = listOf(news.title, news.time).filter(String::isNotBlank).joinToString(" "),
@@ -167,7 +192,6 @@ private fun NewsCard(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NewsDetailScreen(
     uiState: NewsDetailUiState,
@@ -177,29 +201,18 @@ fun NewsDetailScreen(
     var showHelp by rememberSaveable { mutableStateOf(false) }
     Scaffold(
         topBar = {
-            CenterAlignedTopAppBar(
-                title = { Text("资讯详情") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
-                    }
-                },
+            YuanyinTopBar(
+                title = "资讯详情",
+                onBack = onBack,
                 actions = {
                     IconButton(onClick = { showHelp = true }) {
                         Icon(
                             imageVector = Icons.Default.Info,
                             contentDescription = "帮助",
-                            tint = LegacyHelpRed,
+                            tint = Color.White,
                         )
                     }
                 },
-                colors =
-                    TopAppBarDefaults.topAppBarColors(
-                        containerColor = LegacyNewsBlue,
-                        navigationIconContentColor = Color.White,
-                        titleContentColor = Color.White,
-                        actionIconContentColor = Color.White,
-                    ),
             )
         },
     ) { contentPadding ->
@@ -242,17 +255,7 @@ fun ExpandedNewsBrowser(
         )
         return
     }
-    Row(Modifier.fillMaxSize()) {
-        NewsListScreen(
-            uiState = listUiState,
-            onRetry = onListRetry,
-            onNewsClick = onNewsClick,
-            modifier = Modifier.weight(0.46f).padding(end = YuanyinLayout.inlineSpacing),
-        )
-        Box(Modifier.weight(0.54f).fillMaxSize()) {
-            NewsDetailPane(detailUiState, onDetailRetry, onCloseDetail)
-        }
-    }
+    NewsDetailPane(detailUiState, onDetailRetry, onCloseDetail)
 }
 
 @Composable

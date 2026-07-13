@@ -30,6 +30,23 @@
 
 `-NoDaemon`用于最终可重复验证，不用于每次日常编辑。
 
+## 即时设备反馈
+
+凡修改会进入Android应用的源码、资源或构建配置，当轮代码完成后都要先生成Debug APK，再覆盖安装并启动到本次反馈对应的已连接设备：
+
+```powershell
+.\gradlew.bat :app:assembleDebug
+adb -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk
+adb -s <serial> shell am force-stop com.yuanyin.children.debug
+adb -s <serial> shell monkey -p com.yuanyin.children.debug -c android.intent.category.LAUNCHER 1
+```
+
+- 必须先用`adb devices -l`确认设备，并在每条ADB命令中显式传入串号。
+- 多台设备同时连接时，使用用户已指定或当前反馈上下文对应的设备，并在完成报告中说明；不得默认选择第一台，也不得未经说明安装到全部设备。
+- 覆盖安装使用`install -r`保留现有应用数据和合成账号会话；签名不兼容时不得直接卸载主应用。
+- 无设备、构建失败或安装失败时立即报告实际状态。
+- 仅修改文档或测试文件不需要重新安装。即时安装用于缩短视觉反馈，不替代下述L0-L3验证、仪器测试或节点门禁。
+
 ## 选择验证强度
 
 - L0只检查直接受影响的文档、链接、格式或测试，不构建应用，也不采集设备截图。

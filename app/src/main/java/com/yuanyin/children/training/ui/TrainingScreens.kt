@@ -34,12 +34,14 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -130,6 +132,7 @@ fun TrainingCatalogScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TrainingCourseList(
     state: TrainingCourseUiState,
@@ -143,24 +146,52 @@ private fun TrainingCourseList(
         state.message != null -> MessageState(state.message.text(), onRetry, modifier)
         state.courses.isEmpty() -> CenteredText("暂无训练课程。", modifier)
         else ->
-            LazyVerticalGrid(
-                columns = columns,
-                modifier = modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = YuanyinLayout.sectionSpacing),
-                horizontalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),
-                verticalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),
-            ) {
-                item(span = {
-                    androidx.compose.foundation.lazy.grid
-                        .GridItemSpan(maxLineSpan)
-                }) {
-                    SectionHeader("我的课程", state.isLoading, onRetry)
-                }
-                items(state.courses, key = TrainingCourse::id) { course ->
-                    TrainingCourseCard(
-                        course = course,
-                        onClick = { onCourseClick(course) },
-                    )
+            Column(modifier.fillMaxSize()) {
+                Text(
+                    text = "我的课程",
+                    modifier = Modifier.padding(vertical = YuanyinLayout.inlineSpacing),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                PullToRefreshBox(
+                    isRefreshing = state.isLoading,
+                    onRefresh = {
+                        if (!state.isLoading) {
+                            onRetry()
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                ) {
+                    if (state.courses.size == 1) {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(bottom = YuanyinLayout.sectionSpacing),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            item(key = state.courses.single().id) {
+                                TrainingCourseCard(
+                                    course = state.courses.single(),
+                                    onClick = { onCourseClick(state.courses.single()) },
+                                    modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(),
+                                )
+                            }
+                        }
+                    } else {
+                        LazyVerticalGrid(
+                            columns = columns,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(bottom = YuanyinLayout.sectionSpacing),
+                            horizontalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),
+                            verticalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),
+                        ) {
+                            items(state.courses, key = TrainingCourse::id) { course ->
+                                TrainingCourseCard(
+                                    course = course,
+                                    onClick = { onCourseClick(course) },
+                                )
+                            }
+                        }
+                    }
                 }
             }
     }
@@ -170,10 +201,11 @@ private fun TrainingCourseList(
 private fun TrainingCourseCard(
     course: TrainingCourse,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Card(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().testTag("training-course-card-${course.id}"),
+        modifier = modifier.fillMaxWidth().testTag("training-course-card-${course.id}"),
         shape = RoundedCornerShape(6.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
     ) {
@@ -339,7 +371,7 @@ private fun TrainingQuestionScreen(
         )
     }
     Column(
-        modifier = modifier.fillMaxSize().widthIn(max = 840.dp),
+        modifier = modifier.widthIn(max = 840.dp).fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(
@@ -600,7 +632,7 @@ private fun QuestionContent(
                     InternalMediaImage(
                         imageUrl = content.imageUrl.ifBlank { content.posterUrl },
                         contentDescription = content.title,
-                        modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp).aspectRatio(4f / 3f),
+                        modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth().aspectRatio(4f / 3f),
                         contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                     )
                 }
@@ -631,28 +663,6 @@ private fun AuditoryChoiceHelp(
             TextButton(onClick = onDismiss) { Text("知道了") }
         },
     )
-}
-
-@Composable
-private fun SectionHeader(
-    title: String,
-    isLoading: Boolean,
-    onRetry: () -> Unit,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        IconButton(onClick = onRetry, enabled = !isLoading) {
-            if (isLoading) {
-                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-            } else {
-                Icon(Icons.Default.Refresh, contentDescription = "刷新训练课程")
-            }
-        }
-    }
 }
 
 @Composable

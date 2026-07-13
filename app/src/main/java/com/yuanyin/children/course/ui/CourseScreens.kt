@@ -3,30 +3,26 @@ package com.yuanyin.children.course.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -35,7 +31,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,9 +44,8 @@ import com.yuanyin.children.course.model.CourseDetail
 import com.yuanyin.children.course.model.CourseSummary
 import com.yuanyin.children.ui.InternalMediaImage
 import com.yuanyin.children.ui.YuanyinLayout
+import com.yuanyin.children.ui.YuanyinTopBar
 import java.math.BigDecimal
-
-private val LegacyCourseBlue = Color(0xFF03A9F4)
 
 @Composable
 fun CourseListScreen(
@@ -81,6 +76,7 @@ fun CourseListScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CourseGrid(
     courses: List<CourseSummary>,
@@ -89,47 +85,38 @@ private fun CourseGrid(
     onCourseClick: (Int) -> Unit,
     modifier: Modifier,
 ) {
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 168.dp),
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = YuanyinLayout.sectionSpacing),
-        horizontalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),
-        verticalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),
-    ) {
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            Column(verticalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing)) {
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 88.dp)
-                            .background(LegacyCourseBlue),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "敬请期待",
-                        color = Color.White,
-                        style = MaterialTheme.typography.titleLarge,
-                    )
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val columns =
+            when {
+                maxWidth >= YuanyinLayout.listDetailMinWidth -> GridCells.Fixed(4)
+                maxWidth >= 600.dp -> GridCells.Fixed(3)
+                maxWidth >= 336.dp -> GridCells.Fixed(2)
+                else -> GridCells.Fixed(1)
+            }
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = {
+                if (!isRefreshing) {
+                    onRetry()
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("找课程", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    IconButton(onClick = onRetry, enabled = !isRefreshing) {
-                        if (isRefreshing) {
-                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                        } else {
-                            Icon(Icons.Default.Refresh, contentDescription = "刷新课程")
-                        }
-                    }
+            },
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            LazyVerticalGrid(
+                columns = columns,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding =
+                    PaddingValues(
+                        top = YuanyinLayout.inlineSpacing,
+                        bottom = YuanyinLayout.sectionSpacing,
+                    ),
+                horizontalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),
+                verticalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),
+            ) {
+                items(items = courses, key = CourseSummary::id) { course ->
+                    CourseCard(course = course, onClick = { onCourseClick(course.id) })
                 }
             }
-        }
-        items(items = courses, key = CourseSummary::id) { course ->
-            CourseCard(course = course, onClick = { onCourseClick(course.id) })
         }
     }
 }
@@ -180,7 +167,6 @@ private fun CourseCard(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CourseDetailScreen(
     uiState: CourseDetailUiState,
@@ -189,20 +175,7 @@ fun CourseDetailScreen(
 ) {
     Scaffold(
         topBar = {
-            CenterAlignedTopAppBar(
-                title = { Text("课程详情") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
-                    }
-                },
-                colors =
-                    TopAppBarDefaults.topAppBarColors(
-                        containerColor = LegacyCourseBlue,
-                        navigationIconContentColor = Color.White,
-                        titleContentColor = Color.White,
-                    ),
-            )
+            YuanyinTopBar(title = "课程详情", onBack = onBack)
         },
     ) { contentPadding ->
         when {

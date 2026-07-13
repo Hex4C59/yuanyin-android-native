@@ -15,14 +15,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.adaptive.navigationsuite.ExperimentalMaterial3AdaptiveNavigationSuiteApi
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
@@ -94,7 +90,6 @@ import kotlinx.serialization.Serializable
 import okhttp3.OkHttpClient
 
 private val LegacyLogoutCoral = Color(0xFFF96D73)
-private val LegacyShellBlue = Color(0xFF03A9F4)
 
 @Serializable
 private data object MainShellRoute
@@ -621,7 +616,6 @@ fun YuanyinMainShell(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DestinationScreen(
     destination: TopLevelDestination,
@@ -683,23 +677,13 @@ private fun DestinationScreen(
     onLogout: () -> Unit,
     isSigningOut: Boolean,
 ) {
-    Scaffold(
-        topBar = {
-            CenterAlignedTopAppBar(
-                title = { Text(userMode.displayLabel) },
-                colors =
-                    TopAppBarDefaults.topAppBarColors(
-                        containerColor = LegacyShellBlue,
-                        titleContentColor = Color.White,
-                    ),
-            )
-        },
-    ) { contentPadding ->
+    Column(Modifier.fillMaxSize()) {
+        YuanyinTopBar(title = destination.label)
         Box(
             modifier =
                 Modifier
-                    .fillMaxSize()
-                    .padding(contentPadding)
+                    .fillMaxWidth()
+                    .weight(1f)
                     .padding(
                         horizontal =
                             if (destination == TopLevelDestination.Profile) {
@@ -710,11 +694,21 @@ private fun DestinationScreen(
                     ),
             contentAlignment = Alignment.TopCenter,
         ) {
+            val fillsAvailableWidth =
+                destination == TopLevelDestination.Training ||
+                    destination == TopLevelDestination.Rehabilitation ||
+                    destination == TopLevelDestination.Courses ||
+                    destination == TopLevelDestination.News ||
+                    destination == TopLevelDestination.Profile
             BoxWithConstraints(
                 modifier =
-                    Modifier
-                        .widthIn(max = YuanyinLayout.contentMaxWidth)
-                        .fillMaxSize(),
+                    if (fillsAvailableWidth) {
+                        Modifier.fillMaxSize()
+                    } else {
+                        Modifier
+                            .widthIn(max = YuanyinLayout.contentMaxWidth)
+                            .fillMaxSize()
+                    },
             ) {
                 val useListDetail = maxWidth >= YuanyinLayout.listDetailMinWidth
                 when {
@@ -854,6 +848,7 @@ private fun DestinationScreen(
                         }
                         ProfileHomeScreen(
                             uiState = profileUiState,
+                            userMode = userMode,
                             onRetry = onProfileRetry,
                             onProfileClick = onProfileClick,
                             onLearningHistoryClick = onLearningHistoryClick,
@@ -909,8 +904,8 @@ private fun EmptyDestination(
                 onClick = onLogout,
                 modifier =
                     Modifier
-                        .fillMaxWidth(0.8f)
-                        .widthIn(max = 480.dp),
+                        .widthIn(max = 480.dp)
+                        .fillMaxWidth(),
                 enabled = !isSigningOut,
                 colors = ButtonDefaults.buttonColors(containerColor = LegacyLogoutCoral),
                 shape = RoundedCornerShape(4.dp),

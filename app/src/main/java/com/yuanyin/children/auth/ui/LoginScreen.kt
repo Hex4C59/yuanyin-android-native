@@ -379,7 +379,7 @@ private fun LegacyAuthCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(
-        modifier = Modifier.fillMaxWidth(0.9f).widthIn(max = maxWidth),
+        modifier = Modifier.widthIn(max = maxWidth).fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
         color = Color.White,
     ) {

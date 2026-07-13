@@ -18,19 +18,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material3.Button
-import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,11 +50,9 @@ import com.yuanyin.children.profile.data.AvatarCrop
 import com.yuanyin.children.profile.data.AvatarDraft
 import com.yuanyin.children.ui.InternalMediaImage
 import com.yuanyin.children.ui.YuanyinLayout
+import com.yuanyin.children.ui.YuanyinTopBar
 import kotlin.math.max
 
-private val LegacyAvatarBlue = Color(0xFF03A9F4)
-
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AvatarEditScreen(
     currentAvatarUrl: String,
@@ -79,19 +72,10 @@ fun AvatarEditScreen(
     }
     Scaffold(
         topBar = {
-            CenterAlignedTopAppBar(
-                title = { Text("设置头像") },
-                navigationIcon = {
-                    IconButton(onClick = onBack, enabled = !editUiState.isSaving) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
-                    }
-                },
-                colors =
-                    TopAppBarDefaults.topAppBarColors(
-                        containerColor = LegacyAvatarBlue,
-                        titleContentColor = Color.White,
-                        navigationIconContentColor = Color.White,
-                    ),
+            YuanyinTopBar(
+                title = "设置头像",
+                onBack = onBack,
+                backEnabled = !editUiState.isSaving,
             )
         },
     ) { padding ->

@@ -2,6 +2,8 @@ package com.yuanyin.children.rehab.ui
 
 import android.Manifest
 import android.graphics.Bitmap
+import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -16,6 +18,8 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.yuanyin.children.MainActivity
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -46,6 +50,7 @@ class RealRehabFlowInstrumentedTest {
             composeRule.onAllNodesWithText("示范已完成").fetchSemanticsNodes().isNotEmpty()
         }
 
+        clearNetworkLog()
         composeRule.onNodeWithText("开始录音").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 10_000) {
             composeRule.onAllNodesWithText("录音中，5秒后自动停止").fetchSemanticsNodes().isNotEmpty()
@@ -56,8 +61,79 @@ class RealRehabFlowInstrumentedTest {
                 .fetchSemanticsNodes()
                 .isNotEmpty()
         }
+        assertEquals(1, loggedPostCount())
+        assertTrue(audioDirectory().listFiles().orEmpty().isEmpty())
 
-        captureEvidence("p7.5b-real-a-trajectory-tablet.png")
+        captureEvidence(
+            InstrumentationRegistry.getArguments().getString("evidenceName")
+                ?: "p7.5c-real-a-trajectory.png",
+        )
+    }
+
+    @Test
+    fun leavingDuringRealRecordingCancelsWithoutUpload() {
+        signInWithPrivateSyntheticAccount()
+        InstrumentationRegistry
+            .getInstrumentation()
+            .uiAutomation
+            .grantRuntimePermission(
+                InstrumentationRegistry.getInstrumentation().targetContext.packageName,
+                Manifest.permission.RECORD_AUDIO,
+            )
+        composeRule.onAllNodes(hasText("康复") and hasClickAction())[0].performClick()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithText("示范已完成").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        val audioDirectory = audioDirectory()
+        audioDirectory.listFiles().orEmpty().forEach(File::delete)
+        clearNetworkLog()
+        composeRule.onNodeWithText("开始录音").performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("录音中，5秒后自动停止").fetchSemanticsNodes().isNotEmpty()
+        }
+        SystemClock.sleep(1_000)
+        composeRule.onAllNodes(hasText("我的") and hasClickAction())[0].performClick()
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            audioDirectory.listFiles().orEmpty().isEmpty()
+        }
+
+        assertTrue(audioDirectory.listFiles().orEmpty().isEmpty())
+        assertEquals(0, loggedPostCount())
+    }
+
+    @Test
+    fun leavingDuringRealUploadCancelsAndCleansLocalAudio() {
+        signInWithPrivateSyntheticAccount()
+        InstrumentationRegistry
+            .getInstrumentation()
+            .uiAutomation
+            .grantRuntimePermission(
+                InstrumentationRegistry.getInstrumentation().targetContext.packageName,
+                Manifest.permission.RECORD_AUDIO,
+            )
+        composeRule.onAllNodes(hasText("康复") and hasClickAction())[0].performClick()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithText("示范已完成").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        val audioDirectory = audioDirectory()
+        audioDirectory.listFiles().orEmpty().forEach(File::delete)
+        clearNetworkLog()
+        composeRule.onNodeWithText("开始录音").performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("录音中，5秒后自动停止").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithText("正在生成发音轨迹").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onAllNodes(hasText("我的") and hasClickAction())[0].performClick()
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            audioDirectory.listFiles().orEmpty().isEmpty() && loggedPostCount() == 1
+        }
+
+        assertTrue(audioDirectory.listFiles().orEmpty().isEmpty())
+        assertEquals(1, loggedPostCount())
     }
 
     private fun signInWithPrivateSyntheticAccount() {
@@ -95,4 +171,25 @@ class RealRehabFlowInstrumentedTest {
                 .compress(Bitmap.CompressFormat.PNG, 100, stream)
         }
     }
+
+    private fun clearNetworkLog() {
+        readShellOutput("logcat -c")
+    }
+
+    private fun loggedPostCount(): Int =
+        readShellOutput("logcat -d -s YuanyinNetwork:D *:S")
+            .lineSequence()
+            .count { it.contains("POST ->") }
+
+    private fun audioDirectory(): File =
+        File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "audio")
+
+    private fun readShellOutput(command: String): String =
+        InstrumentationRegistry
+            .getInstrumentation()
+            .uiAutomation
+            .executeShellCommand(command)
+            .use { descriptor ->
+                ParcelFileDescriptor.AutoCloseInputStream(descriptor).bufferedReader().use { it.readText() }
+            }
 }

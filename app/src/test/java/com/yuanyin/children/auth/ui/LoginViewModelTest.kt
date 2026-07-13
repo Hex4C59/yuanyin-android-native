@@ -64,6 +64,27 @@ class LoginViewModelTest {
     }
 
     @Test
+    fun acceptsBackendSupportedModernMobilePrefixesForSignInAndRegistration() =
+        runTest(dispatcher) {
+            repository.result = AuthResult.InvalidCredentials
+            viewModel.updatePhoneNumber("19900000000")
+            viewModel.updatePassword("abc123")
+            viewModel.signIn()
+            advanceUntilIdle()
+
+            assertEquals(1, repository.callCount)
+            assertEquals(LoginMessage.InvalidCredentials, viewModel.uiState.value.message)
+
+            viewModel.showRegistration()
+            viewModel.updateRegistrationPhoneNumber("16600000000")
+            viewModel.requestRegistrationCode()
+            advanceUntilIdle()
+
+            assertEquals(1, repository.registrationCodeCallCount)
+            assertEquals(RegistrationMessage.CodeReady, viewModel.uiState.value.registration.message)
+        }
+
+    @Test
     fun restoresRememberedCredentialsIntoTheSignedOutForm() =
         runTest(dispatcher) {
             val expected = RememberedCredentials("13800138000", "abc123")

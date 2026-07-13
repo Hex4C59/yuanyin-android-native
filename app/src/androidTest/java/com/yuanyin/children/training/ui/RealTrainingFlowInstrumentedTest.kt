@@ -11,8 +11,10 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
@@ -173,6 +175,32 @@ class RealTrainingFlowInstrumentedTest {
         InstrumentationRegistry.getArguments().getString("evidenceName")?.let(::captureEvidence)
     }
 
+    @Test
+    fun recordsAndCompletesARealNewBreathOneTraining() {
+        recordControlledNewBreathOne()
+        captureEvidence(
+            InstrumentationRegistry.getArguments().getString("evidenceName")
+                ?: "p7.3e-real-new-breath-one-tablet.png",
+        )
+        composeRule.onNodeWithContentDescription("完成呼吸动作训练").performClick()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithContentDescription("完成呼吸动作训练").fetchSemanticsNodes().isEmpty() &&
+                composeRule.onAllNodesWithText("可学习").fetchSemanticsNodes().isNotEmpty()
+        }
+        assertTrue(audioDirectory().listFiles().orEmpty().isEmpty())
+    }
+
+    @Test
+    fun recordsARealNewBreathOneWithoutBackendMutation() {
+        recordControlledNewBreathOne()
+        InstrumentationRegistry.getArguments().getString("evidenceName")?.let(::captureEvidence)
+        composeRule.onNodeWithContentDescription("返回训练阶段").performClick()
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithContentDescription("完成呼吸动作训练").fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.waitUntil(timeoutMillis = 10_000) { audioDirectory().listFiles().orEmpty().isEmpty() }
+    }
+
     private fun signInWithPrivateSyntheticAccount() {
         val arguments = InstrumentationRegistry.getArguments()
         val phone = arguments.getString("privatePhone").orEmpty()
@@ -181,17 +209,53 @@ class RealTrainingFlowInstrumentedTest {
 
         composeRule.waitUntil(timeoutMillis = 10_000) {
             composeRule.onAllNodesWithText("我的课程").fetchSemanticsNodes().isNotEmpty() ||
+                composeRule.onAllNodesWithContentDescription("训练").fetchSemanticsNodes().isNotEmpty() ||
+                composeRule.onAllNodesWithTag("training-course-card-9001").fetchSemanticsNodes().isNotEmpty() ||
                 composeRule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size >= 2
         }
-        if (composeRule.onAllNodesWithText("我的课程").fetchSemanticsNodes().isNotEmpty()) return
+        if (
+            composeRule.onAllNodesWithText("我的课程").fetchSemanticsNodes().isNotEmpty() ||
+            composeRule.onAllNodesWithTag("training-course-card-9001").fetchSemanticsNodes().isNotEmpty()
+        ) {
+            return
+        }
+        if (composeRule.onAllNodesWithContentDescription("训练").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithContentDescription("训练").performClick()
+            return
+        }
         composeRule.onAllNodes(hasSetTextAction())[0].performTextClearance()
         composeRule.onAllNodes(hasSetTextAction())[0].performTextInput(phone)
         composeRule.onAllNodes(hasSetTextAction())[1].performTextClearance()
         composeRule.onAllNodes(hasSetTextAction())[1].performTextInput(password)
         composeRule.onNodeWithText("登录").performClick()
-        composeRule.waitUntil(timeoutMillis = 15_000) {
-            composeRule.onAllNodesWithText("我的课程").fetchSemanticsNodes().isNotEmpty()
-        }
+        val signInErrors =
+            listOf(
+                "请输入正确的手机号码。",
+                "请输入正确的密码。密码应为6-16位数字和字母的组合。",
+                "用户未注册或提供的登录信息不正确。",
+                "网络不可用，请确认设备已连接缘音内网。",
+                "服务器连接超时，请稍后重试。",
+                "服务器返回了无法识别的数据。",
+                "登录失败，请稍后重试。",
+            )
+        val signInSettled =
+            runCatching {
+                composeRule.waitUntil(timeoutMillis = 15_000) {
+                    composeRule.onAllNodesWithContentDescription("训练").fetchSemanticsNodes().isNotEmpty() ||
+                        composeRule.onAllNodesWithTag("training-course-card-9001").fetchSemanticsNodes().isNotEmpty() ||
+                        signInErrors.any { message ->
+                            composeRule.onAllNodesWithText(message).fetchSemanticsNodes().isNotEmpty()
+                        }
+                }
+            }.isSuccess
+        if (!signInSettled) captureEvidence("p7.3e-signin-diagnostic.png")
+        assertTrue("Synthetic sign-in did not reach a terminal UI state", signInSettled)
+        val visibleError =
+            signInErrors.firstOrNull { message ->
+                composeRule.onAllNodesWithText(message).fetchSemanticsNodes().isNotEmpty()
+            }
+        assertTrue("Synthetic sign-in failed: $visibleError", visibleError == null)
+        composeRule.onNodeWithContentDescription("训练").performClick()
     }
 
     private fun openFirstCourseStages(stageTitle: String) {
@@ -336,6 +400,103 @@ class RealTrainingFlowInstrumentedTest {
         }
         SystemClock.sleep(500)
     }
+
+    private fun recordControlledNewBreathOne() {
+        signInWithPrivateSyntheticAccount()
+        InstrumentationRegistry
+            .getInstrumentation()
+            .uiAutomation
+            .grantRuntimePermission(
+                InstrumentationRegistry.getInstrumentation().targetContext.packageName,
+                Manifest.permission.RECORD_AUDIO,
+            )
+        val catalogErrors =
+            listOf(
+                "训练课程数据异常。",
+                "当前网络不可用。",
+                "训练课程加载超时。",
+                "训练课程加载失败。",
+            )
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithTag("training-course-card-9001").fetchSemanticsNodes().isNotEmpty() ||
+                catalogErrors.any { message ->
+                    composeRule.onAllNodesWithText(message).fetchSemanticsNodes().isNotEmpty()
+                }
+        }
+        val visibleCatalogError =
+            catalogErrors.firstOrNull { message ->
+                composeRule.onAllNodesWithText(message).fetchSemanticsNodes().isNotEmpty()
+            }
+        assertTrue("Elder training catalog failed: $visibleCatalogError", visibleCatalogError == null)
+        composeRule.onNodeWithTag("training-course-card-9001").performClick()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithText("可学习").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("training-stage-row-9001").performClick()
+        dismissNewBreathOneHelp()
+
+        composeRule.onNodeWithContentDescription("播放动作指导视频").performClick()
+        composeRule.waitUntil(timeoutMillis = 30_000) {
+            composeRule
+                .onAllNodes(
+                    SemanticsMatcher.expectValue(
+                        SemanticsProperties.StateDescription,
+                        "视频已开始播放",
+                    ),
+                ).fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        composeRule.onNodeWithContentDescription("返回训练阶段").performClick()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithText("可学习").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("training-stage-row-9001").performClick()
+        dismissNewBreathOneHelp()
+
+        val audioDirectory = audioDirectory()
+        audioDirectory.listFiles().orEmpty().forEach(File::delete)
+        val controlledSignal = startControlledDurationSignal()
+        try {
+            composeRule.onNodeWithContentDescription("开始呼吸动作录音").performClick()
+            composeRule.waitUntil(timeoutMillis = 10_000) {
+                composeRule.onAllNodesWithText("录音中，最长10秒").fetchSemanticsNodes().isNotEmpty()
+            }
+            SystemClock.sleep(2_000)
+            composeRule.onNodeWithContentDescription("停止呼吸动作录音").performClick()
+            composeRule.waitUntil(timeoutMillis = 15_000) {
+                composeRule.onAllNodesWithText("录音有效，可播放确认").fetchSemanticsNodes().isNotEmpty()
+            }
+        } finally {
+            controlledSignal.close()
+        }
+        val retainedFiles = audioDirectory.listFiles().orEmpty()
+        assertTrue("Expected one retained WAV, found ${retainedFiles.size}", retainedFiles.size == 1)
+        assertTrue(retainedFiles.single().extension.equals("wav", ignoreCase = true))
+
+        composeRule.onNodeWithContentDescription("播放本地录音").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithContentDescription("停止本地录音").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithContentDescription("播放本地录音").fetchSemanticsNodes().isNotEmpty()
+        }
+        assertTrue(audioDirectory.listFiles().orEmpty().size == 1)
+    }
+
+    private fun dismissNewBreathOneHelp() {
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithText("知道了").fetchSemanticsNodes().isNotEmpty() ||
+                composeRule.onAllNodesWithContentDescription("开始呼吸动作录音").fetchSemanticsNodes().isNotEmpty()
+        }
+        if (composeRule.onAllNodesWithText("知道了").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithText("知道了").performClick()
+        }
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithContentDescription("开始呼吸动作录音").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun audioDirectory() = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "audio")
 
     private fun startControlledBreathSignal(): ControlledSignal =
         startControlledSignal("audio/matrix/strength-loud.wav", looping = true)

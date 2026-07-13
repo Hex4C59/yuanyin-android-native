@@ -266,6 +266,43 @@ class TrainingRepositoryTest {
         }
 
     @Test
+    fun `new breath one completion sends one final empty voice record and rejects other templates`() =
+        runTest {
+            val api = FakeTrainingApi()
+            val repository = DefaultTrainingRepository(api)
+            val stage = newBreathOneStage()
+            val catalog = TrainingStageCatalog(TURN, listOf(stage))
+
+            assertEquals(
+                TrainingCompletionResult.InvalidRequest,
+                repository.completeNewBreathOneTraining(
+                    "1001",
+                    course(),
+                    catalog,
+                    durationStage(),
+                    newBreathOneQuestion(),
+                ),
+            )
+            assertEquals(0, api.recordCalls)
+
+            assertEquals(
+                TrainingCompletionResult.Success,
+                repository.completeNewBreathOneTraining(
+                    "1001",
+                    course(),
+                    catalog,
+                    stage,
+                    newBreathOneQuestion(),
+                ),
+            )
+            assertEquals(1, api.recordCalls)
+            assertEquals(9001, api.recordPartId)
+            assertEquals("", api.recordVoiceUrl)
+            assertEquals(TURN, api.recordTurn)
+            assertEquals(2, api.recordStatus)
+        }
+
+    @Test
     fun `auditory identification completion uses the same frozen final record contract`() =
         runTest {
             val api = FakeTrainingApi()
@@ -477,6 +514,36 @@ class TrainingRepositoryTest {
                     successAudioUrl = "http://10.10.16.135/success.mp3",
                     failedAudioUrl = "",
                     guideAudioUrl = "http://10.10.16.135/a-5.mp3",
+                ),
+        )
+
+    private fun newBreathOneStage() =
+        TrainingStage(
+            id = 9001,
+            title = "呼吸训练",
+            learnedTimes = 0,
+            isUnlocked = true,
+            totalParts = 1,
+            template = StageTemplate.NewBreathOneTraining,
+            lastCompletedAt = "",
+        )
+
+    private fun newBreathOneQuestion() =
+        TrainingQuestion(
+            partId = 9001,
+            page = 1,
+            totalPages = 1,
+            template = StageTemplate.NewBreathOneTraining,
+            content =
+                TrainingQuestionContent.Guided(
+                    title = "点击图片，根据视频指导开始动作",
+                    instruction = "全身放松，一手放腹",
+                    imageUrl = "",
+                    posterUrl = "http://10.10.16.135/poster.png",
+                    animationUrl = "http://10.10.16.135/guide.mp4",
+                    exampleAudioUrl = "",
+                    successAudioUrl = "http://10.10.16.135/success.mp3",
+                    failedAudioUrl = "http://10.10.16.135/failed.mp3",
                 ),
         )
 

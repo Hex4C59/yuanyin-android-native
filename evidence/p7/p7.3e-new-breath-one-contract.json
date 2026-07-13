@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "capturedAt": "2026-07-14",
+  "scope": "P7.3e NewBreathOne_training sanitized contract",
+  "widgetSources": [
+    {
+      "path": "html/training/templates/NewBreathOne_training/frm.html",
+      "sha256": "7E5A392A0CA91A5FECB5035C2141283641D759E0E96BD3F3EE2FAF74CAA8D28F"
+    },
+    {
+      "path": "html/training/templates/NewBreathOne_training/win.html",
+      "sha256": "3F17712AA1316DB942191F225091F8E23498E4ED947D111571C45BB5E766E873"
+    },
+    {
+      "path": "html/training/templates/NewBreathOne_training/help.html",
+      "sha256": "2632A9FFC45A48C069ACBFBAF954B01D08970FBC7C50AA5E2E6D1E897969F61B"
+    }
+  ],
+  "deployedResource": {
+    "courseId": 9001,
+    "templateId": 9001,
+    "stageId": 9001,
+    "stageName": "呼吸训练",
+    "stageTemplate": "NewBreathOne_training",
+    "partsTotal": 1,
+    "partId": 9001,
+    "title": "点击图片，根据视频指导开始动作",
+    "instruction": "全身放松，一手放腹；吸气时，自然地向外扩展腹部，手部随动；呼气式，自然地收缩腹部，手部随动",
+    "posterUrl": "http://10.10.16.135:5000/lansys/local-media/course/elder/breathing/smooth_breathing_one_hand.png",
+    "posterContentType": "image/png",
+    "posterBytes": 104134,
+    "guideVideoUrl": "http://10.10.16.135:5000/lansys/local-media/course/elder/breathing/smooth_breathing_one_hand_subtitle.mp4",
+    "guideVideoContentType": "video/mp4",
+    "guideVideoBytes": 41468020,
+    "guideVideoCodec": "h264",
+    "guideVideoAudioCodec": "aac",
+    "guideVideoWidth": 1920,
+    "guideVideoHeight": 1080,
+    "guideVideoDurationSeconds": 92.533333,
+    "successAudioUrl": "http://10.10.16.135:5000/lansys/local-media/assets/common/audio/training_feedback_success.mp3",
+    "failedAudioUrl": "http://10.10.16.135:5000/lansys/local-media/assets/common/audio/training_feedback_failed.mp3"
+  },
+  "behavior": {
+    "promptAudioRequired": false,
+    "guideVideoUserInitiated": true,
+    "recordingMaxMillis": 10000,
+    "captureFormat": "PCM_S16LE_16000_MONO",
+    "legacySilenceOperation": "isSilence",
+    "localPlaybackOnly": true,
+    "voiceUpload": false,
+    "completionVoiceUrl": "",
+    "completionStatus": 2
+  },
+  "approvedDefectCorrections": {
+    "help": "Use NewBreathOne help content instead of the legacy Syllable_pronunciation path typo",
+    "playbackContainer": "Use a real RIFF WAV instead of MP3 bytes named test.wav",
+    "silenceGate": "Do not expose completed local playback when silence or analysis failure is reported"
+  },
+  "accountConstraint": {
+    "mode": "elder",
+    "requiresDedicatedSyntheticAccount": true,
+    "credentialsPath": "evidence/private/p7.3e-elder-account/credentials.json"
+  },
+  "deploymentActivation": {
+    "syntheticUserId": 348,
+    "courseId": 9001,
+    "orderRetained": true,
+    "before": {
+      "templateUserType": "elder_legacy",
+      "stageTemplateId": 9000
+    },
+    "after": {
+      "templateUserType": "elder",
+      "stageTemplateId": 9001
+    },
+    "unchangedLegacyCourses": "9002-9009",
+    "mappingConstraint": "Do not infer that later legacy course, stage, and template IDs are equal; freeze each deployed mapping before activation."
+  },
+  "verification": {
+    "debugGateTasks": 99,
+    "qualityGateTasks": 175,
+    "unitTestsPerVariant": 185,
+    "tabletConnectedTests": 82,
+    "tabletConnectedSkippedPrivateTests": 16,
+    "tabletConnectedFailures": 0,
+    "realDeviceFlows": [
+      {
+        "deviceClass": "Android 12 tablet",
+        "flow": "catalog, guide first frame, real microphone, silence analysis, local WAV playback, completion",
+        "screenshot": "evidence/p7/p7.3e-real-new-breath-one-tablet.png",
+        "screenshotSha256": "028BDB756A13583B4FB8DE1C82B08CF10D0AF5D1AECD60EB7175040250E01F"
+      },
+      {
+        "deviceClass": "Android 16 phone",
+        "flow": "catalog, guide first frame, real microphone, silence analysis, local WAV playback, leave and cleanup",
+        "screenshot": "evidence/p7/p7.3e-real-new-breath-one-phone.png",
+        "screenshotSha256": "B4882269B2CD96D8980F5A2D28A61619280D4434A57F69492ED4785E0AA92314"
+      }
+    ],
+    "backendSideEffect": {
+      "trainingRowsCreated": 1,
+      "stageRowsCreated": 1,
+      "voiceLength": 0,
+      "status": 2,
+      "trainingRowsAfterRollback": 0,
+      "stageRowsAfterRollback": 0
+    }
+  },
+  "nodeStatus": {
+    "softwareAndCurrentDevices": "VERIFIED",
+    "roadmapStatus": "IN_PROGRESS",
+    "deferredBy": "ADR-056",
+    "missingExternalGates": [
+      "subjective listening",
+      "wired, USB-C, and Bluetooth headset routing",
+      "real incoming call interruption",
+      "Android 12 phone"
+    ]
+  },
+  "privacy": {
+    "containsCredentials": false,
+    "containsSessionCookie": false,
+    "containsUserRecording": false
+  }
+}

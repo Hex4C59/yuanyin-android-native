@@ -545,6 +545,109 @@ class TrainingViewModelTest {
             assertEquals(TrainingQuestionUiState(), viewModel.questionState.value)
         }
 
+    @Test
+    fun `new breath one records ten seconds detects voice and replays retained wav locally`() =
+        runTest(dispatcher) {
+            openNewBreathOneQuestion()
+
+            assertEquals(true, viewModel.questionState.value.practice.isPromptCompleted)
+            assertEquals(emptyList<AudioSource>(), playback.played)
+            viewModel.startPracticeRecording()
+            advanceUntilIdle()
+            assertEquals(10_000L, capture.lastConfiguration?.maxDurationMillis)
+
+            viewModel.stopPracticeRecording()
+            advanceUntilIdle()
+
+            assertEquals(listOf(fileStore.rawFile), wavPreparer.recordings.map { it.file })
+            assertEquals(listOf(fileStore.wavFile), voiceAnalyzer.silenceFiles)
+            assertEquals(listOf("training-recording"), fileStore.deletedIds)
+            assertEquals(true, viewModel.questionState.value.practice.hasRecorded)
+            assertEquals(false, viewModel.questionState.value.practice.isAnalyzing)
+
+            viewModel.togglePracticeRecordingPlayback()
+            advanceUntilIdle()
+            assertEquals(AudioSource.Local(fileStore.wavFile), playback.played.single())
+            assertEquals(true, viewModel.questionState.value.practice.isRecordingPlaybackPlaying)
+            playback.complete()
+            advanceUntilIdle()
+            assertEquals(false, viewModel.questionState.value.practice.isRecordingPlaybackPlaying)
+
+            viewModel.startPracticeRecording()
+            advanceUntilIdle()
+            assertEquals(listOf("training-recording", "training-analysis"), fileStore.deletedIds)
+            assertEquals(false, viewModel.questionState.value.practice.hasRecorded)
+        }
+
+    @Test
+    fun `new breath one silence and analysis failure delete all files and require retry`() =
+        runTest(dispatcher) {
+            openNewBreathOneQuestion()
+            voiceAnalyzer.silenceResult =
+                VoiceAnalysisResult.Success(SilenceDetection(0, false, 0f, 0f))
+            viewModel.startPracticeRecording()
+            advanceUntilIdle()
+            viewModel.stopPracticeRecording()
+            advanceUntilIdle()
+
+            assertEquals(false, viewModel.questionState.value.practice.hasRecorded)
+            assertEquals(TrainingPracticeMessage.SilenceDetected, viewModel.questionState.value.practice.message)
+            assertEquals(listOf("training-recording", "training-analysis"), fileStore.deletedIds)
+
+            voiceAnalyzer.silenceResult = VoiceAnalysisResult.Failure(VoiceAnalysisError.NativeFailure)
+            viewModel.startPracticeRecording()
+            advanceUntilIdle()
+            viewModel.stopPracticeRecording()
+            advanceUntilIdle()
+
+            assertEquals(false, viewModel.questionState.value.practice.hasRecorded)
+            assertEquals(TrainingPracticeMessage.AnalysisFailed, viewModel.questionState.value.practice.message)
+        }
+
+    @Test
+    fun `leaving new breath one during silence analysis cancels work and deletes private files`() =
+        runTest(dispatcher) {
+            openNewBreathOneQuestion()
+            voiceAnalyzer.silenceWaitForever = true
+            viewModel.startPracticeRecording()
+            advanceUntilIdle()
+            viewModel.stopPracticeRecording()
+            runCurrent()
+            assertEquals(true, viewModel.questionState.value.practice.isAnalyzing)
+
+            viewModel.clearQuestion()
+            advanceUntilIdle()
+
+            assertEquals(listOf("training-recording", "training-analysis"), fileStore.deletedIds)
+            assertEquals(TrainingQuestionUiState(), viewModel.questionState.value)
+        }
+
+    @Test
+    fun `new breath one completion is single flight and refreshes stages`() =
+        runTest(dispatcher) {
+            openNewBreathOneQuestion()
+            viewModel.completePracticeTraining("1001")
+            advanceUntilIdle()
+            assertEquals(0, repository.newBreathOneCompletionCalls)
+
+            voiceAnalyzer.silenceResult =
+                VoiceAnalysisResult.Success(SilenceDetection(1, true, 0.1f, 0.2f))
+            viewModel.startPracticeRecording()
+            advanceUntilIdle()
+            viewModel.stopPracticeRecording()
+            advanceUntilIdle()
+            repository.completionResult = TrainingCompletionResult.Success
+
+            viewModel.completePracticeTraining("1001")
+            viewModel.completePracticeTraining("1001")
+            advanceUntilIdle()
+
+            assertEquals(1, repository.newBreathOneCompletionCalls)
+            assertEquals(2, repository.stageCalls)
+            assertEquals(listOf("training-recording", "training-analysis"), fileStore.deletedIds)
+            assertEquals(TrainingQuestionUiState(), viewModel.questionState.value)
+        }
+
     private suspend fun TestScope.openDurationQuestion() {
         repository.stageResult = TrainingStageListResult.Success(DURATION_CATALOG)
         viewModel.loadStages("1001", COURSE)
@@ -553,6 +656,15 @@ class TrainingViewModelTest {
         viewModel.openStage("1001", DURATION_STAGE)
         advanceUntilIdle()
         playback.complete()
+        advanceUntilIdle()
+    }
+
+    private suspend fun TestScope.openNewBreathOneQuestion() {
+        repository.stageResult = TrainingStageListResult.Success(NEW_BREATH_ONE_CATALOG)
+        viewModel.loadStages("1001", COURSE)
+        advanceUntilIdle()
+        repository.questionResult = newBreathOneQuestion()
+        viewModel.openStage("1001", NEW_BREATH_ONE_STAGE)
         advanceUntilIdle()
     }
 
@@ -574,6 +686,27 @@ class TrainingViewModelTest {
                         successAudioUrl = "http://10.10.16.135/success.mp3",
                         failedAudioUrl = "",
                         guideAudioUrl = DURATION_GUIDE,
+                    ),
+            ),
+        )
+
+    private fun newBreathOneQuestion() =
+        TrainingQuestionResult.Success(
+            TrainingQuestion(
+                partId = 9001,
+                page = 1,
+                totalPages = 1,
+                template = StageTemplate.NewBreathOneTraining,
+                content =
+                    TrainingQuestionContent.Guided(
+                        title = "点击图片，根据视频指导开始动作",
+                        instruction = "全身放松，一手放腹",
+                        imageUrl = "",
+                        posterUrl = "http://10.10.16.135/poster.png",
+                        animationUrl = "http://10.10.16.135/guide.mp4",
+                        exampleAudioUrl = "",
+                        successAudioUrl = "http://10.10.16.135/success.mp3",
+                        failedAudioUrl = "http://10.10.16.135/failed.mp3",
                     ),
             ),
         )
@@ -737,6 +870,21 @@ class TrainingViewModelTest {
                 turn = "123e4567-e89b-12d3-a456-426614174000",
                 stages = listOf(DURATION_STAGE),
             )
+        val NEW_BREATH_ONE_STAGE =
+            TrainingStage(
+                id = 9001,
+                title = "呼吸训练",
+                learnedTimes = 0,
+                isUnlocked = true,
+                totalParts = 1,
+                template = StageTemplate.NewBreathOneTraining,
+                lastCompletedAt = "",
+            )
+        val NEW_BREATH_ONE_CATALOG =
+            TrainingStageCatalog(
+                turn = "123e4567-e89b-12d3-a456-426614174000",
+                stages = listOf(NEW_BREATH_ONE_STAGE),
+            )
         const val PROMPT_AUDIO = "http://10.10.16.135/prompt.mp3"
         const val SUCCESS_AUDIO = "http://10.10.16.135/success.mp3"
         const val FAILED_AUDIO = "http://10.10.16.135/failed.mp3"
@@ -760,6 +908,7 @@ private class FakeTrainingRepository : TrainingRepository {
     var completionCalls = 0
     var breathCompletionCalls = 0
     var durationCompletionCalls = 0
+    var newBreathOneCompletionCalls = 0
 
     override suspend fun getOwnedCourses(
         userId: String,
@@ -817,6 +966,17 @@ private class FakeTrainingRepository : TrainingRepository {
         finalQuestion: TrainingQuestion,
     ): TrainingCompletionResult {
         durationCompletionCalls += 1
+        return completionResult
+    }
+
+    override suspend fun completeNewBreathOneTraining(
+        userId: String,
+        course: TrainingCourse,
+        catalog: TrainingStageCatalog,
+        stage: TrainingStage,
+        finalQuestion: TrainingQuestion,
+    ): TrainingCompletionResult {
+        newBreathOneCompletionCalls += 1
         return completionResult
     }
 }
@@ -931,9 +1091,13 @@ private class FakeTrainingWavPreparer(
 
 private class FakeTrainingVoiceAnalyzer : VoiceAnalyzer {
     val durationFiles = mutableListOf<AudioFile>()
+    val silenceFiles = mutableListOf<AudioFile>()
     var durationResult: VoiceAnalysisResult<VoiceDurationSeconds> =
         VoiceAnalysisResult.Success(VoiceDurationSeconds(1.75))
+    var silenceResult: VoiceAnalysisResult<SilenceDetection> =
+        VoiceAnalysisResult.Success(SilenceDetection(1, true, 0.1f, 0.2f))
     var waitForever = false
+    var silenceWaitForever = false
 
     override suspend fun detectDuration(wav: AudioFile): VoiceAnalysisResult<VoiceDurationSeconds> {
         durationFiles += wav
@@ -941,8 +1105,11 @@ private class FakeTrainingVoiceAnalyzer : VoiceAnalyzer {
         return durationResult
     }
 
-    override suspend fun detectSilence(wav: AudioFile): VoiceAnalysisResult<SilenceDetection> =
-        VoiceAnalysisResult.Failure(VoiceAnalysisError.NativeFailure)
+    override suspend fun detectSilence(wav: AudioFile): VoiceAnalysisResult<SilenceDetection> {
+        silenceFiles += wav
+        if (silenceWaitForever) awaitCancellation()
+        return silenceResult
+    }
 
     override suspend fun detectPitch(wav: AudioFile): VoiceAnalysisResult<VoicePitchHz> =
         VoiceAnalysisResult.Failure(VoiceAnalysisError.NativeFailure)

@@ -67,6 +67,14 @@ interface TrainingRepository {
         stage: TrainingStage,
         finalQuestion: TrainingQuestion,
     ): TrainingCompletionResult
+
+    suspend fun completeNewBreathOneTraining(
+        userId: String,
+        course: TrainingCourse,
+        catalog: TrainingStageCatalog,
+        stage: TrainingStage,
+        finalQuestion: TrainingQuestion,
+    ): TrainingCompletionResult
 }
 
 sealed interface TrainingCourseListResult {
@@ -207,6 +215,19 @@ class DefaultTrainingRepository(
         finalQuestion: TrainingQuestion,
     ): TrainingCompletionResult {
         if (stage.template != StageTemplate.DurationTraining) return TrainingCompletionResult.InvalidRequest
+        return completeWithoutVoice(userId, course, catalog, stage, finalQuestion)
+    }
+
+    override suspend fun completeNewBreathOneTraining(
+        userId: String,
+        course: TrainingCourse,
+        catalog: TrainingStageCatalog,
+        stage: TrainingStage,
+        finalQuestion: TrainingQuestion,
+    ): TrainingCompletionResult {
+        if (stage.template != StageTemplate.NewBreathOneTraining) {
+            return TrainingCompletionResult.InvalidRequest
+        }
         return completeWithoutVoice(userId, course, catalog, stage, finalQuestion)
     }
 

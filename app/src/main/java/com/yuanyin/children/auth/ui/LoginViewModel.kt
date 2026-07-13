@@ -376,7 +376,7 @@ class LoginViewModel(
         withContext(ioDispatcher) { rememberedCredentialsStorage.read() }
 
     companion object {
-        private val PHONE_PATTERN = Regex("^((13[0-9])|(14[57])|(15([0-3]|[5-9]))|(17[013678])|(18[0-9]))\\d{8}$")
+        private val PHONE_PATTERN = Regex("^1[3-9]\\d{9}$")
         private val PASSWORD_PATTERN = Regex("^(?![0-9]+$)(?![a-zA-Z]+$)[0-9A-Za-z]{6,16}$")
         private val VERIFICATION_CODE_PATTERN = Regex("^[0-9]{6}$")
 

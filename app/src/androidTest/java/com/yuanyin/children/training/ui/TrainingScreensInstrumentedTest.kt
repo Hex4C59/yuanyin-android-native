@@ -529,6 +529,124 @@ class TrainingScreensInstrumentedTest {
     }
 
     @Test
+    fun newBreathOneUsesManualGuideVideoSilenceGateAndLocalPlaybackControls() {
+        InstrumentationRegistry
+            .getInstrumentation()
+            .uiAutomation
+            .grantRuntimePermission(
+                InstrumentationRegistry.getInstrumentation().targetContext.packageName,
+                Manifest.permission.RECORD_AUDIO,
+            )
+        val course = trainingCourse()
+        val stage =
+            TrainingStage(
+                id = 9001,
+                title = "呼吸训练",
+                learnedTimes = 0,
+                isUnlocked = true,
+                totalParts = 1,
+                template = StageTemplate.NewBreathOneTraining,
+                lastCompletedAt = "",
+            )
+        val practice = mutableStateOf(TrainingPracticeUiState(isPromptCompleted = true))
+        var recordClicks = 0
+        var stopClicks = 0
+        var playbackClicks = 0
+        var completionClicks = 0
+        composeRule.activity.setContent {
+            CompositionLocalProvider(LocalAuthenticatedMediaHttpClient provides OkHttpClient()) {
+                YuanyinTheme {
+                    TrainingCatalogScreen(
+                        courseState = TrainingCourseUiState(hasLoaded = true, courses = listOf(course)),
+                        stageState =
+                            TrainingStageUiState(
+                                course = course,
+                                catalog = TrainingStageCatalog("f9499c90-038f-4ee3-8567-407393234006", listOf(stage)),
+                            ),
+                        questionState =
+                            TrainingQuestionUiState(
+                                course = course,
+                                stage = stage,
+                                requestedPage = 1,
+                                question =
+                                    TrainingQuestion(
+                                        partId = 9001,
+                                        page = 1,
+                                        totalPages = 1,
+                                        template = StageTemplate.NewBreathOneTraining,
+                                        content =
+                                            TrainingQuestionContent.Guided(
+                                                title = "点击图片，根据视频指导开始动作",
+                                                instruction = "全身放松，一手放腹",
+                                                imageUrl = "",
+                                                posterUrl = "http://10.10.16.135/poster.png",
+                                                animationUrl = "http://10.10.16.135/guide.mp4",
+                                                exampleAudioUrl = "",
+                                                successAudioUrl = "http://10.10.16.135/success.mp3",
+                                                failedAudioUrl = "http://10.10.16.135/failed.mp3",
+                                            ),
+                                    ),
+                                practice = practice.value,
+                            ),
+                        expanded = true,
+                        onCoursesVisible = {},
+                        onCourseClick = {},
+                        onCourseBack = {},
+                        onCourseRetry = {},
+                        onStageRetry = {},
+                        onStartPracticeRecording = {
+                            recordClicks += 1
+                            practice.value = practice.value.copy(isRecording = true)
+                        },
+                        onStopPracticeRecording = {
+                            stopClicks += 1
+                            practice.value = practice.value.copy(isRecording = false, isAnalyzing = true)
+                        },
+                        onTogglePracticeRecordingPlayback = {
+                            playbackClicks += 1
+                            practice.value =
+                                practice.value.copy(
+                                    isRecordingPlaybackPlaying =
+                                        !practice.value.isRecordingPlaybackPlaying,
+                                )
+                        },
+                        onCompletePracticeTraining = { completionClicks += 1 },
+                    )
+                }
+            }
+        }
+
+        composeRule
+            .onNodeWithText("录音结束后会先检测有效声音", substring = true)
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("知道了").performClick()
+        composeRule.onNodeWithContentDescription("播放呼吸提示音").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("播放动作指导视频").assertIsDisplayed().performClick()
+        composeRule.onNodeWithContentDescription("呼吸动作指导视频").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("完成呼吸动作训练").assertIsNotEnabled()
+        composeRule.onNodeWithContentDescription("开始呼吸动作录音").assertIsEnabled().performClick()
+        assertEquals(1, recordClicks)
+        composeRule.onNodeWithText("录音中，最长10秒").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("停止呼吸动作录音").performClick()
+        assertEquals(1, stopClicks)
+        composeRule.onNodeWithText("正在检测有效声音...").assertIsDisplayed()
+
+        composeRule.runOnIdle {
+            practice.value =
+                practice.value.copy(
+                    isAnalyzing = false,
+                    hasRecorded = true,
+                )
+        }
+        composeRule.onNodeWithText("录音有效，可播放确认").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("播放本地录音").assertIsEnabled().performClick()
+        assertEquals(1, playbackClicks)
+        composeRule.onNodeWithContentDescription("停止本地录音").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("完成呼吸动作训练").assertIsEnabled().performClick()
+        assertEquals(1, completionClicks)
+    }
+
+    @Test
     fun auditoryDiscriminationPreservesHelpPlaybackAndCompletionControls() {
         val course = trainingCourse()
         val stage =

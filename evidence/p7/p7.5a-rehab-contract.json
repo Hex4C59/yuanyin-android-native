@@ -1,0 +1,115 @@
+{
+  "task": "P7.5a",
+  "date": "2026-07-13",
+  "status": "VERIFIED",
+  "sources": [
+    "current Widget html/shell/tabs/rehab_frm.html and script/rehab_vowel_training.js",
+    "remote Java docs/api-reference.md",
+    "remote AiProxyController, AiProxyService, and their tests",
+    "deployed Java and AI services at 10.10.16.135"
+  ],
+  "request": {
+    "method": "POST",
+    "path": "/lansys/ai/render/audio",
+    "authentication": "JSESSIONID cookie required",
+    "contentType": "multipart/form-data",
+    "parts": {
+      "file": "RIFF WAV, 16000 Hz, mono, signed 16-bit little-endian PCM, .wav filename",
+      "vowel": [
+        "a",
+        "o",
+        "e",
+        "i",
+        "u",
+        "v"
+      ],
+      "outputFormat": "mp4"
+    },
+    "clientTimeoutSeconds": 180,
+    "automaticRetry": false
+  },
+  "referenceMedia": {
+    "urlPattern": "http://10.10.16.135:5000/lansys/local-media/ai/reference_video_by_vowel/current_reference/{vowel}/{file}",
+    "videoCodec": "h264",
+    "audioCodec": "aac",
+    "audioSampleRateHz": 44100,
+    "audioChannels": 2,
+    "entries": [
+      {
+        "vowel": "a",
+        "file": "speaker00012_M_s1_stn00004_profile_trajectory_with_audio.mp4",
+        "bytes": 83319,
+        "sha256": "fb09438cebf816985b55cf74d6f3324c7e267003475f2d2d8b524faf1fbd4323"
+      },
+      {
+        "vowel": "o",
+        "file": "speaker00012_M_s1_stn00005_profile_trajectory_with_audio.mp4",
+        "bytes": 71094,
+        "sha256": "6baf974219cc9727ae0618df66ca264d30a752071e2ca46093d955a8c475c894"
+      },
+      {
+        "vowel": "e",
+        "file": "speaker00012_M_s1_stn00006_profile_trajectory_with_audio.mp4",
+        "bytes": 78812,
+        "sha256": "d6894ba3cb9df4e4aa571e5979f0fb68ab5d6f031784cbe9d99676210d45ac97"
+      },
+      {
+        "vowel": "i",
+        "file": "speaker00020_F_s1_stn00019_profile_trajectory_with_audio.mp4",
+        "bytes": 88609,
+        "sha256": "02b4f91c9979a39c5282f5eda731841ae8fd890e4aa55fccd86247f0c997a19d"
+      },
+      {
+        "vowel": "u",
+        "file": "speaker00014_M_s1_stn00014_profile_trajectory_with_audio.mp4",
+        "bytes": 69694,
+        "sha256": "746e64ed506c48fbd8d62b26aad34c8b3fbd18804c83cab8a45051e5e3f40c75"
+      },
+      {
+        "vowel": "v",
+        "file": "speaker00014_M_s1_stn00015_profile_trajectory_with_audio.mp4",
+        "bytes": 72945,
+        "sha256": "bd1a7232987713e866c2a6319d8b0677e51cfde708cc3b0eafa88da3aec572ea"
+      }
+    ]
+  },
+  "deployedProbe": {
+    "input": "non-user reference vowel a, RIFF PCM WAV, 16000 Hz, mono, 2.718063 seconds",
+    "elapsedSeconds": 48.3,
+    "success": true,
+    "status": "success",
+    "message": "trajectory generated",
+    "outputFormat": "mp4",
+    "acceptedVideoFields": [
+      "profile_trajectory_video_url",
+      "output_url"
+    ],
+    "videoUrlPattern": "http://10.10.16.135:5000/ai-service/runtime/outputs/point/{job}/profile_trajectory.mp4",
+    "videoHttpStatus": 200,
+    "videoContentType": "video/mp4",
+    "videoBytes": 102842,
+    "errorCases": [
+      {
+        "case": "missing session",
+        "httpStatus": 401
+      },
+      {
+        "case": "unsupported vowel",
+        "httpStatus": 502,
+        "error": "err_vowel_unsupported"
+      },
+      {
+        "case": "unsupported output format",
+        "httpStatus": 400,
+        "error": "err_output_format_unsupported"
+      }
+    ]
+  },
+  "security": {
+    "allowedMediaOrigin": "http://10.10.16.135:5000",
+    "resultPathPrefix": "/ai-service/",
+    "clientSecretRequired": false,
+    "externalMediaAccepted": false,
+    "credentialsOrSessionStoredInEvidence": false
+  }
+}

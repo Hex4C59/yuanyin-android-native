@@ -90,6 +90,8 @@ P2.1 使用当前Widget的 `POST user/passSignIn` 契约，表单字段为 `uid`
 
 2026-07-13 P3.11将个人中心改为全尺寸账户仪表盘：388dp/720dp约束下资料摘要、2×2入口和退出登录纵向排列，960dp及华为物理横屏下使用312dp资料侧栏和弹性入口区。华为Android 12平板完整68项仪器测试0失败、6项缺私有参数用例按设计跳过；华为和Galaxy S23分别以私有合成账号执行真实只读页面测试1项并通过，登录提交前精确确认手机号语义值且确认密码掩码长度。`qualityGate`175任务通过。手机/平板证据SHA-256分别为`CA74AD50650CAE2FBCD37E6690CC16F7088397260717208418CBE5076DDA4289`和`6E72553C7A7AC9C566EBE39205E443E53BC162D7BA2B9B7E418B01BA4C601002`。
 
+2026-07-13 P7.5a通过远程Java权威文档、`AiProxyController/AiProxyService`源码与部署探针冻结康复契约。六个参考MP4在`10.10.16.135:5000/lansys/local-media/ai/reference_video_by_vowel/current_reference`均HTTP 200，编码为H.264视频加AAC 44.1 kHz双声道音频且哈希锁定。使用Git忽略的非用户参考`a`元音RIFF WAV与合成JSESSIONID调用`POST /lansys/ai/render/audio`，48.3秒返回可访问`/ai-service/.../profile_trajectory.mp4`；匿名401、无效元音502/`err_vowel_unsupported`、无效格式400/`err_output_format_unsupported`。完整脱敏证据见`evidence/p7/p7.5a-rehab-contract.json`，未修改远程脏工作区或部署。
+
 P3.4性能数据仅作为Debug模拟器后续回归基线：手机AVD强制 `-gpu host` 后使用NVIDIA OpenGL ES翻译器，5次含Keystore会话校验的冷启动WaitTime为1814、1433、1426、1407、1459ms，平均1507.8ms；缓存稳定后7次1秒ADB课程列表滑动共533帧，jank 16帧/3.00%，50/90/95/99分位17/18/19/26ms，Missed Vsync 0。SwiftShader下31.85% jank的结果已判定为无效环境噪声，不作为应用基线；模拟器结果不替代P8真机性能验收。
 
 2026-07-12 P4.2a在 `yuanyin_phone_api35` 执行21个Compose仪器测试、0失败。真实合成账号通过原生页面更新昵称、性别和言语障碍类型，Repository在每次POST成功后GET回读服务端最终状态；验收后已恢复合成资料基线。公开截图位于 `evidence/p4/p4.2a-*.png`，私有凭据和设备层级继续只保存在 `evidence/private/`。

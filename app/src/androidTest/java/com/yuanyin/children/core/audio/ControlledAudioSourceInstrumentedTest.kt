@@ -18,7 +18,7 @@ class ControlledAudioSourceInstrumentedTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         assumeTrue(
             "Controlled external audio source was not explicitly enabled",
-            instrumentation.arguments.getString("enableControlledAudioSource") == "true",
+            InstrumentationRegistry.getArguments().getString("enableControlledAudioSource") == "true",
         )
         val context = instrumentation.targetContext
         val audioManager = context.getSystemService(AudioManager::class.java)

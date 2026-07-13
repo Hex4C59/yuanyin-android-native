@@ -7,10 +7,10 @@
 | 启动 | onboarding -> login | 原生启动与会话分流 | VERIFIED | 无会话进入登录；有密文会话先经真实 `GET /user/{id}` 校验再进入主壳；进程强停恢复已通过 |
 | 登录 | 密码/短信/微信/记住密码 | 账号密码认证、注册入口和Keystore密文记住密码 | VERIFIED | P2.1-P2.4密码登录与注册已通过；P2.5仅在成功登录后按用户选择以独立Keystore密文保存，启动/退出恢复、取消、失败不覆盖和损坏清理均通过；短信登录和微信不在当前范围；`evidence/p2/p2.5-remember-password-tablet.png` |
 | 用户注册 | 手机号、短信验证码、密码、角色、协议 | 内网固定开发码注册 | VERIFIED | P2.4按Widget页面迁移并原样复用完整协议；真实后端完成获取码、123456验证、child账号创建、密码登录、资料与头像补全及回读；不引入短信SDK、权限或供应商凭据；`evidence/p2/p2.4-registration-tablet.png` |
-| 主壳 | 训练/康复/课程/资讯/我的 | 固定底部主导航与自适应内容区 | VERIFIED | P3.8按用户确认让Compact/Medium/Expanded统一使用五入口底部栏；课程/资讯及训练目录仍按窗口尺寸保持单栏或列表-详情双栏。华为平板横竖屏、388dp/1150dp窗口和真实登录训练/阶段页面通过；`evidence/p3/p3.8-navigation-bottom-tablet.png`。 |
+| 主壳 | 训练/康复/课程/资讯/我的 | 固定底部主导航与自适应内容区 | VERIFIED | P3.8按用户确认让Compact/Medium/Expanded统一使用五入口底部栏；课程/资讯宽屏可保留列表-详情双栏，训练目录首次全宽显示课程，选择后切换为全宽课程内容。华为平板横竖屏、388dp/1150dp窗口和真实训练页面通过；`evidence/p3/p3.8-navigation-bottom-tablet.png`、`evidence/p3/p3.10-training-content-tablet.png`。 |
 | 版本模式 | `child`/儿童版、`elder`/老人版 | 会话用户类型单一状态源驱动 | VERIFIED | 真实合成child账号登录与强停恢复均显示儿童版；旧会话可从受保护用户响应补齐模式；拒绝adult/old等无效值；Widget无可见切换入口，原生不新增切换 |
 | 课程 | 列表/详情/购买 | 课程列表与详情 | VERIFIED | 真实child账号加载56门课程、内网封面和详情成功；Compact保持全屏详情。Expanded首次0详情请求并全宽浏览，点击后精确单次请求并分栏，可替换/关闭，刷新和保存选择契约通过；只读展示价格，不迁移购买或支付；`evidence/p3/p3.6-course-list-tablet.png`。 |
-| 训练课程与题目 | 已购课程、阶段、11类题目、翻页和训练执行 | 原生结构化训练浏览与执行 | IN_PROGRESS | P7.2a/P7.2b已验证课程、阶段、11模板解析、内网媒体、翻页/重试/返回恢复；P7.3a听觉分辨已验证真实示范音、帮助与兼容完成记录；P7.3b听觉辨识已验证题干后解锁、对错反馈、答错自动重播、共享会话视频首帧及相同最终记录契约。两项数据库副作用均已回滚，证据见`evidence/p7/p7.3a-real-auditory-tablet.png`和`evidence/p7/p7.3b-real-identification-tablet.png`。录音、分析、安全上传和其余模板留P7.2c/P7.3。 |
+| 训练课程与题目 | 已购课程、阶段、11类题目、翻页和训练执行 | 原生结构化训练浏览与执行 | IN_PROGRESS | P3.9验证宽屏首次只显示全宽课程列表，P3.10按后续用户确认把选中后的主从阶段改为全宽课程内容并保留返回列表入口；证据见`evidence/p3/p3.9-training-courses-tablet.png`、`evidence/p3/p3.10-training-content-tablet.png`。P7.2a/P7.2b已验证课程、阶段、11模板解析、内网媒体、翻页/重试/返回恢复；P7.3a/P7.3b已验证两种听觉模板及兼容完成记录并回滚数据库副作用。录音、分析、安全上传和其余模板留P7.2c/P7.3。 |
 | 资讯 | 列表/详情/帮助 | 原生列表-详情 | VERIFIED | 真实`newsID=0`资讯、7张内网图、长正文、帮助和二维码通过；Compact保持全屏详情。Expanded首次0详情请求并全宽浏览，点击后精确单次请求并分栏，可替换/关闭，刷新和保存选择契约通过；`evidence/p3/p3.6-news-list-tablet.png`。 |
 | 个人资料查看 | 查看头像、昵称、病种、性别、生日、地域 | 原生只读资料 | VERIFIED | 严格验证`result=success`和会话用户ID；可选空字段显示未设置，外部头像不请求并降级本地默认图。华为平板通过真实Java后端历史形态夹具完成空资料只读加载、现有入口补全、数据库落库和全新登录GET回读，数据库随后原样恢复；证据见`evidence/p3/p3.7-*.png`。 |
 | 个人资料编辑 | 头像、昵称、病种、性别、生日、地域修改 | 原生资料编辑 | VERIFIED | P4.1头像与P4.2a/P4.2b普通资料均通过真实内网更新和回读；头像在华为平板完成选图、裁剪、上传和强停恢复，证据见 `evidence/p4/` |

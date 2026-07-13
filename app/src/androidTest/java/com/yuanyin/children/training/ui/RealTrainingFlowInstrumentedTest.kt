@@ -31,6 +31,18 @@ class RealTrainingFlowInstrumentedTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test
+    fun capturesRealExpandedTrainingCatalogAndCourseContent() {
+        signInWithPrivateSyntheticAccount()
+        composeRule.waitForIdle()
+        Thread.sleep(2_500)
+        captureEvidence("p3.9-training-courses-tablet.png")
+        openFirstCourseStages("听觉分辨")
+        composeRule.waitForIdle()
+        Thread.sleep(1_000)
+        captureEvidence("p3.10-training-content-tablet.png")
+    }
+
+    @Test
     fun completesARealAuditoryDiscriminationStage() {
         signInWithPrivateSyntheticAccount()
         openFirstCourseStages("听觉分辨")
@@ -124,8 +136,10 @@ class RealTrainingFlowInstrumentedTest {
         assumeTrue("Private synthetic credentials were not supplied", phone.isNotBlank() && password.isNotBlank())
 
         composeRule.waitUntil(timeoutMillis = 10_000) {
-            composeRule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size >= 2
+            composeRule.onAllNodesWithText("我的课程").fetchSemanticsNodes().isNotEmpty() ||
+                composeRule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size >= 2
         }
+        if (composeRule.onAllNodesWithText("我的课程").fetchSemanticsNodes().isNotEmpty()) return
         composeRule.onAllNodes(hasSetTextAction())[0].performTextClearance()
         composeRule.onAllNodes(hasSetTextAction())[0].performTextInput(phone)
         composeRule.onAllNodes(hasSetTextAction())[1].performTextClearance()

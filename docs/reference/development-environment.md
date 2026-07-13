@@ -84,6 +84,10 @@ P2.1 使用当前Widget的 `POST user/passSignIn` 契约，表单字段为 `uid`
 
 2026-07-13 P3.8按产品确认将五入口在全部窗口固定为Material 3底部导航栏，内容区继续按窗口尺寸单栏/双栏自适应。华为平板横屏2800x1840、竖屏1840x2800、873x1840约388dp和1840x2588约1150dp四种窗口专测及完整54项仪器测试通过；真实登录训练课程/阶段页面证据为`evidence/p3/p3.8-navigation-bottom-tablet.png`。测试结束已执行`wm size reset`、恢复自动旋转、卸载测试包并保留主Debug应用前台。
 
+2026-07-13 P3.9在华为平板物理横屏2800x1840验证训练目录选择驱动布局：首次全宽课程网格不显示阶段，点击后切换为约300dp单列主栏和弹性阶段栏，返回恢复列表。`qualityGate`175任务通过，三变体各155项JVM测试通过；全量57项仪器测试0失败、5项缺私有参数用例按设计跳过，另以私有合成账号执行1项只读真实链路通过。证据为`evidence/p3/p3.9-training-courses-tablet.png`和`evidence/p3/p3.9-training-stages-tablet.png`。测试包已卸载，主Debug应用保留合成会话并在初始课程页前台。
+
+2026-07-13 P3.10按用户后续确认取代P3.9选中后的主从布局：同一华为平板首次仍全宽显示课程，选择后隐藏“我的课程”和课程卡，只显示全宽课程标题、阶段与返回入口。目标训练UI 7项、带私有合成账号的只读真实链路1项、完整仪器回归62项结果（5项缺私有参数按设计跳过）均0失败；`qualityGate`175任务通过。证据`evidence/p3/p3.10-training-content-tablet.png`的SHA-256为`56E7EC7B560FD42EA148EEFF9B4CE4676B11B89569A3E678F8F168E01A11F752`。
+
 P3.4性能数据仅作为Debug模拟器后续回归基线：手机AVD强制 `-gpu host` 后使用NVIDIA OpenGL ES翻译器，5次含Keystore会话校验的冷启动WaitTime为1814、1433、1426、1407、1459ms，平均1507.8ms；缓存稳定后7次1秒ADB课程列表滑动共533帧，jank 16帧/3.00%，50/90/95/99分位17/18/19/26ms，Missed Vsync 0。SwiftShader下31.85% jank的结果已判定为无效环境噪声，不作为应用基线；模拟器结果不替代P8真机性能验收。
 
 2026-07-12 P4.2a在 `yuanyin_phone_api35` 执行21个Compose仪器测试、0失败。真实合成账号通过原生页面更新昵称、性别和言语障碍类型，Repository在每次POST成功后GET回读服务端最终状态；验收后已恢复合成资料基线。公开截图位于 `evidence/p4/p4.2a-*.png`，私有凭据和设备层级继续只保存在 `evidence/private/`。

@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -30,6 +31,7 @@ import com.yuanyin.children.training.model.TrainingStage
 import com.yuanyin.children.training.model.TrainingStageCatalog
 import com.yuanyin.children.ui.theme.YuanyinTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -91,6 +93,102 @@ class TrainingScreensInstrumentedTest {
         composeRule.onNodeWithContentDescription("返回训练课程").performClick()
         composeRule.onNodeWithText("我的课程").assertIsDisplayed()
         assertEquals(1, courseClicks)
+    }
+
+    @Test
+    fun expandedCourseContentReplacesCatalogAndUsesFullWidth() {
+        val course = trainingCourse()
+        val stage =
+            TrainingStage(
+                id = 7,
+                title = "呼吸训练",
+                learnedTimes = 2,
+                isUnlocked = true,
+                totalParts = 4,
+                template = StageTemplate.BreathTraining,
+                lastCompletedAt = "2026-07-12",
+            )
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                TrainingCatalogScreen(
+                    courseState = TrainingCourseUiState(hasLoaded = true, courses = listOf(course)),
+                    stageState =
+                        TrainingStageUiState(
+                            course = course,
+                            catalog = TrainingStageCatalog("f9499c90-038f-4ee3-8567-407393234006", listOf(stage)),
+                        ),
+                    expanded = true,
+                    onCoursesVisible = {},
+                    onCourseClick = {},
+                    onCourseBack = {},
+                    onCourseRetry = {},
+                    onStageRetry = {},
+                )
+            }
+        }
+
+        val density = composeRule.activity.resources.displayMetrics.density
+        composeRule.onNodeWithText("我的课程").assertDoesNotExist()
+        composeRule.onNodeWithTag("training-course-card-${course.id}").assertDoesNotExist()
+        val root = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
+        val stageRow = composeRule.onNodeWithTag("training-stage-row-${stage.id}").fetchSemanticsNode().boundsInRoot
+
+        assertTrue("Course content must use the available width", stageRow.width >= root.width * 0.9f)
+        assertTrue("Stage rows must use the dense landscape height", stageRow.height <= 88f * density)
+    }
+
+    @Test
+    fun expandedCatalogOpensStagesOnlyAfterCourseSelection() {
+        val course = trainingCourse()
+        val catalog =
+            TrainingStageCatalog(
+                "f9499c90-038f-4ee3-8567-407393234006",
+                listOf(
+                    TrainingStage(
+                        id = 7,
+                        title = "呼吸训练",
+                        learnedTimes = 2,
+                        isUnlocked = true,
+                        totalParts = 4,
+                        template = StageTemplate.BreathTraining,
+                        lastCompletedAt = "2026-07-12",
+                    ),
+                ),
+            )
+        var courseClicks = 0
+        var courseBacks = 0
+        composeRule.activity.setContent {
+            var stageState by remember { mutableStateOf(TrainingStageUiState()) }
+            YuanyinTheme {
+                TrainingCatalogScreen(
+                    courseState = TrainingCourseUiState(hasLoaded = true, courses = listOf(course)),
+                    stageState = stageState,
+                    expanded = true,
+                    onCoursesVisible = {},
+                    onCourseClick = {
+                        courseClicks += 1
+                        stageState = TrainingStageUiState(course = it, catalog = catalog)
+                    },
+                    onCourseBack = {
+                        courseBacks += 1
+                        stageState = TrainingStageUiState()
+                    },
+                    onCourseRetry = {},
+                    onStageRetry = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("我的课程").assertIsDisplayed()
+        composeRule.onNodeWithTag("training-course-card-${course.id}").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("我的课程").assertDoesNotExist()
+        composeRule.onNodeWithTag("training-course-card-${course.id}").assertDoesNotExist()
+        composeRule.onNodeWithText("呼吸训练").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("返回训练课程").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("我的课程").assertIsDisplayed()
+        composeRule.onNodeWithTag("training-course-card-${course.id}").assertIsDisplayed()
+        assertEquals(1, courseClicks)
+        assertEquals(1, courseBacks)
     }
 
     @Test

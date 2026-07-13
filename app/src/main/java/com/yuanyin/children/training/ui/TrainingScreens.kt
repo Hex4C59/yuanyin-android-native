@@ -49,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -102,28 +103,6 @@ fun TrainingCatalogScreen(
             onComplete = onCompleteAuditoryChoice,
             modifier = modifier,
         )
-    } else if (expanded) {
-        LaunchedEffect(courseState.courses, stageState.course?.id) {
-            if (stageState.course == null) courseState.courses.firstOrNull()?.let(onCourseClick)
-        }
-        Row(modifier.fillMaxSize()) {
-            TrainingCourseList(
-                state = courseState,
-                selectedCourseId = stageState.course?.id,
-                onRetry = onCourseRetry,
-                onCourseClick = onCourseClick,
-                modifier = Modifier.weight(0.46f).padding(end = YuanyinLayout.inlineSpacing),
-            )
-            Box(Modifier.weight(0.54f).fillMaxSize()) {
-                TrainingStageList(
-                    state = stageState,
-                    showBack = false,
-                    onBack = onCourseBack,
-                    onRetry = onStageRetry,
-                    onStageClick = onStageClick,
-                )
-            }
-        }
     } else if (stageState.course != null) {
         TrainingStageList(
             state = stageState,
@@ -133,10 +112,17 @@ fun TrainingCatalogScreen(
             onStageClick = onStageClick,
             modifier = modifier,
         )
+    } else if (expanded) {
+        TrainingCourseList(
+            state = courseState,
+            onRetry = onCourseRetry,
+            onCourseClick = onCourseClick,
+            columns = GridCells.Adaptive(240.dp),
+            modifier = modifier,
+        )
     } else {
         TrainingCourseList(
             state = courseState,
-            selectedCourseId = null,
             onRetry = onCourseRetry,
             onCourseClick = onCourseClick,
             modifier = modifier,
@@ -147,10 +133,10 @@ fun TrainingCatalogScreen(
 @Composable
 private fun TrainingCourseList(
     state: TrainingCourseUiState,
-    selectedCourseId: Int?,
     onRetry: () -> Unit,
     onCourseClick: (TrainingCourse) -> Unit,
     modifier: Modifier,
+    columns: GridCells = GridCells.Adaptive(168.dp),
 ) {
     when {
         !state.hasLoaded || (state.isLoading && state.courses.isEmpty()) -> LoadingState(modifier)
@@ -158,7 +144,7 @@ private fun TrainingCourseList(
         state.courses.isEmpty() -> CenteredText("暂无训练课程。", modifier)
         else ->
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(168.dp),
+                columns = columns,
                 modifier = modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = YuanyinLayout.sectionSpacing),
                 horizontalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),
@@ -173,7 +159,6 @@ private fun TrainingCourseList(
                 items(state.courses, key = TrainingCourse::id) { course ->
                     TrainingCourseCard(
                         course = course,
-                        selected = selectedCourseId == course.id,
                         onClick = { onCourseClick(course) },
                     )
                 }
@@ -184,18 +169,13 @@ private fun TrainingCourseList(
 @Composable
 private fun TrainingCourseCard(
     course: TrainingCourse,
-    selected: Boolean,
     onClick: () -> Unit,
 ) {
     Card(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().testTag("training-course-card-${course.id}"),
         shape = RoundedCornerShape(6.dp),
-        colors =
-            CardDefaults.cardColors(
-                containerColor =
-                    if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-            ),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
     ) {
         InternalMediaImage(
             imageUrl = course.imageUrl,
@@ -285,16 +265,22 @@ private fun TrainingStageRow(
     Card(
         onClick = onClick,
         enabled = stage.isUnlocked && stage.totalParts > 0,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().testTag("training-stage-row-${stage.id}"),
         shape = RoundedCornerShape(6.dp),
+        border =
+            if (stage.isUnlocked) {
+                BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            } else {
+                null
+            },
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            modifier = Modifier.fillMaxWidth().padding(10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(Modifier.size(72.dp)) {
+            Box(Modifier.size(60.dp)) {
                 Image(
                     painter = painterResource(stage.template.badgeResource(stage.isUnlocked)),
                     contentDescription = null,
@@ -303,7 +289,7 @@ private fun TrainingStageRow(
                 Image(
                     painter = painterResource(if (stage.isUnlocked) R.drawable.start else R.drawable.locked),
                     contentDescription = if (stage.isUnlocked) "已解锁" else "已锁定",
-                    modifier = Modifier.align(Alignment.BottomEnd).size(24.dp),
+                    modifier = Modifier.align(Alignment.BottomEnd).size(20.dp),
                 )
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {

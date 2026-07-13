@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
-    [string[]]$Tasks = @('verifyLocal')
+    [string[]]$Tasks = @('quickCheck'),
+    [switch]$NoDaemon
 )
 
 $ErrorActionPreference = 'Stop'
@@ -20,5 +21,10 @@ $env:ANDROID_SDK_ROOT = $androidHome
 $env:GRADLE_USER_HOME = $gradleUserHome
 $env:JAVA_HOME = $javaHome
 
-& (Join-Path $projectRoot 'gradlew.bat') --no-daemon @Tasks
+$gradleArguments = @()
+if ($NoDaemon) {
+    $gradleArguments += '--no-daemon'
+}
+
+& (Join-Path $projectRoot 'gradlew.bat') @gradleArguments @Tasks
 exit $LASTEXITCODE

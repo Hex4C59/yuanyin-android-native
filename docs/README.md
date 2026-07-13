@@ -18,6 +18,7 @@
 | [QUALITY.md](QUALITY.md) | 测试、安全、权限、隐私和本地交付门禁 |
 | [DECISIONS.md](DECISIONS.md) | 已批准和待批准的长期决策 |
 | [RISKS.md](RISKS.md) | 未关闭风险、影响、缓解措施和状态 |
+| [guides/development-loop.md](guides/development-loop.md) | 分层开发反馈、风险等级、定向验证和文档触发条件 |
 | [guides/native-audio.md](guides/native-audio.md) | 录音、播放、JNI 和语音算法迁移约束 |
 | [reference/development-environment.md](reference/development-environment.md) | 已核验的本机工具链、设备和命令 |
 | [reference/p0-baseline.md](reference/p0-baseline.md) | P0清单、契约、旧客户端、语音、设备和密钥证据 |

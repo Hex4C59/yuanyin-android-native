@@ -6,6 +6,27 @@ plugins {
     alias(libs.plugins.quality.ktlint) apply false
 }
 
+tasks.register("quickCheck") {
+    group = "verification"
+    description = "Runs the fast Debug-only development feedback loop."
+    dependsOn(
+        ":app:compileDebugKotlin",
+        ":app:testDebugUnitTest",
+        ":app:ktlintCheck",
+    )
+}
+
+tasks.register("debugGate") {
+    group = "verification"
+    description = "Builds and statically verifies a Debug feature candidate without running devices."
+    dependsOn(
+        "quickCheck",
+        ":app:assembleDebug",
+        ":app:assembleDebugAndroidTest",
+        ":app:lintDebug",
+    )
+}
+
 tasks.register("qualityGate") {
     group = "verification"
     description = "Runs repeatable builds, unit tests, Android Lint, and Kotlin style checks."

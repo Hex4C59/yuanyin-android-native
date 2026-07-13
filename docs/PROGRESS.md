@@ -43,6 +43,7 @@
 | 2026-07-12 | P1.5 | 建立ktlint/Lint/三变体测试/Compose模拟器测试/依赖校验/可复现构建门禁，并复用当前Widget启动图标 | `qualityGate`、`verifyDevice`、`gradle/verification-metadata.xml`、`evidence/p1/p1.5-emulator.png` |
 | 2026-07-12 | P1.6 | 固定64位ABI并建立SDK/ABI/16 KB APK与显式设备验证任务；4 KB和16 KB模拟器安装启动通过 | `verifyAndroidCompatibility`、`verifyDeviceCompatibility`、`tools/android/` |
 | 2026-07-13 | P1.7 | 从平板旧正式APK回迁四密度SpeakNow传统图标，锁定来源/哈希/打包像素并验证平板、Pixel圆形遮罩和Android 15启动页 | `verifyLauncherIcons`、`tools/android/Test-LauncherIcons.ps1`、`evidence/p1/p1.7-*.png` |
+| 2026-07-13 | P1.8 | 建立L0-L3分层验证、Debug快速内循环和功能候选门禁，减少低风险改动的重复全量构建、设备与文档成本 | `quickCheck`两次约1.6-1.7秒、`debugGate`约2.3秒、`qualityGate`约19.2秒；ADR-062、`docs/guides/development-loop.md` |
 | 2026-07-12 | P2.1 | 实现Widget风格账号密码登录、`passSignIn`表单契约、校验状态流和认证后主壳分流；合成账号真实内网登录通过 | `app/src/main/java/com/yuanyin/children/auth/`、`evidence/p2/`、`evidence/private/p2-generated-account/`（Git忽略） |
 | 2026-07-12 | P2.2 | 实现Keystore会话密文、启动校验、过期清理、并发一致性与真实后端退出；进程恢复和退出重启通过 | `app/src/main/java/com/yuanyin/children/auth/session/`、`evidence/p2/p2.2-logout.png` |
 | 2026-07-12 | P2.3 | 完成HTTP 401凭据失败、5秒超时、离线、未知响应、单次5xx重试和手工重试验收 | `AuthRepositoryTest`、`NetworkModuleTest`、`LoginViewModelTest`、`YuanyinAppTest` |
@@ -923,5 +924,20 @@
 风险：R-018继续IN_PROGRESS；接口、媒体和容器事实已关闭，客户端转换、上传、白名单、失败重试与临时文件清理留P7.5b/c
 未执行：原生康复UI、录音、WAV准备、上传和轨迹播放；P5.4b2延期场景；P7.2c、P7.3c-P7.4和P8
 下一步：实现P7.5b首元音a完整纵向链路并替换占位
+提交：见包含本记录的本地Git提交
+```
+
+```text
+日期：2026-07-13
+任务：P1.8
+修改：新增Gradle `quickCheck`和`debugGate`入口；本地构建脚本默认复用Daemon并执行Debug快速检查，最终验证可显式使用`-NoDaemon`；AGENTS、QUALITY和开发反馈指南定义L0-L3风险矩阵、定向仪器命令、小型视觉反馈批次及按事实触发的文档/证据规则；新增ADR-062
+验证：`gradlew tasks --group verification`显示两个新入口；构建脚本连续两次`quickCheck`分别约1.6秒和1.7秒且37项任务均通过；`debugGate`约2.3秒且99项任务通过；唯一一次`qualityGate -NoDaemon`约19.2秒、175项任务通过，三变体构建/JVM测试、Lint、ktlint、SDK/ABI/16 KB、Native白名单和启动图标门禁均通过
+清理：未新增依赖、权限、域名、设备状态、应用数据或公开截图；检查确认本节点不需要真机和新证据文件。现有P7.5b/P7.5c业务代码、测试、文档和证据保持用户工作区改动，不纳入本节点提交
+计划偏差：无
+计划调整：后续日常实现先按最高风险等级选择验证；L1视觉反馈不再每次运行完整仪器、双真机和全量文档，L3及本地交付门禁不降低
+决策：ADR-062 VERIFIED
+风险：无新增产品风险；风险等级不确定时按较高一级，防止用拆小改动规避安全门禁
+未执行：真机和仪器运行；本节点只改变本地构建与流程规范，没有应用运行行为，按L0/L3组合以完整构建门禁验收
+下一步：继续当前P7.5c，使用新矩阵减少内循环成本；其上传、音频和真实AI链路仍按L3完成既定真机门禁
 提交：见包含本记录的本地Git提交
 ```

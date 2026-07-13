@@ -16,6 +16,28 @@
 
 ADR-056允许先实现后补外部音频场景，但不改变完成定义：Galaxy S23的人工听感、有线/USB-C/蓝牙耳机输入输出与录音中路由变化、真实来电中断/恢复，以及Android 12手机同矩阵均为延期门禁。延期期间可记录代码、自动化和现有设备结果，P5、依赖真实录放的P7节点和P8交付必须保持未完成；恢复时须使用真实外设/蜂窝来电，不接受模拟器、平板或仅音频焦点单测替代。
 
+## 分层验证矩阵
+
+验证按改动的最高风险等级执行；同一节点包含多个等级时不得取平均或降级。
+
+| 等级 | 典型改动 | 开发内循环 | 候选与节点收口 |
+|---|---|---|---|
+| L0 | 只读文档、测试注释、无行为资源整理 | 链接、格式或相关测试等定向检查 | 仅在事实变化时更新对应文档；不要求应用构建、设备和截图 |
+| L1 | 局部Compose视觉、单页面文案、纯本地Kotlin逻辑 | 相关测试加`quickCheck` | `debugGate`；用户可见改动按需在一台相关设备定向验证，不常规运行完整仪器套件 |
+| L2 | 共享导航、Repository、媒体、跨页面状态、持久化读路径 | 相关单元/组件测试加`quickCheck` | `debugGate`、定向仪器和一台相关设备；共享影响较大或节点收口时运行`qualityGate` |
+| L3 | 认证/凭据、权限/会话、网络安全、上传/后端写入、音频/Native、构建/依赖、发布/交付 | 契约或样本先行，相关测试加`quickCheck` | `qualityGate`、相关完整仪器/契约/真机矩阵及必要公开证据 |
+
+常用入口：
+
+```powershell
+.\gradlew.bat quickCheck
+.\gradlew.bat :app:testDebugUnitTest --tests "com.yuanyin.children.ExampleTest"
+.\gradlew.bat debugGate
+.\gradlew.bat qualityGate
+```
+
+`quickCheck`只编译Debug Kotlin、运行Debug单测和ktlint；`debugGate`额外构建Debug应用与仪器包并运行`lintDebug`，但不安装设备。完整仪器回归、三变体门禁和设备矩阵不是L1每次编辑的固定前置条件，必须在上表规定的候选、节点或交付时机执行。具体定向仪器命令、批量反馈规则和文档触发条件见`docs/guides/development-loop.md`。
+
 ## 单任务完成门槛
 
 - 实现前明确验收条件，高风险逻辑先建立契约、测试样本或黄金样本。

@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "capturedAt": "2026-07-14",
+  "scope": "P7.2c-b sanitized Widget upload call graph and deployed backend capability",
+  "templates": [
+    {
+      "name": "NewBreathOne_training",
+      "frmSha256": "7E5A392A0CA91A5FECB5035C2141283641D759E0E96BD3F3EE2FAF74CAA8D28F",
+      "winSha256": "3F17712AA1316DB942191F225091F8E23498E4ED947D111571C45BB5E766E873",
+      "activeUploadCalls": 0,
+      "completionVoiceUrl": ""
+    },
+    {
+      "name": "NewBreathTwo_training",
+      "frmSha256": "6860D3EA4DDAE9C020D758286ABF8C59DBB9364049BE57786072483B4483316B",
+      "winSha256": "09FD9F5CCA882B9465D712E8E3D53B1D24DAC2EA2845A30F80DCF7253DD99440",
+      "activeUploadCalls": 0,
+      "completionVoiceUrl": ""
+    },
+    {
+      "name": "Pitch_control",
+      "frmSha256": "6700D8477D50AD4E068E471A6FEE11C700573FF5F701BEA760BF80A16B30614B",
+      "winSha256": "7B5AE77C9A1D1BB7E169B6109053CA620C9D621D8BF9F64566B1B41190C2A90E",
+      "activeUploadCalls": 0,
+      "deadUploadDefinition": "PCM/WAV plus PLP to legacy Qiniu followed by evaluation/recordEval",
+      "completionVoiceUrl": ""
+    },
+    {
+      "name": "Pronounce_training",
+      "frmSha256": "E5118C15ADFAA62B15E3F21883E2205B57FDEAAD5DCEF0A74B2D28E9F945E38D",
+      "winSha256": "4DC2250916782CDF461AAB26CEE13A7E4E5B92D961FC736422BC268C5786B8CD",
+      "activeUploadCalls": 0,
+      "completionVoiceUrl": ""
+    },
+    {
+      "name": "Syllable_pronunciation",
+      "frmSha256": "52DFC6B6B4C03A60E098AECCEAE862B0798239B5B67E709E1A47197E6AAC68C6",
+      "winSha256": "32EF5D1AB87CDAC9C5916E606B99971702090C177A9C4790C250069D1FB3C4F1",
+      "activeUploadCalls": 0,
+      "completionVoiceUrl": ""
+    },
+    {
+      "name": "Tone_training",
+      "frmSha256": "E456C3A67AE4D97C420ADA4A3A053AD4399F047726D7E857F81F9FDC20834F09",
+      "winSha256": "D9BB52CC8C40B47CCD0A160494791319FE96CD8C1E7CAC17B23970A6EED0F21C",
+      "activeUploadCalls": 1,
+      "activePayload": "PCM plus PLP URLs serialized as voiceURL JSON",
+      "legacyProvider": "Qiniu client plugin",
+      "alsoContainsEmptyCompletionPath": true
+    },
+    {
+      "name": "Word_learning",
+      "frmSha256": "C84EA06C8A534730AB82D4D2E32CA5348280DC1E25E147A649AFB048770EF774",
+      "winSha256": "C1D92BEA498FBEA6A5BEF6B015BC096CF97505905D2FD14097E74D26E8F8D7D2",
+      "activeUploadCalls": 0,
+      "completionVoiceUrl": ""
+    }
+  ],
+  "deployedBackend": {
+    "existingEndpoint": "/lansys/evaluation/uploadVoice",
+    "domain": "evaluation",
+    "storagePath": "user-generated/evaluation/{userID}",
+    "validation": "non-empty, maximum 50 MiB, extension allowlist only",
+    "acceptableAsTrainingEndpointWithoutChanges": false
+  },
+  "revisedOrder": [
+    "P7.3e",
+    "P7.3f",
+    "P7.3g",
+    "P7.3h",
+    "P7.3i",
+    "P7.2c-b",
+    "P7.3j",
+    "P7.3k"
+  ],
+  "privacy": {
+    "containsCredentials": false,
+    "containsProviderSecrets": false,
+    "containsSessionCookie": false,
+    "containsUserRecording": false
+  }
+}

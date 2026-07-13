@@ -124,6 +124,8 @@ Physical density: 360
 
 2026-07-12 P5.4b1在该设备完成基础硬件切片：`verifyDeviceCompatibility`确认API 31、ARM64和4 KB页；3.1秒真实麦克风录音生成99200字节PCM，符合16000 Hz、单声道、16-bit的32000字节/秒；本地播放进入播放态并自然完成；录制中退后台后未完成文件被删除，清缓存后 `cache/audio` 为空；P6.2 JNI测试2项通过，整套仪器测试33项、0失败。耳机、锁屏、来电和目标手机听感仍属于P5.4b2。
 
+2026-07-13 接入三星Galaxy S23 `SM-S9110` 当前版本手机：Android 16/API 36、ARM64、4 KB页、安全补丁2025-08-01，系统声明麦克风、音频输出、蓝牙和蜂窝通话能力。`Test-DeviceCompatibility.ps1`安装启动通过；Debug验收页产生10秒/320000字节应用私有PCM，本地播放自然完成；录音中锁屏进入Dozing，`cache/audio`文件数1→2→1，证明半成品清理；`connectedDebugAndroidTest` 0失败，条件不适用/缺私密参数用例按设计跳过。人工听感、耳机路由和真实来电未执行，按ADR-056延期；Android 12手机仍缺失。公开证据为`evidence/p5/p5.4b2a-*.png`及`p5.4b2a-device.json`。
+
 ## 产品支持基线
 
 - 最低系统：Android 12/API 31，按2026年向前约5年的Android版本范围。

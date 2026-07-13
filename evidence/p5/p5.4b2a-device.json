@@ -1,0 +1,37 @@
+{
+  "task": "P5.4b2a1",
+  "date": "2026-07-13",
+  "device": {
+    "manufacturer": "samsung",
+    "model": "SM-S9110",
+    "androidRelease": "16",
+    "apiLevel": 36,
+    "abis": ["arm64-v8a", "armeabi-v7a", "armeabi"],
+    "pageSizeBytes": 4096,
+    "securityPatch": "2025-08-01"
+  },
+  "capabilities": [
+    "android.hardware.microphone",
+    "android.hardware.audio.output",
+    "android.hardware.bluetooth",
+    "android.hardware.telephony.calling"
+  ],
+  "verified": {
+    "debugInstallAndLaunch": true,
+    "recordingBytes": 320000,
+    "recordingDurationMillis": 10000,
+    "localPlaybackReachedCompleted": true,
+    "lockScreenWakefulness": "Dozing",
+    "audioFilesBeforeLockTest": 1,
+    "audioFilesDuringLockTest": 2,
+    "audioFilesAfterLockTest": 1,
+    "connectedDebugAndroidTestFailures": 0
+  },
+  "deferred": [
+    "subjective microphone and speaker listening",
+    "wired, USB-C, and Bluetooth headset routing",
+    "input-device change while recording",
+    "real incoming-call interruption and recovery",
+    "Android 12 phone repetition"
+  ]
+}

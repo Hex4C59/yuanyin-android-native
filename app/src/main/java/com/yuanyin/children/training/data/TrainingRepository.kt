@@ -24,6 +24,9 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
+import java.net.URI
+import java.text.Normalizer
+import java.util.Locale
 import java.util.UUID
 
 interface TrainingRepository {
@@ -412,13 +415,13 @@ class DefaultTrainingRepository(
 
     private fun JsonObject.choiceContent(withIdentificationFeedback: Boolean): TrainingQuestionContent.Choice? {
         val optionsJson = this["content"] as? JsonArray ?: return null
+        val promptAudio = media("audiourl", required = withIdentificationFeedback) ?: return null
         val options =
             optionsJson.map { element ->
                 val item = element as? JsonObject ?: return null
                 val id = item.int("ID") ?: return null
                 val label = item.text("text")?.cleanMarkup()?.takeIf(String::isNotBlank) ?: return null
                 val image = item.media("picture_url", required = true) ?: return null
-                val audio = item.media("sound_url", required = false) ?: return null
                 val answer =
                     if (withIdentificationFeedback) {
                         when (item.text("feed_back")) {
@@ -429,10 +432,17 @@ class DefaultTrainingRepository(
                     } else {
                         null
                     }
+                val explicitAudio = item.media("sound_url", required = false) ?: return null
+                val audio =
+                    when {
+                        explicitAudio.isNotBlank() -> explicitAudio
+                        answer == true -> promptAudio
+                        withIdentificationFeedback -> image.withMp3ExtensionOrNull(label) ?: return null
+                        else -> ""
+                    }
                 TrainingChoiceOption(id, label, image, audio, answer)
             }
         if (options.map(TrainingChoiceOption::id).distinct().size != options.size) return null
-        val promptAudio = media("audiourl", required = withIdentificationFeedback) ?: return null
         val feedback = if (withIdentificationFeedback) feedback() ?: return null else null
         return runCatching { TrainingQuestionContent.Choice(promptAudio, options, feedback) }.getOrNull()
     }
@@ -513,6 +523,41 @@ class DefaultTrainingRepository(
         replace(Regex("(?i)<br\\s*/?>"), "\n")
             .replace(Regex("<[^>]+>"), "")
             .trim()
+
+    private fun String.withMp3ExtensionOrNull(label: String): String? {
+        val uri = runCatching { URI(this) }.getOrNull() ?: return null
+        val path = uri.path ?: return null
+        val extensionStart = path.lastIndexOf('.')
+        if (extensionStart <= path.lastIndexOf('/')) return null
+        val fileStart = path.lastIndexOf('/') + 1
+        val imageStem = path.substring(fileStart, extensionStart)
+        val audioStem =
+            if (imageStem.all { it.isAsciiLetterDigitOrSeparator() }) {
+                imageStem
+            } else {
+                val pinyin = label.pinyinKeyOrNull() ?: return null
+                val prefix = imageStem.substringBeforeLast('_', missingDelimiterValue = "")
+                if (prefix.isBlank()) pinyin else "${prefix}_$pinyin"
+            }
+        val audioPath = path.substring(0, fileStart) + audioStem + ".mp3"
+        return runCatching {
+            URI(uri.scheme, null, uri.host, uri.port, audioPath, null, null).toString()
+        }.getOrNull()?.approvedInternalMediaUrlOrNull()
+    }
+
+    private fun String.pinyinKeyOrNull(): String? {
+        val pinyin = substringAfterLast('(', missingDelimiterValue = "").substringBefore(')').trim()
+        if (pinyin.isBlank()) return null
+        return Normalizer
+            .normalize(pinyin, Normalizer.Form.NFD)
+            .replace(Regex("\\p{M}+"), "")
+            .lowercase(Locale.ROOT)
+            .filter { it in 'a'..'z' || it in '0'..'9' }
+            .takeIf(String::isNotBlank)
+    }
+
+    private fun Char.isAsciiLetterDigitOrSeparator(): Boolean =
+        this in 'a'..'z' || this in 'A'..'Z' || isDigit() || this == '_' || this == '-'
 
     private fun String.isUuid(): Boolean = runCatching { UUID.fromString(this) }.isSuccess
 

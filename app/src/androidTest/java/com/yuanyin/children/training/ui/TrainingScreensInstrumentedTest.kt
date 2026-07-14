@@ -953,6 +953,9 @@ class TrainingScreensInstrumentedTest {
         }
 
         composeRule.onNodeWithText("帮助").assertIsDisplayed()
+        composeRule
+            .onNodeWithText("先点击播放按钮听题干音。播放完成后，可点击屏幕中的任一图片播放该图片对应的发音。", substring = true)
+            .assertIsDisplayed()
         composeRule.onNodeWithText("知道了").performClick()
         composeRule.onNodeWithText("坡").assertIsNotEnabled()
         composeRule.onNodeWithContentDescription("播放题干音").performClick()
@@ -974,8 +977,20 @@ class TrainingScreensInstrumentedTest {
                     promptAudioUrl = "http://10.10.16.135/prompt.mp3",
                     options =
                         listOf(
-                            TrainingChoiceOption(0, "坡", "http://10.10.16.135/po.png", "", false),
-                            TrainingChoiceOption(1, "趴", "http://10.10.16.135/pa.png", "", true),
+                            TrainingChoiceOption(
+                                0,
+                                "坡",
+                                "http://10.10.16.135/po.png",
+                                "http://10.10.16.135/po.mp3",
+                                false,
+                            ),
+                            TrainingChoiceOption(
+                                1,
+                                "趴",
+                                "http://10.10.16.135/pa.png",
+                                "http://10.10.16.135/pa.mp3",
+                                true,
+                            ),
                         ),
                     feedback =
                         TrainingChoiceFeedback(

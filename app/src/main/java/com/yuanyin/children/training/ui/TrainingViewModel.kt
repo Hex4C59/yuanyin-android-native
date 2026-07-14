@@ -539,25 +539,17 @@ class TrainingViewModel(
         if (!interaction.isSelectionEnabled || activePlayback != ActiveTrainingPlayback.None) return
         val option = content.options.singleOrNull { it.id == optionId } ?: return
         val isCorrect = option.isCorrect ?: return
-        val feedback = content.feedback ?: return
-        val media = if (isCorrect) feedback.success else feedback.failed
+        val successMedia = content.feedback?.success.takeIf { isCorrect }
         mutableQuestionState.value =
             mutableQuestionState.value.copy(
                 identification =
                     TrainingIdentificationUiState(
                         selectedOptionId = option.id,
-                        successFeedbackVideoUrl = if (isCorrect) media.imageUrl else null,
-                        successFeedbackPosterUrl = if (isCorrect) media.posterUrl else null,
+                        successFeedbackVideoUrl = successMedia?.imageUrl,
+                        successFeedbackPosterUrl = successMedia?.posterUrl,
                     ),
             )
-        playAudio(
-            media.audioUrl,
-            if (isCorrect) {
-                TrainingPlaybackPurpose.IdentificationSuccessFeedback
-            } else {
-                TrainingPlaybackPurpose.IdentificationFailedFeedback
-            },
-        )
+        playAudio(option.audioUrl, TrainingPlaybackPurpose.IdentificationChoice)
     }
 
     fun completeAuditoryChoice(userId: String) {
@@ -706,13 +698,12 @@ class TrainingViewModel(
                     mutableQuestionState.value.copy(
                         identification = TrainingIdentificationUiState(isSelectionEnabled = true),
                     )
-            TrainingPlaybackPurpose.IdentificationSuccessFeedback ->
+            TrainingPlaybackPurpose.IdentificationChoice ->
                 mutableQuestionState.value =
                     mutableQuestionState.value.copy(
                         identification =
                             mutableQuestionState.value.identification.copy(isSelectionEnabled = true),
                     )
-            TrainingPlaybackPurpose.IdentificationFailedFeedback -> replayIdentificationPrompt()
             TrainingPlaybackPurpose.PracticePrompt ->
                 mutableQuestionState.value =
                     mutableQuestionState.value.copy(
@@ -747,9 +738,7 @@ class TrainingViewModel(
             TrainingPlaybackPurpose.IdentificationPrompt ->
                 mutableQuestionState.value =
                     mutableQuestionState.value.copy(identification = TrainingIdentificationUiState())
-            TrainingPlaybackPurpose.IdentificationSuccessFeedback,
-            TrainingPlaybackPurpose.IdentificationFailedFeedback,
-            ->
+            TrainingPlaybackPurpose.IdentificationChoice ->
                 mutableQuestionState.value =
                     mutableQuestionState.value.copy(
                         identification =
@@ -781,23 +770,6 @@ class TrainingViewModel(
         }
     }
 
-    private fun replayIdentificationPrompt() {
-        val promptAudioUrl = auditoryIdentificationContent()?.promptAudioUrl.orEmpty()
-        if (promptAudioUrl.isBlank()) {
-            mutableQuestionState.value =
-                mutableQuestionState.value.copy(
-                    identification =
-                        mutableQuestionState.value.identification.copy(isSelectionEnabled = true),
-                )
-            return
-        }
-        mutableQuestionState.value =
-            mutableQuestionState.value.copy(
-                identification = TrainingIdentificationUiState(isPromptPlaying = true),
-            )
-        playAudio(promptAudioUrl, TrainingPlaybackPurpose.IdentificationPrompt)
-    }
-
     private fun playNextQueuedAudio() {
         val next = playbackQueue.removeFirstOrNull()
         if (next == null) {
@@ -816,10 +788,7 @@ class TrainingViewModel(
         if (playback.purpose == TrainingPlaybackPurpose.IdentificationPrompt) {
             mutableQuestionState.value =
                 mutableQuestionState.value.copy(identification = TrainingIdentificationUiState())
-        } else if (
-            playback.purpose == TrainingPlaybackPurpose.IdentificationSuccessFeedback ||
-            playback.purpose == TrainingPlaybackPurpose.IdentificationFailedFeedback
-        ) {
+        } else if (playback.purpose == TrainingPlaybackPurpose.IdentificationChoice) {
             mutableQuestionState.value =
                 mutableQuestionState.value.copy(
                     identification =
@@ -1136,8 +1105,7 @@ private enum class TrainingPlaybackPurpose {
     Choice,
     Sequence,
     IdentificationPrompt,
-    IdentificationSuccessFeedback,
-    IdentificationFailedFeedback,
+    IdentificationChoice,
     PracticePrompt,
     DurationGuide,
     PracticeRecording,

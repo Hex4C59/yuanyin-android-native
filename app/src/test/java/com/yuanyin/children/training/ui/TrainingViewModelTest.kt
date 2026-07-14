@@ -231,7 +231,7 @@ class TrainingViewModelTest {
         }
 
     @Test
-    fun `auditory identification unlocks only after prompt completion and renders feedback`() =
+    fun `auditory identification plays each option audio without feedback audio`() =
         runTest(dispatcher) {
             repository.stageResult = TrainingStageListResult.Success(IDENTIFICATION_CATALOG)
             viewModel.loadStages("1001", COURSE)
@@ -266,21 +266,16 @@ class TrainingViewModelTest {
 
             viewModel.chooseAuditoryIdentification(0)
             advanceUntilIdle()
-            assertEquals(AudioSource.Remote(FAILED_AUDIO), playback.played.last())
+            assertEquals(AudioSource.Remote(WRONG_OPTION_AUDIO), playback.played.last())
             assertEquals(0, viewModel.questionState.value.identification.selectedOptionId)
             assertEquals(null, viewModel.questionState.value.identification.successFeedbackVideoUrl)
-            playback.complete()
-            advanceUntilIdle()
-            assertEquals(AudioSource.Remote(PROMPT_AUDIO), playback.played.last())
-            assertEquals(true, viewModel.questionState.value.identification.isPromptPlaying)
-            assertEquals(false, viewModel.questionState.value.identification.isSelectionEnabled)
             playback.complete()
             advanceUntilIdle()
             assertEquals(true, viewModel.questionState.value.identification.isSelectionEnabled)
 
             viewModel.chooseAuditoryIdentification(1)
             advanceUntilIdle()
-            assertEquals(AudioSource.Remote(SUCCESS_AUDIO), playback.played.last())
+            assertEquals(AudioSource.Remote(CORRECT_OPTION_AUDIO), playback.played.last())
             assertEquals(
                 SUCCESS_VIDEO,
                 viewModel.questionState.value.identification.successFeedbackVideoUrl,
@@ -292,6 +287,8 @@ class TrainingViewModelTest {
             playback.complete()
             advanceUntilIdle()
             assertEquals(true, viewModel.questionState.value.identification.isSelectionEnabled)
+            assertEquals(false, playback.played.contains(AudioSource.Remote(SUCCESS_AUDIO)))
+            assertEquals(false, playback.played.contains(AudioSource.Remote(FAILED_AUDIO)))
         }
 
     @Test
@@ -855,14 +852,14 @@ class TrainingViewModelTest {
                                     id = 0,
                                     label = "坡",
                                     imageUrl = "http://10.10.16.135/po.png",
-                                    audioUrl = "",
+                                    audioUrl = WRONG_OPTION_AUDIO,
                                     isCorrect = false,
                                 ),
                                 TrainingChoiceOption(
                                     id = 1,
                                     label = "趴",
                                     imageUrl = "http://10.10.16.135/pa.png",
-                                    audioUrl = "",
+                                    audioUrl = CORRECT_OPTION_AUDIO,
                                     isCorrect = true,
                                 ),
                             ),
@@ -977,6 +974,8 @@ class TrainingViewModelTest {
                 stages = listOf(NEW_BREATH_TWO_STAGE),
             )
         const val PROMPT_AUDIO = "http://10.10.16.135/prompt.mp3"
+        const val WRONG_OPTION_AUDIO = "http://10.10.16.135/po.mp3"
+        const val CORRECT_OPTION_AUDIO = "http://10.10.16.135/pa.mp3"
         const val SUCCESS_AUDIO = "http://10.10.16.135/success.mp3"
         const val FAILED_AUDIO = "http://10.10.16.135/failed.mp3"
         const val SUCCESS_VIDEO = "http://10.10.16.135/success.webm"

@@ -63,6 +63,13 @@ class TrainingQuestionRepositoryTest {
 
             assertEquals("http://10.10.16.135:5000/lansys/local-media/prompt.mp3", choice.promptAudioUrl)
             assertEquals(listOf(false, true), choice.options.map { it.isCorrect })
+            assertEquals(
+                listOf(
+                    "http://10.10.16.135:5000/lansys/local-media/child_course_once_tingbian_bi.mp3",
+                    "http://10.10.16.135:5000/lansys/local-media/prompt.mp3",
+                ),
+                choice.options.map { it.audioUrl },
+            )
             assertEquals("http://10.10.16.135:5000/lansys/local-media/success.mp3", choice.feedback?.success?.audioUrl)
 
             api.response = response(samplesWord())
@@ -145,7 +152,7 @@ class TrainingQuestionRepositoryTest {
     private companion object {
         val COURSE = TrainingCourse(3, 8, "课程", "http://10.10.16.135/course.png", 0, 1)
         const val IDENTIFICATION =
-            """{"audiourl":"/lansys/local-media/prompt.mp3","feed_back":{"success":{"sound_url":"/lansys/local-media/success.mp3","picture_url":"/lansys/local-media/success.webm","poster_url":"/lansys/local-media/success.png"},"failed":{"sound_url":"/lansys/local-media/failed.mp3","picture_url":"/lansys/local-media/failed.webm"}},"content":[{"ID":0,"text":"u","picture_url":"/lansys/local-media/u.png","feed_back":"failed"},{"ID":1,"text":"e","picture_url":"/lansys/local-media/e.png","feed_back":"success"}]}"""
+            """{"audiourl":"/lansys/local-media/prompt.mp3","feed_back":{"success":{"sound_url":"/lansys/local-media/success.mp3","picture_url":"/lansys/local-media/success.webm","poster_url":"/lansys/local-media/success.png"},"failed":{"sound_url":"/lansys/local-media/failed.mp3","picture_url":"/lansys/local-media/failed.webm"}},"content":[{"ID":0,"text":"笔(bǐ)","picture_url":"/lansys/local-media/child_course_once_tingbian_笔.png","feed_back":"failed"},{"ID":1,"text":"e","picture_url":"/lansys/local-media/e.png","feed_back":"success"}]}"""
 
         fun guided(text: String) =
             """{"text":"$text","repeat_soundurl":"/lansys/local-media/guide.mp3","poster_url":"/lansys/local-media/poster.png","animation_url":"/lansys/local-media/action.webm","success_sound":"/lansys/local-media/success.mp3","sound_url":"/lansys/local-media/example.mp3"}"""

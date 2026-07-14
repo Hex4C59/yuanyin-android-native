@@ -831,60 +831,53 @@ private fun QuestionContent(
             }
         is TrainingQuestionContent.Guided -> {
             var guideVideoStarted by rememberSaveable(content.animationUrl) { mutableStateOf(false) }
-            val durationPrompt =
-                content.title
-                    .substringBefore("，点击图片播放标准音")
-                    .substringBefore(",点击图片播放标准音")
-                    .replace("发音/", "发音 /")
-                    .trim()
+            val isDuration = template == StageTemplate.DurationTraining
+            val primaryPrompt =
+                if (isDuration) {
+                    content.title
+                        .substringBefore("，点击图片播放标准音")
+                        .substringBefore(",点击图片播放标准音")
+                        .replace("发音/", "发音 /")
+                        .trim()
+                } else {
+                    content.title
+                }
+            val supportingPrompt = if (isDuration) "点击图片播放标准音" else content.instruction
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(YuanyinLayout.sectionSpacing),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),
             ) {
-                if (template == StageTemplate.DurationTraining) {
-                    item {
-                        Column(
-                            modifier =
-                                Modifier
-                                    .widthIn(max = 520.dp)
-                                    .fillMaxWidth()
-                                    .testTag("duration-instruction-block"),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Text(
-                                durationPrompt,
-                                modifier = Modifier.fillMaxWidth(),
-                                textAlign = TextAlign.Center,
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Text(
-                                "点击图片播放标准音",
-                                modifier = Modifier.fillMaxWidth(),
-                                textAlign = TextAlign.Center,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                } else {
-                    item {
+                item {
+                    Column(
+                        modifier =
+                            Modifier
+                                .widthIn(max = 520.dp)
+                                .fillMaxWidth()
+                                .testTag("guided-instruction-block"),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
                         Text(
-                            content.title,
+                            primaryPrompt,
                             modifier = Modifier.fillMaxWidth(),
+                            textAlign = TextAlign.Center,
                             style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Medium,
+                            fontWeight = FontWeight.SemiBold,
                         )
-                    }
-                    if (content.instruction.isNotBlank()) {
-                        item {
+                        if (supportingPrompt.isNotBlank()) {
                             Text(
-                                content.instruction,
+                                supportingPrompt,
                                 modifier = Modifier.fillMaxWidth(),
-                                style = MaterialTheme.typography.bodyLarge,
+                                textAlign = if (isDuration) TextAlign.Center else TextAlign.Start,
+                                style =
+                                    if (isDuration) {
+                                        MaterialTheme.typography.bodyMedium
+                                    } else {
+                                        MaterialTheme.typography.bodyLarge
+                                    },
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
@@ -903,10 +896,10 @@ private fun QuestionContent(
                                 } else {
                                     4f / 3f
                                 },
-                            ).then(
+                            ).testTag("guided-media")
+                            .then(
                                 if (template == StageTemplate.DurationTraining) {
                                     Modifier
-                                        .testTag("duration-guide-image")
                                         .clickable(
                                             enabled = durationGuideEnabled,
                                             onClickLabel = "播放音长标准音",

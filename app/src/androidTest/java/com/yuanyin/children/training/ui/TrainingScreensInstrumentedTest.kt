@@ -356,7 +356,8 @@ class TrainingScreensInstrumentedTest {
                                                 title = "点击录音按钮，吹灭蜡烛",
                                                 instruction = "",
                                                 imageUrl = "",
-                                                posterUrl = "http://10.10.16.135/poster.png",
+                                                posterUrl =
+                                                    "http://10.10.16.135:5000/lansys/local-media/assets/common/image/blow.png",
                                                 animationUrl = "http://10.10.16.135/action.webm",
                                                 exampleAudioUrl = "http://10.10.16.135/prompt.mp3",
                                                 successAudioUrl = "http://10.10.16.135/success.mp3",
@@ -393,6 +394,10 @@ class TrainingScreensInstrumentedTest {
 
         composeRule.onNodeWithText("帮助").assertIsDisplayed()
         composeRule.onNodeWithText("知道了").performClick()
+        assertGuidedContentLayout(4f / 3f)
+        composeRule.onNodeWithText("第 1 题").assertDoesNotExist()
+        Thread.sleep(1_500)
+        captureRoot("p7-training-guided-breath-tablet.png")
         composeRule.onNodeWithContentDescription("开始呼吸录音").assertIsNotEnabled()
         composeRule.onNodeWithContentDescription("播放呼吸提示音").performClick()
         assertEquals(1, promptClicks)
@@ -514,13 +519,8 @@ class TrainingScreensInstrumentedTest {
         composeRule.onNodeWithText("第 1 题").assertDoesNotExist()
         composeRule.onNodeWithText("请尽可能持续发音 /a:/").assertIsDisplayed()
         composeRule.onNodeWithText("点击图片播放标准音").assertIsDisplayed()
-        val instructionBounds =
-            composeRule.onNodeWithTag("duration-instruction-block").fetchSemanticsNode().boundsInRoot
-        val imageBounds = composeRule.onNodeWithTag("duration-guide-image").fetchSemanticsNode().boundsInRoot
-        assertEquals(instructionBounds.center.x, imageBounds.center.x, imageBounds.width * 0.03f)
-        assertTrue(instructionBounds.bottom < imageBounds.top)
-        assertEquals(16f / 9f, imageBounds.width / imageBounds.height, 0.05f)
-        composeRule.onNodeWithTag("duration-guide-image").assertIsNotEnabled()
+        assertGuidedContentLayout(16f / 9f)
+        composeRule.onNodeWithTag("guided-media").assertIsNotEnabled()
         Thread.sleep(1_500)
         val output =
             File(
@@ -537,7 +537,7 @@ class TrainingScreensInstrumentedTest {
         composeRule.onNodeWithContentDescription("开始音长录音").assertIsNotEnabled()
         composeRule.onNodeWithContentDescription("播放音长提示音").performClick()
         assertEquals(1, promptClicks)
-        composeRule.onNodeWithTag("duration-guide-image").assertIsEnabled().performClick()
+        composeRule.onNodeWithTag("guided-media").assertIsEnabled().performClick()
         assertEquals(1, guideClicks)
         composeRule.onNodeWithContentDescription("开始音长录音").assertIsEnabled().performClick()
         assertEquals(1, recordClicks)
@@ -612,7 +612,8 @@ class TrainingScreensInstrumentedTest {
                                                 title = "点击图片，根据视频指导开始动作",
                                                 instruction = "全身放松，一手放腹",
                                                 imageUrl = "",
-                                                posterUrl = "http://10.10.16.135/poster.png",
+                                                posterUrl =
+                                                    "http://10.10.16.135:5000/lansys/local-media/course/elder/breathing/smooth_breathing_one_hand.png",
                                                 animationUrl = "http://10.10.16.135/guide.mp4",
                                                 exampleAudioUrl = "",
                                                 successAudioUrl = "http://10.10.16.135/success.mp3",
@@ -653,6 +654,10 @@ class TrainingScreensInstrumentedTest {
             .onNodeWithText("录音结束后会先检测有效声音", substring = true)
             .assertIsDisplayed()
         composeRule.onNodeWithText("知道了").performClick()
+        assertGuidedContentLayout(16f / 9f)
+        composeRule.onNodeWithText("第 1 题").assertDoesNotExist()
+        Thread.sleep(1_500)
+        captureRoot("p7-training-guided-new-breath-tablet.png")
         composeRule.onNodeWithContentDescription("播放呼吸提示音").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("播放动作指导视频").assertIsDisplayed().performClick()
         composeRule.onNodeWithContentDescription("呼吸动作指导视频").assertIsDisplayed()
@@ -771,6 +776,7 @@ class TrainingScreensInstrumentedTest {
         }
 
         composeRule.onNodeWithText("知道了").performClick()
+        assertGuidedContentLayout(16f / 9f)
         composeRule.onNodeWithContentDescription("播放动作指导视频").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("下一题").assertIsNotEnabled()
         composeRule.onNodeWithContentDescription("开始呼吸动作录音").performClick()
@@ -786,6 +792,8 @@ class TrainingScreensInstrumentedTest {
         composeRule.onNodeWithContentDescription("下一题").assertIsEnabled().performClick()
         assertEquals(1, nextClicks)
         composeRule.onNodeWithText("2/2").assertIsDisplayed()
+        assertGuidedContentLayout(16f / 9f)
+        composeRule.onNodeWithText("第 2 题").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("完成深呼吸训练").assertIsNotEnabled()
         composeRule.onNodeWithContentDescription("播放动作指导视频").assertIsDisplayed()
 
@@ -1033,6 +1041,30 @@ class TrainingScreensInstrumentedTest {
                         ),
                 ),
         )
+
+    private fun assertGuidedContentLayout(expectedAspectRatio: Float) {
+        val instructionBounds =
+            composeRule.onNodeWithTag("guided-instruction-block").fetchSemanticsNode().boundsInRoot
+        val mediaBounds = composeRule.onNodeWithTag("guided-media").fetchSemanticsNode().boundsInRoot
+        assertEquals(instructionBounds.center.x, mediaBounds.center.x, mediaBounds.width * 0.03f)
+        assertTrue(instructionBounds.bottom < mediaBounds.top)
+        assertEquals(expectedAspectRatio, mediaBounds.width / mediaBounds.height, 0.05f)
+    }
+
+    private fun captureRoot(fileName: String) {
+        val output =
+            File(
+                InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null),
+                fileName,
+            )
+        FileOutputStream(output).use { stream ->
+            composeRule
+                .onRoot()
+                .captureToImage()
+                .asAndroidBitmap()
+                .compress(Bitmap.CompressFormat.PNG, 100, stream)
+        }
+    }
 
     private fun trainingCourse() =
         TrainingCourse(

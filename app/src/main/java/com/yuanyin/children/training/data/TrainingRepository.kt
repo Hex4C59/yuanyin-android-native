@@ -483,7 +483,7 @@ class DefaultTrainingRepository(
                     },
                 successAudioUrl =
                     if (template == StageTemplate.BreathTraining) {
-                        repeatAudio
+                        ""
                     } else {
                         explicitSuccess
                     },

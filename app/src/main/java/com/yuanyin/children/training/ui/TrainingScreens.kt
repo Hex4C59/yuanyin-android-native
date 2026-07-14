@@ -868,7 +868,10 @@ private fun QuestionContent(
                             ),
                     ) {
                         when {
-                            template == StageTemplate.BreathTraining && practice.breathTriggered ->
+                            template == StageTemplate.BreathTraining &&
+                                practice.breathTriggered &&
+                                practice.hasRecorded &&
+                                !practice.isRecording ->
                                 InternalMediaVideo(
                                     videoUrl = content.animationUrl,
                                     mediaDescription = "呼吸训练达标动画",

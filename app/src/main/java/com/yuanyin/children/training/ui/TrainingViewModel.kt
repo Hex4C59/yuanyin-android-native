@@ -723,9 +723,7 @@ class TrainingViewModel(
                                 message = null,
                             ),
                     )
-            TrainingPlaybackPurpose.BreathSuccess,
-            TrainingPlaybackPurpose.DurationGuide,
-            -> Unit
+            TrainingPlaybackPurpose.DurationGuide -> Unit
             TrainingPlaybackPurpose.PracticeRecording ->
                 mutableQuestionState.value =
                     mutableQuestionState.value.copy(
@@ -766,9 +764,7 @@ class TrainingViewModel(
                                 message = TrainingPracticeMessage.PromptPlaybackFailed,
                             ),
                     )
-            TrainingPlaybackPurpose.BreathSuccess,
-            TrainingPlaybackPurpose.DurationGuide,
-            -> Unit
+            TrainingPlaybackPurpose.DurationGuide -> Unit
             TrainingPlaybackPurpose.PracticeRecording ->
                 mutableQuestionState.value =
                     mutableQuestionState.value.copy(
@@ -950,11 +946,6 @@ class TrainingViewModel(
                         message = null,
                     ),
             )
-        if (state.practice.breathTriggered) {
-            recordingPracticeContent()?.successAudioUrl?.takeIf(String::isNotBlank)?.let { successUrl ->
-                playAudio(successUrl, TrainingPlaybackPurpose.BreathSuccess)
-            }
-        }
     }
 
     private suspend fun analyzeDurationRecording(recording: AudioRecording) {
@@ -1148,7 +1139,6 @@ private enum class TrainingPlaybackPurpose {
     IdentificationSuccessFeedback,
     IdentificationFailedFeedback,
     PracticePrompt,
-    BreathSuccess,
     DurationGuide,
     PracticeRecording,
 }

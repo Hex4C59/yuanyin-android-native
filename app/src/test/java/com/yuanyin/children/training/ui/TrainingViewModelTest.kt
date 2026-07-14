@@ -346,7 +346,7 @@ class TrainingViewModelTest {
         }
 
     @Test
-    fun `breath prompt gates recording and sustained level triggers one clean completion`() =
+    fun `breath prompt gates recording and sustained level stops without playing repeat audio`() =
         runTest(dispatcher) {
             repository.stageResult = TrainingStageListResult.Success(BREATH_CATALOG)
             viewModel.loadStages("1001", COURSE)
@@ -379,8 +379,9 @@ class TrainingViewModelTest {
             assertEquals(1, capture.stopCalls)
             assertEquals(false, viewModel.questionState.value.practice.isRecording)
             assertEquals(true, viewModel.questionState.value.practice.breathTriggered)
+            assertEquals(true, viewModel.questionState.value.practice.hasRecorded)
             assertEquals(listOf("training-recording"), fileStore.deletedIds)
-            assertEquals(AudioSource.Remote(BREATH_SUCCESS), playback.played.last())
+            assertEquals(listOf(AudioSource.Remote(BREATH_PROMPT)), playback.played)
         }
 
     @Test
@@ -801,7 +802,7 @@ class TrainingViewModelTest {
                         posterUrl = "http://10.10.16.135/poster.png",
                         animationUrl = "http://10.10.16.135/action.webm",
                         exampleAudioUrl = BREATH_PROMPT,
-                        successAudioUrl = BREATH_SUCCESS,
+                        successAudioUrl = "",
                         failedAudioUrl = "",
                     ),
             ),
@@ -981,7 +982,6 @@ class TrainingViewModelTest {
         const val SUCCESS_VIDEO = "http://10.10.16.135/success.webm"
         const val SUCCESS_POSTER = "http://10.10.16.135/success.png"
         const val BREATH_PROMPT = "http://10.10.16.135/breath-prompt.mp3"
-        const val BREATH_SUCCESS = "http://10.10.16.135/breath-success.mp3"
         const val DURATION_PROMPT = "http://10.10.16.135/duration-prompt.mp3"
         const val DURATION_GUIDE = "http://10.10.16.135/duration-guide.mp3"
     }

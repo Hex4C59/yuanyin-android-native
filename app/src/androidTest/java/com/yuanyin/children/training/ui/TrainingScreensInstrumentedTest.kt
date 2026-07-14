@@ -329,61 +329,65 @@ class TrainingScreensInstrumentedTest {
         var recordClicks = 0
         var stopClicks = 0
         var completionClicks = 0
+        val practiceState = mutableStateOf(TrainingPracticeUiState())
         composeRule.activity.setContent {
-            var practice by remember { mutableStateOf(TrainingPracticeUiState()) }
-            YuanyinTheme {
-                TrainingCatalogScreen(
-                    courseState = TrainingCourseUiState(hasLoaded = true, courses = listOf(course)),
-                    stageState =
-                        TrainingStageUiState(
-                            course = course,
-                            catalog = TrainingStageCatalog("f9499c90-038f-4ee3-8567-407393234006", listOf(stage)),
-                        ),
-                    questionState =
-                        TrainingQuestionUiState(
-                            course = course,
-                            stage = stage,
-                            requestedPage = 1,
-                            question =
-                                TrainingQuestion(
-                                    partId = 391,
-                                    page = 1,
-                                    totalPages = 1,
-                                    template = StageTemplate.BreathTraining,
-                                    content =
-                                        TrainingQuestionContent.Guided(
-                                            title = "点击录音按钮，吹灭蜡烛",
-                                            instruction = "",
-                                            imageUrl = "",
-                                            posterUrl = "http://10.10.16.135/poster.png",
-                                            animationUrl = "http://10.10.16.135/action.webm",
-                                            exampleAudioUrl = "http://10.10.16.135/prompt.mp3",
-                                            successAudioUrl = "http://10.10.16.135/success.mp3",
-                                            failedAudioUrl = "",
-                                        ),
-                                ),
-                            practice = practice,
-                        ),
-                    expanded = true,
-                    onCoursesVisible = {},
-                    onCourseClick = {},
-                    onCourseBack = {},
-                    onCourseRetry = {},
-                    onStageRetry = {},
-                    onTogglePracticePrompt = {
-                        promptClicks += 1
-                        practice = practice.copy(isPromptCompleted = true)
-                    },
-                    onStartPracticeRecording = {
-                        recordClicks += 1
-                        practice = practice.copy(isRecording = true, inputLevelPercent = 62)
-                    },
-                    onStopPracticeRecording = {
-                        stopClicks += 1
-                        practice = practice.copy(isRecording = false, hasRecorded = true)
-                    },
-                    onCompletePracticeTraining = { completionClicks += 1 },
-                )
+            CompositionLocalProvider(LocalAuthenticatedMediaHttpClient provides OkHttpClient()) {
+                YuanyinTheme {
+                    TrainingCatalogScreen(
+                        courseState = TrainingCourseUiState(hasLoaded = true, courses = listOf(course)),
+                        stageState =
+                            TrainingStageUiState(
+                                course = course,
+                                catalog = TrainingStageCatalog("f9499c90-038f-4ee3-8567-407393234006", listOf(stage)),
+                            ),
+                        questionState =
+                            TrainingQuestionUiState(
+                                course = course,
+                                stage = stage,
+                                requestedPage = 1,
+                                question =
+                                    TrainingQuestion(
+                                        partId = 391,
+                                        page = 1,
+                                        totalPages = 1,
+                                        template = StageTemplate.BreathTraining,
+                                        content =
+                                            TrainingQuestionContent.Guided(
+                                                title = "点击录音按钮，吹灭蜡烛",
+                                                instruction = "",
+                                                imageUrl = "",
+                                                posterUrl = "http://10.10.16.135/poster.png",
+                                                animationUrl = "http://10.10.16.135/action.webm",
+                                                exampleAudioUrl = "http://10.10.16.135/prompt.mp3",
+                                                successAudioUrl = "http://10.10.16.135/success.mp3",
+                                                failedAudioUrl = "",
+                                            ),
+                                    ),
+                                practice = practiceState.value,
+                            ),
+                        expanded = true,
+                        onCoursesVisible = {},
+                        onCourseClick = {},
+                        onCourseBack = {},
+                        onCourseRetry = {},
+                        onStageRetry = {},
+                        onTogglePracticePrompt = {
+                            promptClicks += 1
+                            practiceState.value = practiceState.value.copy(isPromptCompleted = true)
+                        },
+                        onStartPracticeRecording = {
+                            recordClicks += 1
+                            practiceState.value =
+                                practiceState.value.copy(isRecording = true, inputLevelPercent = 62)
+                        },
+                        onStopPracticeRecording = {
+                            stopClicks += 1
+                            practiceState.value =
+                                practiceState.value.copy(isRecording = false, hasRecorded = true)
+                        },
+                        onCompletePracticeTraining = { completionClicks += 1 },
+                    )
+                }
             }
         }
 
@@ -395,9 +399,14 @@ class TrainingScreensInstrumentedTest {
         composeRule.onNodeWithContentDescription("开始呼吸录音").assertIsEnabled().performClick()
         assertEquals(1, recordClicks)
         composeRule.onNodeWithText("录音中，最长10秒").assertIsDisplayed()
+        composeRule.runOnIdle {
+            practiceState.value = practiceState.value.copy(breathTriggered = true)
+        }
+        composeRule.onNodeWithContentDescription("呼吸训练达标动画").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("停止呼吸录音").assertIsDisplayed().performClick()
         assertEquals(1, stopClicks)
-        composeRule.onNodeWithText("本题录音已完成").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("呼吸训练达标动画").assertIsDisplayed()
+        composeRule.onNodeWithText("已达到训练标准").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("完成呼吸训练").performClick()
         assertEquals(1, completionClicks)
     }

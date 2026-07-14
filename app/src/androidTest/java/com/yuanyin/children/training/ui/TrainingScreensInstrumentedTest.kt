@@ -464,7 +464,7 @@ class TrainingScreensInstrumentedTest {
                                         template = StageTemplate.DurationTraining,
                                         content =
                                             TrainingQuestionContent.Guided(
-                                                title = "请尽可能持续发音/a:/",
+                                                title = "请尽可能持续发音/a:/，点击图片播放标准音",
                                                 instruction = "",
                                                 imageUrl = "",
                                                 posterUrl =
@@ -510,10 +510,34 @@ class TrainingScreensInstrumentedTest {
             .onNodeWithText("录音结束后，树的生长时间会反馈本次发音的音长。", substring = true)
             .assertIsDisplayed()
         composeRule.onNodeWithText("知道了").performClick()
+        composeRule.onNodeWithContentDescription("播放5秒音长示范").assertDoesNotExist()
+        composeRule.onNodeWithText("第 1 题").assertDoesNotExist()
+        composeRule.onNodeWithText("请尽可能持续发音 /a:/").assertIsDisplayed()
+        composeRule.onNodeWithText("点击图片播放标准音").assertIsDisplayed()
+        val instructionBounds =
+            composeRule.onNodeWithTag("duration-instruction-block").fetchSemanticsNode().boundsInRoot
+        val imageBounds = composeRule.onNodeWithTag("duration-guide-image").fetchSemanticsNode().boundsInRoot
+        assertEquals(instructionBounds.center.x, imageBounds.center.x, imageBounds.width * 0.03f)
+        assertTrue(instructionBounds.bottom < imageBounds.top)
+        assertEquals(16f / 9f, imageBounds.width / imageBounds.height, 0.05f)
+        composeRule.onNodeWithTag("duration-guide-image").assertIsNotEnabled()
+        Thread.sleep(1_500)
+        val output =
+            File(
+                InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null),
+                "p7.3d-duration-layout-tablet.png",
+            )
+        FileOutputStream(output).use { stream ->
+            composeRule
+                .onRoot()
+                .captureToImage()
+                .asAndroidBitmap()
+                .compress(Bitmap.CompressFormat.PNG, 100, stream)
+        }
         composeRule.onNodeWithContentDescription("开始音长录音").assertIsNotEnabled()
         composeRule.onNodeWithContentDescription("播放音长提示音").performClick()
         assertEquals(1, promptClicks)
-        composeRule.onNodeWithContentDescription("播放5秒音长示范").assertIsEnabled().performClick()
+        composeRule.onNodeWithTag("duration-guide-image").assertIsEnabled().performClick()
         assertEquals(1, guideClicks)
         composeRule.onNodeWithContentDescription("开始音长录音").assertIsEnabled().performClick()
         assertEquals(1, recordClicks)

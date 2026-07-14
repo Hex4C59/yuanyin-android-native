@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -64,6 +65,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -489,6 +491,13 @@ private fun TrainingQuestionScreen(
                         onIdentificationChoice = onIdentificationChoice,
                         template = stage.template,
                         practice = state.practice,
+                        durationGuideEnabled =
+                            isDurationTraining &&
+                                state.practice.isPromptCompleted &&
+                                !state.practice.isRecording &&
+                                !state.practice.isAnalyzing &&
+                                !state.isCompleting,
+                        onDurationGuideClick = onPlayDurationGuide,
                     )
                 state.message != null -> MessageState("训练题目加载失败。", onRetry, Modifier.fillMaxSize())
                 state.isEmpty -> MessageState("该题资源不存在。", onRetry, Modifier.fillMaxSize())
@@ -583,18 +592,6 @@ private fun TrainingQuestionScreen(
                 }
             }
             if (isRecordingPractice) {
-                if (isDurationTraining) {
-                    IconButton(
-                        onClick = onPlayDurationGuide,
-                        enabled =
-                            state.practice.isPromptCompleted &&
-                                !state.practice.isRecording &&
-                                !state.practice.isAnalyzing &&
-                                !state.isCompleting,
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = "播放5秒音长示范")
-                    }
-                }
                 if (isNewBreath) {
                     IconButton(
                         onClick = onTogglePracticeRecordingPlayback,
@@ -639,9 +636,6 @@ private fun TrainingQuestionScreen(
                             },
                     )
                 }
-            }
-            if (!isAuditoryChoice) {
-                Text("第 ${state.requestedPage} 题", style = MaterialTheme.typography.labelLarge)
             }
             if (isAuditoryChoice && state.requestedPage == stage.totalParts) {
                 IconButton(
@@ -714,6 +708,8 @@ private fun QuestionContent(
     onIdentificationChoice: (Int) -> Unit,
     template: StageTemplate,
     practice: TrainingPracticeUiState,
+    durationGuideEnabled: Boolean,
+    onDurationGuideClick: () -> Unit,
 ) {
     when (content) {
         is TrainingQuestionContent.Choice ->
@@ -835,27 +831,62 @@ private fun QuestionContent(
             }
         is TrainingQuestionContent.Guided -> {
             var guideVideoStarted by rememberSaveable(content.animationUrl) { mutableStateOf(false) }
+            val durationPrompt =
+                content.title
+                    .substringBefore("，点击图片播放标准音")
+                    .substringBefore(",点击图片播放标准音")
+                    .replace("发音/", "发音 /")
+                    .trim()
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(YuanyinLayout.sectionSpacing),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),
             ) {
-                item {
-                    Text(
-                        content.title,
-                        modifier = Modifier.fillMaxWidth(),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Medium,
-                    )
-                }
-                if (content.instruction.isNotBlank()) {
+                if (template == StageTemplate.DurationTraining) {
+                    item {
+                        Column(
+                            modifier =
+                                Modifier
+                                    .widthIn(max = 520.dp)
+                                    .fillMaxWidth()
+                                    .testTag("duration-instruction-block"),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                durationPrompt,
+                                modifier = Modifier.fillMaxWidth(),
+                                textAlign = TextAlign.Center,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                "点击图片播放标准音",
+                                modifier = Modifier.fillMaxWidth(),
+                                textAlign = TextAlign.Center,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                } else {
                     item {
                         Text(
-                            content.instruction,
+                            content.title,
                             modifier = Modifier.fillMaxWidth(),
-                            style = MaterialTheme.typography.bodyLarge,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Medium,
                         )
+                    }
+                    if (content.instruction.isNotBlank()) {
+                        item {
+                            Text(
+                                content.instruction,
+                                modifier = Modifier.fillMaxWidth(),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                        }
                     }
                 }
                 item {
@@ -864,7 +895,26 @@ private fun QuestionContent(
                             .widthIn(max = 520.dp)
                             .fillMaxWidth()
                             .aspectRatio(
-                                if (template in NEW_BREATH_TEMPLATES) 16f / 9f else 4f / 3f,
+                                if (
+                                    template == StageTemplate.DurationTraining ||
+                                    template in NEW_BREATH_TEMPLATES
+                                ) {
+                                    16f / 9f
+                                } else {
+                                    4f / 3f
+                                },
+                            ).then(
+                                if (template == StageTemplate.DurationTraining) {
+                                    Modifier
+                                        .testTag("duration-guide-image")
+                                        .clickable(
+                                            enabled = durationGuideEnabled,
+                                            onClickLabel = "播放音长标准音",
+                                            onClick = onDurationGuideClick,
+                                        )
+                                } else {
+                                    Modifier
+                                },
                             ),
                     ) {
                         when {

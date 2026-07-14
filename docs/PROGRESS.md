@@ -4,10 +4,10 @@
 
 ## 当前状态
 
-- 当前阶段：P0-P4与P6已关闭；P5.4b2a1当前版本手机基础真机切片完成，外部音频场景按用户决定延期，继续后续功能实现。
-- 当前任务：P7.2c-a/P7.3c气息、P7.3d音长和P7.3e新呼吸一的软件、当前双设备及真实后端子切片均已关闭；三个录放模板继续受ADR-056延期门禁阻止并保持`IN_PROGRESS`。严格顺序转入P7.3f，先冻结NewBreathTwo真实course/stage/template映射，不沿用9001同号假设。
+- 当前阶段：P0-P4与P6已关闭；P5外部音频场景按用户决定延期，P7.3f当前软件/设备/后端子切片已关闭。
+- 当前任务：P7.3g音高控制契约审计；先核对Widget、真实数据库和API的course/stage/template、录音、本地音高分析和最终空`voiceURL`契约。
 - 总体状态：`IN_PROGRESS`。
-- Android工程：P1工程底座与历史SpeakNow启动图标均已完成；P2认证/会话/注册/安全记住密码、P3原生主壳与只读业务、P4资料编辑与设置均已完成；P7.3a/P7.3b两个非录音听觉模板已完成；P7.3c气息训练已具备真实音量触发，P7.3d音长训练已具备5秒录音、受控WAV、本地Native分析和时长反馈；康复占位已替换为原生六元音示范、录音和AI轨迹页面。
+- Android工程：P1工程底座与历史SpeakNow启动图标均已完成；P2认证/会话/注册/安全记住密码、P3主壳与课程浏览、P4资料编辑、设置与课程免费购买均已完成；P7.3a/P7.3b两个非录音听觉模板已完成；P7.3c气息训练已具备真实音量触发，P7.3d音长训练已具备5秒录音、受控WAV、本地Native分析和时长反馈；康复占位已替换为原生六元音示范、录音和AI轨迹页面。
 - 当前阻塞：P5.4b2a2的人工听感、耳机路由和真实来电由用户延期；P5.4b2b仍缺Android 12/API 31手机及相同场景。两项不阻塞后续实现，但继续阻止P5退出、P7.2c-a/P7.3c/P7.3d/P7.3e等依赖真实录放节点标记`VERIFIED`和P8交付。P7.3j声调训练开工前仍须建立不下发客户端Secret且校验真实内容的安全训练上传；P7.3f-P7.3i不上传。
 
 ## 已完成
@@ -92,11 +92,12 @@
 | 2026-07-14 | P7.2c-a/P7.3c可先实施切片 | 完成气息训练提示门禁、真实PCM、逐缓冲区音量触发、动作动画、清理和单次完成记录 | 双设备真实麦克风与可控公开测试音源、真实后端副作用核验/回滚、`evidence/p7/p7.3c-real-breath-*.png`；ADR-056门禁仍开放 |
 | 2026-07-14 | P7.3d可先实施切片 | 完成音长训练提示/示范、5秒PCM、受控WAV、本地Native音长、定时树动画、清理和单次完成记录 | 华为Android 12平板横向与Galaxy Android 16手机真实麦克风、真实后端副作用核验/回滚、`evidence/p7/p7.3d-*`；ADR-056门禁仍开放 |
 | 2026-07-14 | P7.3e可先实施切片 | 只开放elder课程9001，完成真实指导视频、10秒PCM、规范WAV、静音检测、本地回放、清理和空语音完成记录 | 华为Android 12平板与Galaxy Android 16手机真实麦克风；真实后端单次副作用核验/回滚；`evidence/p7/p7.3e-*`；ADR-056门禁仍开放 |
+| 2026-07-14 | P7.3f可先实施切片 | 以child course1/stage26完成两页逐页录音、WAV静音检测、本地回放、跨页清理和最终part86空语音记录 | 三变体各187项JVM、华为85项完整仪器、双真机真实两页、真实后端精确副作用/回滚；`evidence/p7/p7.3f-*`；ADR-056门禁仍开放 |
 
 ## 下一步（严格顺序）
 
-1. 开始P7.3f新呼吸二：先核对Widget、真实数据库和API的course/stage/template映射；数据库已证明9002是`Pitch_control`而非NewBreathTwo，不得按编号猜测或提前开放9002-9009。
-2. 映射冻结后按顺序继续P7.3f-P7.3i；在P7.3j开工前完成P7.2c-b安全上传，再完成P7.3j-P7.3k与P7.4；进入最终延期硬件验收前补齐P7.5c原生180秒真实超时收尾。
+1. 开始P7.3g音高控制：先核对Widget、真实数据库和API的course/stage/template、录音、本地音高分析和最终空`voiceURL`契约；不得因为9002名称恰好匹配Pitch就沿用9001的老人课程开放方式。
+2. P7.3g关闭当前设备子切片后继续P7.3h-P7.3i；在P7.3j开工前完成P7.2c-b安全上传，再完成P7.3j-P7.3k与P7.4；进入最终延期硬件验收前补齐P7.5c原生180秒真实超时收尾。
 3. 后续功能实现完成后，按用户决定恢复P5.4b2a2的听感/耳机/真实来电和P5.4b2b的Android 12手机验证；全部关闭后才进入P8。
 
 ## 会话记录模板
@@ -147,6 +148,22 @@
 风险：无新增风险；本轮为L1局部Compose布局，未运行不相关的完整仪器套件或`qualityGate`
 未完成：P7.3g及后续训练模板、既有ADR-056延期项
 下一步：按路线图返回P7.3g音高控制契约审计
+提交：见包含本记录的本地Git提交
+```
+
+```text
+日期：2026-07-14
+任务：P7.3f新呼吸二契约与计划调整
+状态：IN_PROGRESS
+修改：冻结当前Widget、Java查询、真实API和媒体事实；确认部署NewBreathTwo不是历史老人课程9002，而是child course1/template6的stage26，两页分别为part85和part86。Repository新增模板精确完成；ViewModel复用受管WAV/本地静音/回放但要求两页分别录音，未录音拒绝翻页或完成，翻页删除上一页WAV并重置状态；Compose两页使用16:9手工启动有声指导视频、专属帮助、录音/分析/本地回放和最终完成控件。修复导航与loadQuestion重复取消清理协程导致上一页WAV可能残留的问题
+验证：真实合成child账号getMycourses返回course1和既有course101夹具，course1的tempateID为6；getCourseStage返回stage26/NewBreathTwo_training/partsTotal=2且初始status=0；getPartInfo两页分别返回part85/86。Java CourseCatalogQueryRepository证明临时stage25状态可让stage26变为status=1，无客户端旁路。两张PNG及两段1920x1080 H.264/AAC MP4均HTTP 200，视频分别39.3秒与72.0秒。Repository/ViewModel/Compose覆盖最终part86空语音、模板拒绝、两页新录音门禁、10秒录音、WAV/静音/回放、跨页清理与单飞完成；debugGate 99任务、qualityGate 175任务通过，三变体各187项JVM测试0失败。华为Android 12平板完整仪器85项0失败，18项私有/外部条件用例按设计跳过；私有真实流程完成两页视频首帧、两次麦克风、两次本地回放和后端完成，Galaxy Android 16手机完成相同两页后离页且零后端写入。公开截图SHA-256分别为A8E18AB537E667D98F257365D1BE63DF5DF13ADF0BD21E7A7FB3C8A32C34CAC7和E04C3CA6AF4F12760A38ED0F7AD8CDBA84EB8F30C1773164FF2270CDACB166E4
+清理：三次临时stage25前置状态均以精确主键删除；两次因验收脚本等待视口外LazyColumn行而已真实完成的training/stage26副作用均按part86、空uploadVoice、status=2、learnedTimes=1和精确主键删除，最终training/stage25/stage26均为0。双机应用私有audio目录为空；账号、密码、JSESSIONID、诊断截图/XML与JDBC工具仅在Git忽略目录或远端/tmp，收口时删除。未修改Widget、远程Java源码、9002-9009、权限、域名、上传或Secret；远程既有AI服务脏改动保持原状
+计划偏差：原路线图按名称顺序把新呼吸二放在9001之后，真实数据库和API证明9002是Pitch_control，唯一部署NewBreathTwo是儿童模板6中的stage26。首个ViewModel测试还发现previous/next与loadQuestion重复调用cancelActiveRecording，会由第二次调用取消第一次待执行的WAV删除；真实验收脚本最初又把视口外stage26未被Compose当成阶段缺失，后端事实和主动滚动证明只是LazyColumn虚拟化
+计划调整：P7.3f使用现有child合成账号和带唯一标记的零费用course1订单夹具，临时stage25状态只用于测试并全部回滚。录音清理由loadQuestion作为单一入口，previous/next只停止媒体；阶段验收先等待可见首行再主动滚动到stage26，不放宽超时或锁定。软件、当前双设备和真实后端子切片关闭，但P7.3f仍受ADR-056阻止并保持IN_PROGRESS
+决策：ADR-071转为VERIFIED；真实映射、逐页有效录音、跨页清理、服务端解锁和最终空语音边界已实现。ADR-056外部门禁不变
+风险：R-004的P7.3f路由和行为漂移已缓解；R-009的当前设备Raw/WAV格式与清理已缓解，人工听感、耳机路由、真实来电和Android 12手机仍未执行
+未完成：P7.3g-P7.3k、P7.2c-b、P7.4、P7.5c原生180秒真实超时及ADR-056延期项
+下一步：P7.3g音高控制契约审计，不沿用9001老人课程开放假设
 提交：见包含本记录的本地Git提交
 ```
 

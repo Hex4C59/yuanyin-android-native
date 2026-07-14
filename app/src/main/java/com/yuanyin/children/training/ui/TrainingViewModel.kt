@@ -330,7 +330,6 @@ class TrainingViewModel(
         val course = state.course ?: return
         val stage = state.stage ?: return
         if (state.isLoading || state.requestedPage <= 1) return
-        cancelActiveRecording()
         stopPlayback()
         loadQuestion(userId, course, stage, state.requestedPage - 1)
     }
@@ -339,8 +338,13 @@ class TrainingViewModel(
         val state = mutableQuestionState.value
         val course = state.course ?: return
         val stage = state.stage ?: return
-        if (state.isLoading || state.requestedPage >= stage.totalParts) return
-        cancelActiveRecording()
+        if (
+            state.isLoading ||
+            state.requestedPage >= stage.totalParts ||
+            (stage.template == StageTemplate.NewBreathTwoTraining && !state.practice.hasRecorded)
+        ) {
+            return
+        }
         stopPlayback()
         loadQuestion(userId, course, stage, state.requestedPage + 1)
     }
@@ -391,7 +395,7 @@ class TrainingViewModel(
         val state = mutableQuestionState.value
         val wav = activeWavFile ?: return
         if (
-            state.stage?.template != StageTemplate.NewBreathOneTraining ||
+            state.stage?.template !in NEW_BREATH_TEMPLATES ||
             !state.practice.hasRecorded ||
             state.practice.isRecording ||
             state.practice.isAnalyzing ||
@@ -611,7 +615,7 @@ class TrainingViewModel(
             state.practice.isRecording ||
             state.practice.isAnalyzing ||
             stage.template !in RECORDING_PRACTICE_TEMPLATES ||
-            (stage.template == StageTemplate.NewBreathOneTraining && !state.practice.hasRecorded) ||
+            (stage.template in NEW_BREATH_TEMPLATES && !state.practice.hasRecorded) ||
             question.page != stage.totalParts
         ) {
             return
@@ -631,6 +635,8 @@ class TrainingViewModel(
                                 repository.completeDurationTraining(userId, course, catalog, stage, question)
                             StageTemplate.NewBreathOneTraining ->
                                 repository.completeNewBreathOneTraining(userId, course, catalog, stage, question)
+                            StageTemplate.NewBreathTwoTraining ->
+                                repository.completeNewBreathTwoTraining(userId, course, catalog, stage, question)
                             else -> TrainingCompletionResult.InvalidRequest
                         }
                 ) {
@@ -919,7 +925,9 @@ class TrainingViewModel(
                 when (template) {
                     StageTemplate.BreathTraining -> completeBreathRecording(recording)
                     StageTemplate.DurationTraining -> analyzeDurationRecording(recording)
-                    StageTemplate.NewBreathOneTraining -> analyzeNewBreathOneRecording(recording)
+                    StageTemplate.NewBreathOneTraining,
+                    StageTemplate.NewBreathTwoTraining,
+                    -> analyzeNewBreathRecording(recording)
                     else -> updatePracticeFailure(TrainingPracticeMessage.RecordingUnavailable)
                 }
             }
@@ -1000,7 +1008,7 @@ class TrainingViewModel(
         }
     }
 
-    private suspend fun analyzeNewBreathOneRecording(recording: AudioRecording) {
+    private suspend fun analyzeNewBreathRecording(recording: AudioRecording) {
         if (recording.file != activeRawFile) return
         mutableQuestionState.value =
             mutableQuestionState.value.copy(
@@ -1101,6 +1109,12 @@ class TrainingViewModel(
                 StageTemplate.BreathTraining,
                 StageTemplate.DurationTraining,
                 StageTemplate.NewBreathOneTraining,
+                StageTemplate.NewBreathTwoTraining,
+            )
+        private val NEW_BREATH_TEMPLATES =
+            setOf(
+                StageTemplate.NewBreathOneTraining,
+                StageTemplate.NewBreathTwoTraining,
             )
 
         fun factory(

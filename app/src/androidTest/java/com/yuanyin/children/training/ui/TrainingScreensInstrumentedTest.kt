@@ -647,6 +647,130 @@ class TrainingScreensInstrumentedTest {
     }
 
     @Test
+    fun newBreathTwoRequiresValidRecordingOnEachPageBeforeNextOrCompletion() {
+        InstrumentationRegistry
+            .getInstrumentation()
+            .uiAutomation
+            .grantRuntimePermission(
+                InstrumentationRegistry.getInstrumentation().targetContext.packageName,
+                Manifest.permission.RECORD_AUDIO,
+            )
+        val course = trainingCourse()
+        val stage =
+            TrainingStage(
+                id = 26,
+                title = "深呼吸训练",
+                learnedTimes = 0,
+                isUnlocked = true,
+                totalParts = 2,
+                template = StageTemplate.NewBreathTwoTraining,
+                lastCompletedAt = "",
+            )
+        val page = mutableStateOf(1)
+        val practice = mutableStateOf(TrainingPracticeUiState(isPromptCompleted = true))
+        var nextClicks = 0
+        var completionClicks = 0
+        composeRule.activity.setContent {
+            CompositionLocalProvider(LocalAuthenticatedMediaHttpClient provides OkHttpClient()) {
+                YuanyinTheme {
+                    TrainingCatalogScreen(
+                        courseState = TrainingCourseUiState(hasLoaded = true, courses = listOf(course)),
+                        stageState =
+                            TrainingStageUiState(
+                                course = course,
+                                catalog =
+                                    TrainingStageCatalog(
+                                        "f9499c90-038f-4ee3-8567-407393234006",
+                                        listOf(stage),
+                                    ),
+                            ),
+                        questionState =
+                            TrainingQuestionUiState(
+                                course = course,
+                                stage = stage,
+                                requestedPage = page.value,
+                                question =
+                                    TrainingQuestion(
+                                        partId = 84 + page.value,
+                                        page = page.value,
+                                        totalPages = 2,
+                                        template = StageTemplate.NewBreathTwoTraining,
+                                        content =
+                                            TrainingQuestionContent.Guided(
+                                                title = "点击图片，根据视频指导开始动作",
+                                                instruction =
+                                                    if (page.value == 1) {
+                                                        "全身放松，双手下垂"
+                                                    } else {
+                                                        "全身放松，一手按腹"
+                                                    },
+                                                imageUrl = "",
+                                                posterUrl = "http://10.10.16.135/deep-${page.value}.png",
+                                                animationUrl = "http://10.10.16.135/deep-${page.value}.mp4",
+                                                exampleAudioUrl = "",
+                                                successAudioUrl = "http://10.10.16.135/success.mp3",
+                                                failedAudioUrl = "http://10.10.16.135/failed.mp3",
+                                            ),
+                                    ),
+                                practice = practice.value,
+                            ),
+                        expanded = true,
+                        onCoursesVisible = {},
+                        onCourseClick = {},
+                        onCourseBack = {},
+                        onCourseRetry = {},
+                        onStageRetry = {},
+                        onQuestionNext = {
+                            nextClicks += 1
+                            page.value = 2
+                            practice.value = TrainingPracticeUiState(isPromptCompleted = true)
+                        },
+                        onStartPracticeRecording = {
+                            practice.value = practice.value.copy(isRecording = true)
+                        },
+                        onStopPracticeRecording = {
+                            practice.value = practice.value.copy(isRecording = false, isAnalyzing = true)
+                        },
+                        onCompletePracticeTraining = { completionClicks += 1 },
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("知道了").performClick()
+        composeRule.onNodeWithContentDescription("播放动作指导视频").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("下一题").assertIsNotEnabled()
+        composeRule.onNodeWithContentDescription("开始呼吸动作录音").performClick()
+        composeRule.onNodeWithContentDescription("停止呼吸动作录音").performClick()
+        composeRule.onNodeWithText("正在检测有效声音...").assertIsDisplayed()
+        composeRule.runOnIdle {
+            practice.value =
+                practice.value.copy(
+                    isAnalyzing = false,
+                    hasRecorded = true,
+                )
+        }
+        composeRule.onNodeWithContentDescription("下一题").assertIsEnabled().performClick()
+        assertEquals(1, nextClicks)
+        composeRule.onNodeWithText("2/2").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("完成深呼吸训练").assertIsNotEnabled()
+        composeRule.onNodeWithContentDescription("播放动作指导视频").assertIsDisplayed()
+
+        composeRule.onNodeWithContentDescription("开始呼吸动作录音").performClick()
+        composeRule.onNodeWithContentDescription("停止呼吸动作录音").performClick()
+        composeRule.runOnIdle {
+            practice.value =
+                practice.value.copy(
+                    isAnalyzing = false,
+                    hasRecorded = true,
+                )
+        }
+        composeRule.onNodeWithText("录音有效，可播放确认").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("完成深呼吸训练").assertIsEnabled().performClick()
+        assertEquals(1, completionClicks)
+    }
+
+    @Test
     fun auditoryDiscriminationPreservesHelpPlaybackAndCompletionControls() {
         val course = trainingCourse()
         val stage =

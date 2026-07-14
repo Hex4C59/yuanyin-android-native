@@ -648,6 +648,51 @@ class TrainingViewModelTest {
             assertEquals(TrainingQuestionUiState(), viewModel.questionState.value)
         }
 
+    @Test
+    fun `new breath two requires a fresh valid recording on both pages and completes final part once`() =
+        runTest(dispatcher) {
+            openNewBreathTwoQuestion(page = 1)
+
+            viewModel.nextQuestion("1001")
+            advanceUntilIdle()
+            assertEquals(1, repository.questionCalls)
+            assertEquals(1, viewModel.questionState.value.requestedPage)
+
+            viewModel.startPracticeRecording()
+            advanceUntilIdle()
+            assertEquals(10_000L, capture.lastConfiguration?.maxDurationMillis)
+            viewModel.stopPracticeRecording()
+            advanceUntilIdle()
+            assertEquals(true, viewModel.questionState.value.practice.hasRecorded)
+
+            repository.questionResult = newBreathTwoQuestion(page = 2)
+            viewModel.nextQuestion("1001")
+            advanceUntilIdle()
+
+            assertEquals(2, repository.questionCalls)
+            assertEquals(2, viewModel.questionState.value.requestedPage)
+            assertEquals(false, viewModel.questionState.value.practice.hasRecorded)
+            assertEquals(listOf("training-recording", "training-analysis"), fileStore.deletedIds)
+
+            viewModel.completePracticeTraining("1001")
+            advanceUntilIdle()
+            assertEquals(0, repository.newBreathTwoCompletionCalls)
+
+            viewModel.startPracticeRecording()
+            advanceUntilIdle()
+            viewModel.stopPracticeRecording()
+            advanceUntilIdle()
+            repository.completionResult = TrainingCompletionResult.Success
+
+            viewModel.completePracticeTraining("1001")
+            viewModel.completePracticeTraining("1001")
+            advanceUntilIdle()
+
+            assertEquals(1, repository.newBreathTwoCompletionCalls)
+            assertEquals(2, repository.stageCalls)
+            assertEquals(TrainingQuestionUiState(), viewModel.questionState.value)
+        }
+
     private suspend fun TestScope.openDurationQuestion() {
         repository.stageResult = TrainingStageListResult.Success(DURATION_CATALOG)
         viewModel.loadStages("1001", COURSE)
@@ -665,6 +710,15 @@ class TrainingViewModelTest {
         advanceUntilIdle()
         repository.questionResult = newBreathOneQuestion()
         viewModel.openStage("1001", NEW_BREATH_ONE_STAGE)
+        advanceUntilIdle()
+    }
+
+    private suspend fun TestScope.openNewBreathTwoQuestion(page: Int) {
+        repository.stageResult = TrainingStageListResult.Success(NEW_BREATH_TWO_CATALOG)
+        viewModel.loadStages("1001", COURSE)
+        advanceUntilIdle()
+        repository.questionResult = newBreathTwoQuestion(page)
+        viewModel.openStage("1001", NEW_BREATH_TWO_STAGE)
         advanceUntilIdle()
     }
 
@@ -704,6 +758,27 @@ class TrainingViewModelTest {
                         imageUrl = "",
                         posterUrl = "http://10.10.16.135/poster.png",
                         animationUrl = "http://10.10.16.135/guide.mp4",
+                        exampleAudioUrl = "",
+                        successAudioUrl = "http://10.10.16.135/success.mp3",
+                        failedAudioUrl = "http://10.10.16.135/failed.mp3",
+                    ),
+            ),
+        )
+
+    private fun newBreathTwoQuestion(page: Int) =
+        TrainingQuestionResult.Success(
+            TrainingQuestion(
+                partId = 84 + page,
+                page = page,
+                totalPages = 2,
+                template = StageTemplate.NewBreathTwoTraining,
+                content =
+                    TrainingQuestionContent.Guided(
+                        title = "点击图片，根据视频指导开始动作",
+                        instruction = if (page == 1) "全身放松，双手下垂" else "全身放松，一手按腹",
+                        imageUrl = "",
+                        posterUrl = "http://10.10.16.135/deep-$page.png",
+                        animationUrl = "http://10.10.16.135/deep-$page.mp4",
                         exampleAudioUrl = "",
                         successAudioUrl = "http://10.10.16.135/success.mp3",
                         failedAudioUrl = "http://10.10.16.135/failed.mp3",
@@ -885,6 +960,21 @@ class TrainingViewModelTest {
                 turn = "123e4567-e89b-12d3-a456-426614174000",
                 stages = listOf(NEW_BREATH_ONE_STAGE),
             )
+        val NEW_BREATH_TWO_STAGE =
+            TrainingStage(
+                id = 26,
+                title = "深呼吸训练",
+                learnedTimes = 0,
+                isUnlocked = true,
+                totalParts = 2,
+                template = StageTemplate.NewBreathTwoTraining,
+                lastCompletedAt = "",
+            )
+        val NEW_BREATH_TWO_CATALOG =
+            TrainingStageCatalog(
+                turn = "123e4567-e89b-12d3-a456-426614174000",
+                stages = listOf(NEW_BREATH_TWO_STAGE),
+            )
         const val PROMPT_AUDIO = "http://10.10.16.135/prompt.mp3"
         const val SUCCESS_AUDIO = "http://10.10.16.135/success.mp3"
         const val FAILED_AUDIO = "http://10.10.16.135/failed.mp3"
@@ -909,6 +999,7 @@ private class FakeTrainingRepository : TrainingRepository {
     var breathCompletionCalls = 0
     var durationCompletionCalls = 0
     var newBreathOneCompletionCalls = 0
+    var newBreathTwoCompletionCalls = 0
 
     override suspend fun getOwnedCourses(
         userId: String,
@@ -977,6 +1068,17 @@ private class FakeTrainingRepository : TrainingRepository {
         finalQuestion: TrainingQuestion,
     ): TrainingCompletionResult {
         newBreathOneCompletionCalls += 1
+        return completionResult
+    }
+
+    override suspend fun completeNewBreathTwoTraining(
+        userId: String,
+        course: TrainingCourse,
+        catalog: TrainingStageCatalog,
+        stage: TrainingStage,
+        finalQuestion: TrainingQuestion,
+    ): TrainingCompletionResult {
+        newBreathTwoCompletionCalls += 1
         return completionResult
     }
 }

@@ -8,7 +8,9 @@ import android.media.MediaPlayer
 import android.os.SystemClock
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -17,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -197,6 +200,33 @@ class RealTrainingFlowInstrumentedTest {
         composeRule.onNodeWithContentDescription("返回训练阶段").performClick()
         composeRule.waitUntil(timeoutMillis = 10_000) {
             composeRule.onAllNodesWithContentDescription("完成呼吸动作训练").fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.waitUntil(timeoutMillis = 10_000) { audioDirectory().listFiles().orEmpty().isEmpty() }
+    }
+
+    @Test
+    fun recordsAndCompletesARealNewBreathTwoTraining() {
+        recordControlledNewBreathTwo()
+        captureEvidence(
+            InstrumentationRegistry.getArguments().getString("evidenceName")
+                ?: "p7.3f-real-new-breath-two-tablet.png",
+        )
+        composeRule.onNodeWithContentDescription("完成深呼吸训练").performClick()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithContentDescription("完成深呼吸训练").fetchSemanticsNodes().isEmpty() &&
+                composeRule.onAllNodesWithTag("training-stage-row-1").fetchSemanticsNodes().isNotEmpty()
+        }
+        scrollToNewBreathTwoStage()
+        composeRule.waitUntil(timeoutMillis = 10_000) { audioDirectory().listFiles().orEmpty().isEmpty() }
+    }
+
+    @Test
+    fun recordsARealNewBreathTwoWithoutBackendMutation() {
+        recordControlledNewBreathTwo()
+        InstrumentationRegistry.getArguments().getString("evidenceName")?.let(::captureEvidence)
+        composeRule.onNodeWithContentDescription("返回训练阶段").performClick()
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithContentDescription("完成深呼吸训练").fetchSemanticsNodes().isEmpty()
         }
         composeRule.waitUntil(timeoutMillis = 10_000) { audioDirectory().listFiles().orEmpty().isEmpty() }
     }
@@ -483,6 +513,116 @@ class RealTrainingFlowInstrumentedTest {
         assertTrue(audioDirectory.listFiles().orEmpty().size == 1)
     }
 
+    private fun recordControlledNewBreathTwo() {
+        signInWithPrivateSyntheticAccount()
+        InstrumentationRegistry
+            .getInstrumentation()
+            .uiAutomation
+            .grantRuntimePermission(
+                InstrumentationRegistry.getInstrumentation().targetContext.packageName,
+                Manifest.permission.RECORD_AUDIO,
+            )
+        val catalogErrors =
+            listOf(
+                "训练课程数据异常。",
+                "当前网络不可用。",
+                "训练课程加载超时。",
+                "训练课程加载失败。",
+            )
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithTag("training-course-card-1").fetchSemanticsNodes().isNotEmpty() ||
+                catalogErrors.any { message ->
+                    composeRule.onAllNodesWithText(message).fetchSemanticsNodes().isNotEmpty()
+                }
+        }
+        val visibleCatalogError =
+            catalogErrors.firstOrNull { message ->
+                composeRule.onAllNodesWithText(message).fetchSemanticsNodes().isNotEmpty()
+            }
+        assertTrue("Child training catalog failed: $visibleCatalogError", visibleCatalogError == null)
+        composeRule.onNodeWithTag("training-course-card-1").performClick()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithTag("training-stage-row-1").fetchSemanticsNodes().isNotEmpty()
+        }
+        scrollToNewBreathTwoStage()
+        composeRule.onNodeWithTag("training-stage-row-26").performClick()
+        dismissNewBreathHelp()
+
+        composeRule.onNodeWithContentDescription("播放动作指导视频").performClick()
+        waitForGuideVideoFirstFrame()
+        composeRule.onNodeWithContentDescription("返回训练阶段").performClick()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithTag("training-stage-row-1").fetchSemanticsNodes().isNotEmpty()
+        }
+        scrollToNewBreathTwoStage()
+        composeRule.onNodeWithTag("training-stage-row-26").performClick()
+        dismissNewBreathHelp()
+
+        val audioDirectory = audioDirectory()
+        audioDirectory.listFiles().orEmpty().forEach(File::delete)
+        recordControlledNewBreathPage()
+        composeRule.onNodeWithContentDescription("下一题").performClick()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithText("2/2").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.waitUntil(timeoutMillis = 10_000) { audioDirectory.listFiles().orEmpty().isEmpty() }
+
+        recordControlledNewBreathPage()
+        composeRule.onNodeWithContentDescription("播放动作指导视频").performClick()
+        waitForGuideVideoFirstFrame()
+        assertTrue(audioDirectory.listFiles().orEmpty().size == 1)
+    }
+
+    private fun scrollToNewBreathTwoStage() {
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasTestTag("training-stage-row-26"))
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("training-stage-row-26").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun recordControlledNewBreathPage() {
+        val audioDirectory = audioDirectory()
+        val controlledSignal = startControlledDurationSignal()
+        try {
+            composeRule.onNodeWithContentDescription("开始呼吸动作录音").performClick()
+            composeRule.waitUntil(timeoutMillis = 10_000) {
+                composeRule.onAllNodesWithText("录音中，最长10秒").fetchSemanticsNodes().isNotEmpty()
+            }
+            SystemClock.sleep(2_000)
+            composeRule.onNodeWithContentDescription("停止呼吸动作录音").performClick()
+            composeRule.waitUntil(timeoutMillis = 15_000) {
+                composeRule.onAllNodesWithText("录音有效，可播放确认").fetchSemanticsNodes().isNotEmpty()
+            }
+        } finally {
+            controlledSignal.close()
+        }
+        val retainedFiles = audioDirectory.listFiles().orEmpty()
+        assertTrue("Expected one retained WAV, found ${retainedFiles.size}", retainedFiles.size == 1)
+        assertTrue(retainedFiles.single().extension.equals("wav", ignoreCase = true))
+
+        composeRule.onNodeWithContentDescription("播放本地录音").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithContentDescription("停止本地录音").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithContentDescription("播放本地录音").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun waitForGuideVideoFirstFrame() {
+        composeRule.waitUntil(timeoutMillis = 30_000) {
+            composeRule
+                .onAllNodes(
+                    SemanticsMatcher.expectValue(
+                        SemanticsProperties.StateDescription,
+                        "视频已开始播放",
+                    ),
+                ).fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        SystemClock.sleep(500)
+    }
+
     private fun dismissNewBreathOneHelp() {
         composeRule.waitUntil(timeoutMillis = 15_000) {
             composeRule.onAllNodesWithText("知道了").fetchSemanticsNodes().isNotEmpty() ||
@@ -495,6 +635,8 @@ class RealTrainingFlowInstrumentedTest {
             composeRule.onAllNodesWithContentDescription("开始呼吸动作录音").fetchSemanticsNodes().isNotEmpty()
         }
     }
+
+    private fun dismissNewBreathHelp() = dismissNewBreathOneHelp()
 
     private fun audioDirectory() = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "audio")
 

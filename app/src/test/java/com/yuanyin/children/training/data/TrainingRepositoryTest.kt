@@ -303,6 +303,43 @@ class TrainingRepositoryTest {
         }
 
     @Test
+    fun `new breath two completion sends final part 86 with empty voice and rejects other templates`() =
+        runTest {
+            val api = FakeTrainingApi()
+            val repository = DefaultTrainingRepository(api)
+            val stage = newBreathTwoStage()
+            val catalog = TrainingStageCatalog(TURN, listOf(stage))
+
+            assertEquals(
+                TrainingCompletionResult.InvalidRequest,
+                repository.completeNewBreathTwoTraining(
+                    "1001",
+                    course(),
+                    catalog,
+                    newBreathOneStage(),
+                    newBreathTwoQuestion(),
+                ),
+            )
+            assertEquals(0, api.recordCalls)
+
+            assertEquals(
+                TrainingCompletionResult.Success,
+                repository.completeNewBreathTwoTraining(
+                    "1001",
+                    course(),
+                    catalog,
+                    stage,
+                    newBreathTwoQuestion(),
+                ),
+            )
+            assertEquals(1, api.recordCalls)
+            assertEquals(86, api.recordPartId)
+            assertEquals("", api.recordVoiceUrl)
+            assertEquals(TURN, api.recordTurn)
+            assertEquals(2, api.recordStatus)
+        }
+
+    @Test
     fun `auditory identification completion uses the same frozen final record contract`() =
         runTest {
             val api = FakeTrainingApi()
@@ -541,6 +578,36 @@ class TrainingRepositoryTest {
                     imageUrl = "",
                     posterUrl = "http://10.10.16.135/poster.png",
                     animationUrl = "http://10.10.16.135/guide.mp4",
+                    exampleAudioUrl = "",
+                    successAudioUrl = "http://10.10.16.135/success.mp3",
+                    failedAudioUrl = "http://10.10.16.135/failed.mp3",
+                ),
+        )
+
+    private fun newBreathTwoStage() =
+        TrainingStage(
+            id = 26,
+            title = "深呼吸训练",
+            learnedTimes = 0,
+            isUnlocked = true,
+            totalParts = 2,
+            template = StageTemplate.NewBreathTwoTraining,
+            lastCompletedAt = "",
+        )
+
+    private fun newBreathTwoQuestion() =
+        TrainingQuestion(
+            partId = 86,
+            page = 2,
+            totalPages = 2,
+            template = StageTemplate.NewBreathTwoTraining,
+            content =
+                TrainingQuestionContent.Guided(
+                    title = "点击图片，根据视频指导开始动作",
+                    instruction = "全身放松，一手按腹",
+                    imageUrl = "",
+                    posterUrl = "http://10.10.16.135/deep-two.png",
+                    animationUrl = "http://10.10.16.135/deep-one-hand.mp4",
                     exampleAudioUrl = "",
                     successAudioUrl = "http://10.10.16.135/success.mp3",
                     failedAudioUrl = "http://10.10.16.135/failed.mp3",

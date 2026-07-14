@@ -1,0 +1,154 @@
+{
+  "schemaVersion": 1,
+  "capturedAt": "2026-07-14",
+  "scope": "P7.3f NewBreathTwo_training sanitized contract",
+  "widgetSources": [
+    {
+      "path": "html/training/templates/NewBreathTwo_training/frm.html",
+      "sha256": "6860D3EA4DDAE9C020D758286ABF8C59DBB9364049BE57786072483B4483316B"
+    },
+    {
+      "path": "html/training/templates/NewBreathTwo_training/win.html",
+      "sha256": "09FD9F5CCA882B9465D712E8E3D53B1D24DAC2EA2845A30F80DCF7253DD99440"
+    },
+    {
+      "path": "html/training/templates/NewBreathTwo_training/help.html",
+      "sha256": "2632A9FFC45A48C069ACBFBAF954B01D08970FBC7C50AA5E2E6D1E897969F61B"
+    }
+  ],
+  "deployedMapping": {
+    "userMode": "child",
+    "courseId": 1,
+    "templateId": 6,
+    "stageId": 26,
+    "stageTemplate": "NewBreathTwo_training",
+    "partsTotal": 2,
+    "notCourseOrStageId": 9002,
+    "reason": "Deployed 9002 is Pitch_control and remains hidden with the other unimplemented legacy elder courses."
+  },
+  "pages": [
+    {
+      "page": 1,
+      "partId": 85,
+      "title": "点击图片，根据视频指导开始动作",
+      "instruction": "全身放松，双手下垂；吸气时，最大限度地向外扩展腹部，胸部保持不动；呼气时，最大限度地收缩腹部",
+      "posterUrl": "http://10.10.16.135:5000/lansys/local-media/course/elder/breathing/deep_breathing_one.png",
+      "posterContentType": "image/png",
+      "posterBytes": 92801,
+      "guideVideoUrl": "http://10.10.16.135:5000/lansys/local-media/course/elder/breathing/deep_breathing_two_hand_subtitle.mp4",
+      "guideVideoContentType": "video/mp4",
+      "guideVideoBytes": 27031325,
+      "guideVideoCodec": "h264",
+      "guideVideoAudioCodec": "aac",
+      "guideVideoWidth": 1920,
+      "guideVideoHeight": 1080,
+      "guideVideoDurationSeconds": 39.3
+    },
+    {
+      "page": 2,
+      "partId": 86,
+      "title": "点击图片，根据视频指导开始动作",
+      "instruction": "全身放松，一手按腹；吸气时，最大限度地向外扩展腹部，手部下按；呼气时，最大限度地收缩腹部",
+      "posterUrl": "http://10.10.16.135:5000/lansys/local-media/course/elder/breathing/deep_breathing_two.png",
+      "posterContentType": "image/png",
+      "posterBytes": 117380,
+      "guideVideoUrl": "http://10.10.16.135:5000/lansys/local-media/course/elder/breathing/deep_breathing_one_hand_subtitle.mp4",
+      "guideVideoContentType": "video/mp4",
+      "guideVideoBytes": 27844276,
+      "guideVideoCodec": "h264",
+      "guideVideoAudioCodec": "aac",
+      "guideVideoWidth": 1920,
+      "guideVideoHeight": 1080,
+      "guideVideoDurationSeconds": 72.0
+    }
+  ],
+  "sharedFeedback": {
+    "successAudioUrl": "http://10.10.16.135:5000/lansys/local-media/assets/common/audio/training_feedback_success.mp3",
+    "failedAudioUrl": "http://10.10.16.135:5000/lansys/local-media/assets/common/audio/training_feedback_failed.mp3"
+  },
+  "behavior": {
+    "guideVideoUserInitiated": true,
+    "recordingRequiredPerPage": true,
+    "recordingMaxMillis": 10000,
+    "captureFormat": "PCM_S16LE_16000_MONO",
+    "analysis": "local isSilence equivalent",
+    "localPlaybackOnly": true,
+    "deletePreviousPageAudioOnNavigation": true,
+    "voiceUpload": false,
+    "completionPartId": 86,
+    "completionVoiceUrl": "",
+    "completionStatus": 2
+  },
+  "approvedDefectCorrections": {
+    "help": "Use NewBreathTwo help content instead of the legacy Syllable_pronunciation path typo.",
+    "playbackContainer": "Use a real RIFF WAV instead of MP3 bytes named test.wav.",
+    "silenceGate": "Await silence analysis and do not expose completed local playback for silence or analysis failure.",
+    "pageParticipation": "Require a fresh valid recording on each of the two action pages instead of allowing navigation and completion without recording."
+  },
+  "unlockContract": {
+    "initialStageStatus": 0,
+    "serverRule": "A stage is unlocked when its template-local stageOrder is at most the highest completed stageOrder plus one.",
+    "testPrerequisiteStageId": 25,
+    "clientBypassAllowed": false,
+    "cleanup": "Delete the exact temporary stage25 prerequisite row and all stage26 training/status rows created by the test."
+  },
+  "developmentFixture": {
+    "syntheticUserId": 346,
+    "orderId": 5889,
+    "courseId": 1,
+    "transactionId": "codex-dev-fixture-p73f-course1",
+    "fee": 0,
+    "status": 1,
+    "retainedForRepeatTesting": true
+  },
+  "verification": {
+    "debugGateTasks": 99,
+    "qualityGateTasks": 175,
+    "unitTestsPerVariant": 187,
+    "tabletConnectedTests": 85,
+    "tabletConnectedSkippedPrivateOrExternalTests": 18,
+    "tabletConnectedFailures": 0,
+    "realDeviceFlows": [
+      {
+        "deviceClass": "Android 12 tablet",
+        "flow": "two guide videos, two real microphone recordings, two local WAV replays, page cleanup, final completion",
+        "screenshot": "evidence/p7/p7.3f-real-new-breath-two-tablet.png",
+        "screenshotSha256": "A8E18AB537E667D98F257365D1BE63DF5DF13ADF0BD21E7A7FB3C8A32C34CAC7"
+      },
+      {
+        "deviceClass": "Android 16 phone",
+        "flow": "two guide videos, two real microphone recordings, two local WAV replays, leave and cleanup without completion",
+        "screenshot": "evidence/p7/p7.3f-real-new-breath-two-phone.png",
+        "screenshotSha256": "E04C3CA6AF4F12760A38ED0F7AD8CDBA84EB8F30C1773164FF2270CDACB166E4"
+      }
+    ],
+    "backendSideEffects": {
+      "acceptedCompletionPartId": 86,
+      "voiceLength": 0,
+      "status": 2,
+      "completionRowsCreatedAndExactlyRolledBack": 2,
+      "targetStageRowsCreatedAndExactlyRolledBack": 2,
+      "temporaryPrerequisiteRowsCreatedAndExactlyRolledBack": 3,
+      "finalTrainingRows": 0,
+      "finalStage25Rows": 0,
+      "finalStage26Rows": 0
+    }
+  },
+  "nodeStatus": {
+    "contract": "VERIFIED",
+    "softwareAndCurrentDevices": "VERIFIED",
+    "roadmapStatus": "IN_PROGRESS",
+    "deferredBy": "ADR-056",
+    "missingExternalGates": [
+      "subjective listening",
+      "wired, USB-C, and Bluetooth headset routing",
+      "real incoming call interruption",
+      "Android 12 phone"
+    ]
+  },
+  "privacy": {
+    "containsCredentials": false,
+    "containsSessionCookie": false,
+    "containsUserRecording": false
+  }
+}

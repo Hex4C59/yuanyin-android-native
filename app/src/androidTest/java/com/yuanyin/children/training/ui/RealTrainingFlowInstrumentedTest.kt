@@ -84,6 +84,31 @@ class RealTrainingFlowInstrumentedTest {
     }
 
     @Test
+    fun capturesRealExpandedAuditoryDiscriminationLayout() {
+        signInWithPrivateSyntheticAccount()
+        openFirstCourseStages("听觉分辨")
+        composeRule.onNodeWithText("听觉分辨").performClick()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithText("知道了").fetchSemanticsNodes().isNotEmpty() ||
+                composeRule.onAllNodesWithText("1/2").fetchSemanticsNodes().isNotEmpty()
+        }
+        if (composeRule.onAllNodesWithText("知道了").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithText("知道了").performClick()
+        }
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithText("1/2").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithContentDescription("下一题").performClick()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithText("2/2").fetchSemanticsNodes().isNotEmpty()
+        }
+        captureEvidence(
+            InstrumentationRegistry.getArguments().getString("evidenceName")
+                ?: "p7.3a-auditory-expanded-tablet.png",
+        )
+    }
+
+    @Test
     fun completesARealAuditoryIdentificationStage() {
         signInWithPrivateSyntheticAccount()
         openFirstCourseStages("听觉辨识")

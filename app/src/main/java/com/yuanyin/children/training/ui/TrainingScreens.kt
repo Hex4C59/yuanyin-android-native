@@ -8,6 +8,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -435,7 +437,7 @@ private fun TrainingQuestionScreen(
         }
     }
     Column(
-        modifier = modifier.widthIn(max = 840.dp).fillMaxSize(),
+        modifier = modifier.fillMaxSize().testTag("training-question-screen"),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(
@@ -638,7 +640,9 @@ private fun TrainingQuestionScreen(
                     )
                 }
             }
-            Text("第 ${state.requestedPage} 题", style = MaterialTheme.typography.labelLarge)
+            if (!isAuditoryChoice) {
+                Text("第 ${state.requestedPage} 题", style = MaterialTheme.typography.labelLarge)
+            }
             if (isAuditoryChoice && state.requestedPage == stage.totalParts) {
                 IconButton(
                     onClick = onCompleteAuditory,
@@ -713,88 +717,119 @@ private fun QuestionContent(
 ) {
     when (content) {
         is TrainingQuestionContent.Choice ->
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(150.dp),
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(YuanyinLayout.sectionSpacing),
-                horizontalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),
-                verticalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),
-            ) {
-                items(content.options, key = { it.id }) { option ->
-                    val isIdentification = content.feedback != null
-                    val active =
-                        if (isIdentification) {
-                            identification.selectedOptionId == option.id
-                        } else {
-                            activeAudioUrl == option.audioUrl
-                        }
-                    val feedbackVideo =
-                        identification.successFeedbackVideoUrl.takeIf {
-                            isIdentification && identification.selectedOptionId == option.id
-                        }
-                    Card(
-                        onClick = {
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val isWide = maxWidth >= 600.dp
+                val columnCount =
+                    when {
+                        !isWide -> 1
+                        maxWidth >= 1_000.dp -> content.options.size.coerceIn(1, 4)
+                        else -> content.options.size.coerceIn(1, 2)
+                    }
+                val rowCount = ((content.options.size + columnCount - 1) / columnCount).coerceAtLeast(1)
+                val horizontalBudget =
+                    (
+                        maxWidth - YuanyinLayout.sectionSpacing * 2 -
+                            YuanyinLayout.inlineSpacing * (columnCount - 1)
+                    ) / columnCount
+                val verticalBudget =
+                    (
+                        (
+                            maxHeight - YuanyinLayout.sectionSpacing * 2 -
+                                YuanyinLayout.inlineSpacing * (rowCount - 1)
+                        ) / rowCount - 52.dp
+                    ).coerceAtLeast(150.dp)
+                val wideCardWidth = minOf(360.dp, horizontalBudget, verticalBudget).coerceAtLeast(150.dp)
+                LazyVerticalGrid(
+                    columns = if (isWide) GridCells.Fixed(columnCount) else GridCells.Adaptive(150.dp),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(YuanyinLayout.sectionSpacing),
+                    horizontalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),
+                    verticalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),
+                ) {
+                    items(content.options, key = { it.id }) { option ->
+                        val isIdentification = content.feedback != null
+                        val active =
                             if (isIdentification) {
-                                onIdentificationChoice(
-                                    option.id,
-                                )
+                                identification.selectedOptionId == option.id
                             } else {
-                                onChoiceAudioClick(option.audioUrl)
+                                activeAudioUrl == option.audioUrl
                             }
-                        },
-                        enabled =
-                            if (isIdentification) {
-                                identification.isSelectionEnabled
-                            } else {
-                                enableChoicePlayback && option.audioUrl.isNotBlank()
-                            },
-                        shape = RoundedCornerShape(6.dp),
-                        border =
-                            if (active) {
-                                BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-                            } else {
-                                null
-                            },
-                    ) {
-                        Box {
-                            if (feedbackVideo != null) {
-                                Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
-                                    identification.successFeedbackPosterUrl
-                                        ?.takeIf(String::isNotBlank)
-                                        ?.let { posterUrl ->
-                                            InternalMediaImage(
-                                                imageUrl = posterUrl,
-                                                contentDescription = "正确反馈海报",
+                        val feedbackVideo =
+                            identification.successFeedbackVideoUrl.takeIf {
+                                isIdentification && identification.selectedOptionId == option.id
+                            }
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.TopCenter,
+                        ) {
+                            Card(
+                                onClick = {
+                                    if (isIdentification) {
+                                        onIdentificationChoice(
+                                            option.id,
+                                        )
+                                    } else {
+                                        onChoiceAudioClick(option.audioUrl)
+                                    }
+                                },
+                                modifier =
+                                    (if (isWide) Modifier.width(wideCardWidth) else Modifier.fillMaxWidth())
+                                        .testTag("training-choice-${option.id}"),
+                                enabled =
+                                    if (isIdentification) {
+                                        identification.isSelectionEnabled
+                                    } else {
+                                        enableChoicePlayback && option.audioUrl.isNotBlank()
+                                    },
+                                shape = RoundedCornerShape(6.dp),
+                                border =
+                                    if (active) {
+                                        BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+                                    } else {
+                                        null
+                                    },
+                            ) {
+                                Box {
+                                    if (feedbackVideo != null) {
+                                        Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
+                                            identification.successFeedbackPosterUrl
+                                                ?.takeIf(String::isNotBlank)
+                                                ?.let { posterUrl ->
+                                                    InternalMediaImage(
+                                                        imageUrl = posterUrl,
+                                                        contentDescription = "正确反馈海报",
+                                                        modifier = Modifier.fillMaxSize(),
+                                                    )
+                                                }
+                                            InternalMediaVideo(
+                                                videoUrl = feedbackVideo,
+                                                mediaDescription = "正确反馈动画",
                                                 modifier = Modifier.fillMaxSize(),
                                             )
                                         }
-                                    InternalMediaVideo(
-                                        videoUrl = feedbackVideo,
-                                        mediaDescription = "正确反馈动画",
-                                        modifier = Modifier.fillMaxSize(),
-                                    )
+                                    } else {
+                                        InternalMediaImage(
+                                            imageUrl = option.imageUrl,
+                                            contentDescription = option.label,
+                                            modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                                        )
+                                    }
+                                    if (active) {
+                                        Icon(
+                                            Icons.AutoMirrored.Filled.VolumeUp,
+                                            contentDescription = null,
+                                            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+                                            tint = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
                                 }
-                            } else {
-                                InternalMediaImage(
-                                    imageUrl = option.imageUrl,
-                                    contentDescription = option.label,
-                                    modifier = Modifier.fillMaxWidth().aspectRatio(1f),
-                                )
-                            }
-                            if (active) {
-                                Icon(
-                                    Icons.AutoMirrored.Filled.VolumeUp,
-                                    contentDescription = null,
-                                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
-                                    tint = MaterialTheme.colorScheme.primary,
+                                Text(
+                                    option.label,
+                                    modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                    style = MaterialTheme.typography.titleMedium,
                                 )
                             }
                         }
-                        Text(
-                            option.label,
-                            modifier = Modifier.fillMaxWidth().padding(10.dp),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
                     }
                 }
             }

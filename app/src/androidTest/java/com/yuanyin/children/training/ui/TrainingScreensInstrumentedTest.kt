@@ -858,6 +858,25 @@ class TrainingScreensInstrumentedTest {
 
         composeRule.onNodeWithText("帮助").assertIsDisplayed()
         composeRule.onNodeWithText("知道了").performClick()
+        val rootBounds = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
+        val questionBounds =
+            composeRule.onNodeWithTag("training-question-screen").fetchSemanticsNode().boundsInRoot
+        assertEquals(rootBounds.left, questionBounds.left, 1f)
+        assertEquals(rootBounds.right, questionBounds.right, 1f)
+        val firstChoiceBounds = composeRule.onNodeWithTag("training-choice-0").fetchSemanticsNode().boundsInRoot
+        val secondChoiceBounds = composeRule.onNodeWithTag("training-choice-1").fetchSemanticsNode().boundsInRoot
+        assertTrue(firstChoiceBounds.width > rootBounds.width * 0.2f)
+        assertTrue(secondChoiceBounds.width > rootBounds.width * 0.2f)
+        assertEquals(
+            rootBounds.center.x - firstChoiceBounds.center.x,
+            secondChoiceBounds.center.x - rootBounds.center.x,
+            rootBounds.width * 0.03f,
+        )
+        val sequenceBounds =
+            composeRule.onNodeWithContentDescription("播放全部示范音").fetchSemanticsNode().boundsInRoot
+        assertEquals(rootBounds.center.x, sequenceBounds.center.x, rootBounds.width * 0.03f)
+        composeRule.onNodeWithText("第 2 题").assertDoesNotExist()
+        composeRule.onNodeWithText("2/2").assertIsDisplayed()
         composeRule.onNodeWithText("啊").performClick()
         assertEquals("http://10.10.16.135/one.mp3", choiceUrl)
         composeRule.onNodeWithContentDescription("播放全部示范音").performClick()

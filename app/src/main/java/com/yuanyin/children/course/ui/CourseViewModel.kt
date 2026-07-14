@@ -7,6 +7,7 @@ import com.yuanyin.children.auth.model.UserMode
 import com.yuanyin.children.core.network.AppError
 import com.yuanyin.children.course.data.CourseDetailResult
 import com.yuanyin.children.course.data.CourseListResult
+import com.yuanyin.children.course.data.CoursePurchaseResult
 import com.yuanyin.children.course.data.CourseRepository
 import com.yuanyin.children.course.model.CourseDetail
 import com.yuanyin.children.course.model.CourseSummary
@@ -30,10 +31,27 @@ data class CourseDetailUiState(
     val message: CourseMessage? = null,
 )
 
+data class CoursePurchaseUiState(
+    val selectedCourseIds: Set<Int> = emptySet(),
+    val confirmationCourseIds: List<Int> = emptyList(),
+    val isSubmitting: Boolean = false,
+    val message: CoursePurchaseMessage? = null,
+    val completedPurchaseCount: Int = 0,
+)
+
 enum class CourseMessage {
     NotFound,
     Offline,
     Timeout,
+    InvalidResponse,
+    Unexpected,
+}
+
+enum class CoursePurchaseMessage {
+    Success,
+    Offline,
+    Timeout,
+    Rejected,
     InvalidResponse,
     Unexpected,
 }
@@ -43,13 +61,16 @@ class CourseViewModel(
 ) : ViewModel() {
     private val mutableListUiState = MutableStateFlow(CourseListUiState())
     private val mutableDetailUiState = MutableStateFlow(CourseDetailUiState())
+    private val mutablePurchaseUiState = MutableStateFlow(CoursePurchaseUiState())
     private var loadedListKey: Pair<String, UserMode>? = null
     private var activeListKey: Pair<String, UserMode>? = null
     private var listJob: Job? = null
     private var detailJob: Job? = null
+    private var purchaseJob: Job? = null
 
     val listUiState: StateFlow<CourseListUiState> = mutableListUiState.asStateFlow()
     val detailUiState: StateFlow<CourseDetailUiState> = mutableDetailUiState.asStateFlow()
+    val purchaseUiState: StateFlow<CoursePurchaseUiState> = mutablePurchaseUiState.asStateFlow()
 
     fun loadCourses(
         userId: String,
@@ -77,6 +98,11 @@ class CourseViewModel(
                         is CourseListResult.Failure ->
                             CourseListUiState(hasLoaded = true, message = result.error.toCourseMessage())
                     }
+                val availableIds = mutableListUiState.value.courses.mapTo(mutableSetOf(), CourseSummary::id)
+                mutablePurchaseUiState.value =
+                    mutablePurchaseUiState.value.copy(
+                        selectedCourseIds = mutablePurchaseUiState.value.selectedCourseIds.intersect(availableIds),
+                    )
                 loadedListKey = key
                 activeListKey = null
             }
@@ -107,6 +133,81 @@ class CourseViewModel(
             }
     }
 
+    fun toggleCourseSelection(courseId: Int) {
+        if (courseId <= 0 || mutablePurchaseUiState.value.isSubmitting) return
+        val selected = mutablePurchaseUiState.value.selectedCourseIds.toMutableSet()
+        if (!selected.add(courseId)) selected.remove(courseId)
+        mutablePurchaseUiState.value = mutablePurchaseUiState.value.copy(selectedCourseIds = selected)
+    }
+
+    fun setAllCoursesSelected(
+        courseIds: List<Int>,
+        selected: Boolean,
+    ) {
+        if (mutablePurchaseUiState.value.isSubmitting) return
+        mutablePurchaseUiState.value =
+            mutablePurchaseUiState.value.copy(
+                selectedCourseIds = if (selected) courseIds.filter { it > 0 }.toSet() else emptySet(),
+            )
+    }
+
+    fun requestPurchase(courseIds: List<Int>) {
+        if (mutablePurchaseUiState.value.isSubmitting) return
+        val validCourseIds = courseIds.filter { it > 0 }.distinct()
+        if (validCourseIds.isEmpty()) return
+        mutablePurchaseUiState.value =
+            mutablePurchaseUiState.value.copy(
+                confirmationCourseIds = validCourseIds,
+                message = null,
+            )
+    }
+
+    fun dismissPurchase() {
+        if (mutablePurchaseUiState.value.isSubmitting) return
+        mutablePurchaseUiState.value =
+            mutablePurchaseUiState.value.copy(
+                confirmationCourseIds = emptyList(),
+                message = null,
+            )
+    }
+
+    fun clearPurchaseMessage() {
+        mutablePurchaseUiState.value = mutablePurchaseUiState.value.copy(message = null)
+    }
+
+    fun purchaseCourses(
+        userId: String,
+        userMode: UserMode,
+    ) {
+        val courseIds = mutablePurchaseUiState.value.confirmationCourseIds
+        if (courseIds.isEmpty() || purchaseJob?.isActive == true) return
+        mutablePurchaseUiState.value = mutablePurchaseUiState.value.copy(isSubmitting = true, message = null)
+        purchaseJob =
+            viewModelScope.launch {
+                val result = courseRepository.purchaseCourses(userId, courseIds)
+                val current = mutablePurchaseUiState.value
+                mutablePurchaseUiState.value =
+                    when (result) {
+                        CoursePurchaseResult.Success ->
+                            current.copy(
+                                selectedCourseIds = current.selectedCourseIds - courseIds.toSet(),
+                                confirmationCourseIds = emptyList(),
+                                isSubmitting = false,
+                                message = CoursePurchaseMessage.Success,
+                                completedPurchaseCount = current.completedPurchaseCount + 1,
+                            )
+                        CoursePurchaseResult.InvalidRequest,
+                        CoursePurchaseResult.InvalidResponse,
+                        CoursePurchaseResult.Rejected,
+                        is CoursePurchaseResult.Failure,
+                        -> current.copy(isSubmitting = false, message = result.toPurchaseMessage())
+                    }
+                if (result == CoursePurchaseResult.Success) {
+                    loadCourses(userId, userMode, force = true)
+                }
+            }
+    }
+
     companion object {
         fun factory(courseRepository: CourseRepository): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
@@ -124,4 +225,22 @@ private fun AppError.toCourseMessage(): CourseMessage =
         is AppError.Http,
         AppError.Unexpected,
         -> CourseMessage.Unexpected
+    }
+
+private fun CoursePurchaseResult.toPurchaseMessage(): CoursePurchaseMessage =
+    when (this) {
+        CoursePurchaseResult.Success -> CoursePurchaseMessage.Success
+        CoursePurchaseResult.InvalidRequest,
+        CoursePurchaseResult.InvalidResponse,
+        -> CoursePurchaseMessage.InvalidResponse
+        CoursePurchaseResult.Rejected -> CoursePurchaseMessage.Rejected
+        is CoursePurchaseResult.Failure ->
+            when (error) {
+                AppError.Offline -> CoursePurchaseMessage.Offline
+                AppError.Timeout -> CoursePurchaseMessage.Timeout
+                AppError.InvalidResponse -> CoursePurchaseMessage.InvalidResponse
+                is AppError.Http,
+                AppError.Unexpected,
+                -> CoursePurchaseMessage.Unexpected
+            }
     }

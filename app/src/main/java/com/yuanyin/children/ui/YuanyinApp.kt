@@ -49,6 +49,7 @@ import com.yuanyin.children.course.ui.CourseDetailScreen
 import com.yuanyin.children.course.ui.CourseDetailUiState
 import com.yuanyin.children.course.ui.CourseListScreen
 import com.yuanyin.children.course.ui.CourseListUiState
+import com.yuanyin.children.course.ui.CoursePurchaseUiState
 import com.yuanyin.children.course.ui.CourseViewModel
 import com.yuanyin.children.course.ui.ExpandedCourseBrowser
 import com.yuanyin.children.history.ui.EvaluationHistoryScreen
@@ -218,6 +219,7 @@ private fun AuthenticatedApp(
     val trainingPlaybackState by trainingViewModel.playbackState.collectAsState()
     val courseListUiState by courseViewModel.listUiState.collectAsState()
     val courseDetailUiState by courseViewModel.detailUiState.collectAsState()
+    val coursePurchaseUiState by courseViewModel.purchaseUiState.collectAsState()
     val newsListUiState by newsViewModel.listUiState.collectAsState()
     val newsDetailUiState by newsViewModel.detailUiState.collectAsState()
     val profileUiState by profileViewModel.uiState.collectAsState()
@@ -228,6 +230,12 @@ private fun AuthenticatedApp(
     val evaluationHistoryUiState by historyViewModel.evaluationState.collectAsState()
     val rehabUiState by rehabViewModel.uiState.collectAsState()
     val settingsUiState by settingsViewModel.uiState.collectAsState()
+
+    LaunchedEffect(coursePurchaseUiState.completedPurchaseCount) {
+        if (coursePurchaseUiState.completedPurchaseCount > 0) {
+            trainingViewModel.loadCourses(userId, userMode, force = true)
+        }
+    }
 
     NavHost(navController = navController, startDestination = MainShellRoute) {
         composable<MainShellRoute> {
@@ -271,6 +279,7 @@ private fun AuthenticatedApp(
                 onRehabLeave = rehabViewModel::leaveScreen,
                 courseListUiState = courseListUiState,
                 courseDetailUiState = courseDetailUiState,
+                coursePurchaseUiState = coursePurchaseUiState,
                 onCoursesVisible = { courseViewModel.loadCourses(userId, userMode) },
                 onCoursesRefresh = { courseViewModel.loadCourses(userId, userMode, force = true) },
                 onCourseClick = { courseId -> navController.navigate(CourseDetailRoute(courseId)) },
@@ -278,6 +287,17 @@ private fun AuthenticatedApp(
                 onExpandedCourseRetry = { courseId ->
                     courseViewModel.loadCourseDetail(userId, courseId, force = true)
                 },
+                onCourseToggleSelection = courseViewModel::toggleCourseSelection,
+                onCourseSelectAll = { selected ->
+                    courseViewModel.setAllCoursesSelected(
+                        courseListUiState.courses.map { it.id },
+                        selected,
+                    )
+                },
+                onCourseRequestPurchase = courseViewModel::requestPurchase,
+                onCourseConfirmPurchase = { courseViewModel.purchaseCourses(userId, userMode) },
+                onCourseDismissPurchase = courseViewModel::dismissPurchase,
+                onCourseClearPurchaseMessage = courseViewModel::clearPurchaseMessage,
                 newsListUiState = newsListUiState,
                 newsDetailUiState = newsDetailUiState,
                 onNewsVisible = { newsViewModel.loadNews(userId) },
@@ -305,6 +325,11 @@ private fun AuthenticatedApp(
                 uiState = courseDetailUiState,
                 onBack = { navController.popBackStack() },
                 onRetry = { courseViewModel.loadCourseDetail(userId, route.courseId, force = true) },
+                purchaseUiState = coursePurchaseUiState,
+                onRequestPurchase = courseViewModel::requestPurchase,
+                onConfirmPurchase = { courseViewModel.purchaseCourses(userId, userMode) },
+                onDismissPurchase = courseViewModel::dismissPurchase,
+                onClearPurchaseMessage = courseViewModel::clearPurchaseMessage,
             )
         }
         composable<NewsDetailRoute> { backStackEntry ->
@@ -508,11 +533,18 @@ fun YuanyinMainShell(
     onRehabLeave: () -> Unit = {},
     courseListUiState: CourseListUiState? = null,
     courseDetailUiState: CourseDetailUiState? = null,
+    coursePurchaseUiState: CoursePurchaseUiState = CoursePurchaseUiState(),
     onCoursesVisible: () -> Unit = {},
     onCoursesRefresh: () -> Unit = onCoursesVisible,
     onCourseClick: (Int) -> Unit = {},
     onExpandedCourseClick: (Int) -> Unit = {},
     onExpandedCourseRetry: (Int) -> Unit = {},
+    onCourseToggleSelection: (Int) -> Unit = {},
+    onCourseSelectAll: (Boolean) -> Unit = {},
+    onCourseRequestPurchase: (List<Int>) -> Unit = {},
+    onCourseConfirmPurchase: () -> Unit = {},
+    onCourseDismissPurchase: () -> Unit = {},
+    onCourseClearPurchaseMessage: () -> Unit = {},
     newsListUiState: NewsListUiState? = null,
     newsDetailUiState: NewsDetailUiState? = null,
     onNewsVisible: () -> Unit = {},
@@ -610,6 +642,7 @@ fun YuanyinMainShell(
             onRehabRetryUpload = onRehabRetryUpload,
             courseListUiState = courseListUiState,
             courseDetailUiState = courseDetailUiState,
+            coursePurchaseUiState = coursePurchaseUiState,
             onCoursesVisible = onCoursesVisible,
             onCoursesRefresh = onCoursesRefresh,
             onCourseClick = onCourseClick,
@@ -619,6 +652,12 @@ fun YuanyinMainShell(
             },
             onExpandedCourseLoad = onExpandedCourseClick,
             onExpandedCourseRetry = onExpandedCourseRetry,
+            onCourseToggleSelection = onCourseToggleSelection,
+            onCourseSelectAll = onCourseSelectAll,
+            onCourseRequestPurchase = onCourseRequestPurchase,
+            onCourseConfirmPurchase = onCourseConfirmPurchase,
+            onCourseDismissPurchase = onCourseDismissPurchase,
+            onCourseClearPurchaseMessage = onCourseClearPurchaseMessage,
             onExpandedCourseClose = { selectedCourseId = null },
             newsListUiState = newsListUiState,
             newsDetailUiState = newsDetailUiState,
@@ -685,6 +724,7 @@ private fun DestinationScreen(
     onRehabRetryUpload: () -> Unit,
     courseListUiState: CourseListUiState?,
     courseDetailUiState: CourseDetailUiState?,
+    coursePurchaseUiState: CoursePurchaseUiState,
     onCoursesVisible: () -> Unit,
     onCoursesRefresh: () -> Unit,
     onCourseClick: (Int) -> Unit,
@@ -693,6 +733,12 @@ private fun DestinationScreen(
     onExpandedCourseLoad: (Int) -> Unit,
     onExpandedCourseRetry: (Int) -> Unit,
     onExpandedCourseClose: () -> Unit,
+    onCourseToggleSelection: (Int) -> Unit,
+    onCourseSelectAll: (Boolean) -> Unit,
+    onCourseRequestPurchase: (List<Int>) -> Unit,
+    onCourseConfirmPurchase: () -> Unit,
+    onCourseDismissPurchase: () -> Unit,
+    onCourseClearPurchaseMessage: () -> Unit,
     newsListUiState: NewsListUiState?,
     newsDetailUiState: NewsDetailUiState?,
     onNewsVisible: () -> Unit,
@@ -830,12 +876,26 @@ private fun DestinationScreen(
                                     selectedCourseId?.let(onExpandedCourseRetry)
                                 },
                                 onCloseDetail = onExpandedCourseClose,
+                                purchaseUiState = coursePurchaseUiState,
+                                onToggleCourseSelection = onCourseToggleSelection,
+                                onSelectAll = onCourseSelectAll,
+                                onRequestPurchase = onCourseRequestPurchase,
+                                onConfirmPurchase = onCourseConfirmPurchase,
+                                onDismissPurchase = onCourseDismissPurchase,
+                                onClearPurchaseMessage = onCourseClearPurchaseMessage,
                             )
                         } else {
                             CourseListScreen(
                                 uiState = courseListUiState,
                                 onRetry = onCoursesRefresh,
                                 onCourseClick = onCourseClick,
+                                purchaseUiState = coursePurchaseUiState,
+                                onToggleCourseSelection = onCourseToggleSelection,
+                                onSelectAll = onCourseSelectAll,
+                                onRequestPurchase = onCourseRequestPurchase,
+                                onConfirmPurchase = onCourseConfirmPurchase,
+                                onDismissPurchase = onCourseDismissPurchase,
+                                onClearPurchaseMessage = onCourseClearPurchaseMessage,
                             )
                         }
                     }

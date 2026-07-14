@@ -1,0 +1,53 @@
+{
+  "task": "P4.4",
+  "date": "2026-07-14",
+  "scope": "Java backend free course grant only; no real payment integration",
+  "endpoint": "POST /lansys/order/buyHDCourseFree",
+  "device": {
+    "serial": "3KQYD25913200387",
+    "model": "MRO-W00",
+    "androidApi": 31
+  },
+  "candidateCourse": {
+    "courseId": 2,
+    "title": "2.【b、p】提高训练"
+  },
+  "baseline": {
+    "availableCourseCount": 54,
+    "ownedCourseCount": 2,
+    "matchingOrderCount": 0
+  },
+  "purchase": {
+    "instrumentedTest": "RealCoursePurchaseInstrumentedTest#purchasesARealFreeCourseAndShowsItInTraining",
+    "result": "passed",
+    "availableCourseCount": 53,
+    "ownedCourseCount": 3,
+    "purchasedCoursePresent": true,
+    "orderId": 5890,
+    "orderStatus": 1,
+    "orderCreateTime": "2026-07-14 07:43:20"
+  },
+  "rollback": {
+    "deleteMatchedRows": 1,
+    "matchingOrderCount": 0,
+    "availableCourseCount": 54,
+    "ownedCourseCount": 2,
+    "purchasedCourseAbsent": true
+  },
+  "verification": {
+    "qualityGateTasks": 175,
+    "unitTestsPerVariant": 193,
+    "unitTestFailures": 0,
+    "targetedComposeTests": 6,
+    "realInstrumentedTests": 1,
+    "screenshot": "evidence/p4/p4.4-real-course-purchase-tablet.png",
+    "screenshotSha256": "4915A4C922D21A1884049416FFA4D08D3826763392B60456D95E56B4EBE81C31"
+  },
+  "excluded": [
+    "WeChat Pay SDK",
+    "Alipay SDK",
+    "merchant credentials",
+    "payment signing",
+    "client-side payment success bypass"
+  ]
+}

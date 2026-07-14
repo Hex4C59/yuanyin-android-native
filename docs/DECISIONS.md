@@ -74,6 +74,7 @@
 | ADR-068 | 2026-07-14 | P7.2c-b安全训练上传延后到P7.3j声调训练之前；P7.3e/P7.3f/P7.3g/P7.3h/P7.3i继续按本地录音或分析及空`voiceURL`迁移。Pitch源码中只有未被调用且错误指向评估记录的历史七牛函数，不作为当前用户结果；Tone当前调用链才是首个PCM+PLP上传消费者 | 对7个剩余Widget模板逐文件哈希和调用点核对：NewBreathOne/Two、Pronounce、Syllable、Word只提交空URL，Pitch上传函数调用次数为0而训练完成有两条空URL路径，Tone明确从`extractToneFeaturesAndUpload`调用七牛并提交JSON URL。提前建设通用上传会扩大后端和客户端范围，且现有评估上传只按扩展名保存，尚不满足训练内容校验；脱敏证据见`evidence/p7/p7.2c-b-upload-usage-contract.json` | VERIFIED |
 | ADR-069 | 2026-07-14 | P7.3e只把部署`template9001.userType`规范为`elder`并把`stage9001.templateID`从9000改为9001；9002-9009保持历史隐藏态。后续老人训练必须先冻结真实course/stage/template映射再逐项开放，禁止假设三类ID同号、在客户端接受`elder_legacy`或一次开放未实现课程 | 新elder合成账号已有9001订单但目录为空，权威查询确认过滤原因正是9001的历史角色和聚合模板。精确修改两字段后真实API只返回9001，双机原生链路通过；9002-9009仍为`elder_legacy`且stage继续关联9000。进一步审计证明9002实际是`Pitch_control`而非路线图下一项`NewBreathTwo_training`，因此同号规则不能泛化 | VERIFIED |
 | ADR-070 | 2026-07-14 | 登录和注册的本地手机号格式采用后端已接受的`^1[3-9]\d{9}$`，取代Widget枚举13/14/15/17/18旧号段的过时表达式；服务端仍负责账号存在、验证码和最终业务校验 | P7.3e合成elder账号已由正式注册接口创建并可直接登录，但号码属于旧表达式未覆盖的现代号段，导致客户端在发请求前错误拒绝。新规则仍只接受11位大陆移动号结构，单测证明现代号段进入真实仓库校验而非法长度继续本地拒绝，双机真实登录通过 | VERIFIED |
+| ADR-072 | 2026-07-14 | 用户恢复课程购买后，原生客户端只迁移当前Widget活动链路实际调用的`POST /order/buyHDCourseFree`免费发课；保留单选、全选、批量和详情直接购买结果，但确认页明确不会扣款。真实微信/支付宝支付、旧SDK、支付签名、商户凭据和回调集成继续排除。本决策只取代ADR-017中排除课程免费购买的部分，不改变其真实支付排除边界 | Widget支付页的`buyHDCourse`与`wxPayPlus`代码已整段注释，真实提交固定调用`buyHDCourseFree`。远程Java权威文档和源码证明该接口需要会话、接受逗号分隔课程ID、只支持type=0、忽略兼容IP/设备字段、幂等补齐缺失订单并返回`result=success,msg=free`。华为平板真实领取、订单核对与回滚证明该边界可恢复用户结果且不制造生产支付责任 | VERIFIED |
 
 ## 待决策
 

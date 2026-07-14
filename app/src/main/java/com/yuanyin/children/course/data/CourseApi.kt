@@ -22,6 +22,16 @@ interface CourseApi {
         @Field("userID") userId: String,
         @Field("courseID") courseId: Int,
     ): CourseDetailResponse
+
+    @FormUrlEncoded
+    @POST("order/buyHDCourseFree")
+    suspend fun purchaseCourses(
+        @Field("userID") userId: String,
+        @Field("courseID") courseIds: String,
+        @Field("spbill_create_ip") clientIp: String = "127.0.0.1",
+        @Field("device_info") deviceInfo: String = "ANDROID",
+        @Field("type") type: Int = 0,
+    ): CoursePurchaseResponse
 }
 
 @Serializable
@@ -49,4 +59,10 @@ data class CourseDetailResponse(
     @SerialName("courseConten") val content: String? = null,
     val price: Double? = null,
     @SerialName("createTime") val createdAt: String? = null,
+)
+
+@Serializable
+data class CoursePurchaseResponse(
+    val result: String? = null,
+    @SerialName("msg") val message: String? = null,
 )

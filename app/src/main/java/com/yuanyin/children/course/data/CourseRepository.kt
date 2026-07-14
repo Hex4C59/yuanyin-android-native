@@ -19,6 +19,11 @@ interface CourseRepository {
         userId: String,
         courseId: Int,
     ): CourseDetailResult
+
+    suspend fun purchaseCourses(
+        userId: String,
+        courseIds: List<Int>,
+    ): CoursePurchaseResult
 }
 
 sealed interface CourseListResult {
@@ -47,6 +52,20 @@ sealed interface CourseDetailResult {
     data class Failure(
         val error: AppError,
     ) : CourseDetailResult
+}
+
+sealed interface CoursePurchaseResult {
+    data object Success : CoursePurchaseResult
+
+    data object InvalidRequest : CoursePurchaseResult
+
+    data object Rejected : CoursePurchaseResult
+
+    data object InvalidResponse : CoursePurchaseResult
+
+    data class Failure(
+        val error: AppError,
+    ) : CoursePurchaseResult
 }
 
 class DefaultCourseRepository(
@@ -100,6 +119,30 @@ class DefaultCourseRepository(
         }
     }
 
+    override suspend fun purchaseCourses(
+        userId: String,
+        courseIds: List<Int>,
+    ): CoursePurchaseResult {
+        val distinctCourseIds = courseIds.distinct()
+        if (distinctCourseIds.isEmpty() || distinctCourseIds.any { it <= 0 }) {
+            return CoursePurchaseResult.InvalidRequest
+        }
+        val result =
+            withTimeoutOrNull(timeoutMillis) {
+                networkCall {
+                    courseApi.purchaseCourses(
+                        userId = userId,
+                        courseIds = distinctCourseIds.joinToString(","),
+                    )
+                }
+            } ?: return CoursePurchaseResult.Failure(AppError.Timeout)
+
+        return when (result) {
+            is NetworkResult.Failure -> CoursePurchaseResult.Failure(result.error)
+            is NetworkResult.Success -> result.value.toCoursePurchaseResult()
+        }
+    }
+
     private fun CourseListResponse.toCourseListResult(): CourseListResult {
         if (result != "success" || courses == null) return CourseListResult.InvalidResponse
         if (courses.isEmpty()) return CourseListResult.Empty
@@ -147,6 +190,13 @@ class DefaultCourseRepository(
             ),
         )
     }
+
+    private fun CoursePurchaseResponse.toCoursePurchaseResult(): CoursePurchaseResult =
+        when {
+            result == "success" && message == "free" -> CoursePurchaseResult.Success
+            result == "fail" && !message.isNullOrBlank() -> CoursePurchaseResult.Rejected
+            else -> CoursePurchaseResult.InvalidResponse
+        }
 
     private companion object {
         const val DEFAULT_TIMEOUT_MILLIS = 5_000L

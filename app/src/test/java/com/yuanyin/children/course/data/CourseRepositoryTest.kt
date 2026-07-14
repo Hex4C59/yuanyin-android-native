@@ -147,20 +147,86 @@ class CourseRepositoryTest {
             )
             assertEquals(2, api.listCallCount)
         }
+
+    @Test
+    fun purchasesDistinctCoursesThroughFrozenFreeOrderContract() =
+        runTest {
+            val api = FakeCourseApi()
+            api.purchaseResponse = CoursePurchaseResponse(result = "success", message = "free")
+            val repository = DefaultCourseRepository(api)
+
+            assertEquals(
+                CoursePurchaseResult.Success,
+                repository.purchaseCourses("1001", listOf(2002, 2001, 2002)),
+            )
+            assertEquals("1001", api.userId)
+            assertEquals("2002,2001", api.purchaseCourseIds)
+            assertEquals("127.0.0.1", api.purchaseIp)
+            assertEquals("ANDROID", api.purchaseDevice)
+            assertEquals(0, api.purchaseType)
+            assertEquals(1, api.purchaseCallCount)
+        }
+
+    @Test
+    fun rejectsInvalidPurchaseInputsAndMapsBusinessOrProtocolFailures() =
+        runTest {
+            val api = FakeCourseApi()
+            val repository = DefaultCourseRepository(api)
+
+            assertEquals(CoursePurchaseResult.InvalidRequest, repository.purchaseCourses("1001", emptyList()))
+            assertEquals(CoursePurchaseResult.InvalidRequest, repository.purchaseCourses("1001", listOf(0)))
+            assertEquals(0, api.purchaseCallCount)
+
+            api.purchaseResponse = CoursePurchaseResponse(result = "fail", message = "course unavailable")
+            assertEquals(CoursePurchaseResult.Rejected, repository.purchaseCourses("1001", listOf(2001)))
+
+            api.purchaseResponse = CoursePurchaseResponse(result = "success", message = "unexpected")
+            assertEquals(CoursePurchaseResult.InvalidResponse, repository.purchaseCourses("1001", listOf(2001)))
+        }
+
+    @Test
+    fun exposesPurchaseTimeoutAndNetworkFailureWithoutRetryingWrite() =
+        runTest {
+            val api = FakeCourseApi()
+            val repository = DefaultCourseRepository(api, timeoutMillis = 10)
+
+            api.purchaseFailure = httpException(500)
+            assertEquals(
+                CoursePurchaseResult.Failure(AppError.Http(500)),
+                repository.purchaseCourses("1001", listOf(2001)),
+            )
+            assertEquals(1, api.purchaseCallCount)
+
+            api.purchaseFailure = null
+            api.purchaseWaitForever = true
+            assertEquals(
+                CoursePurchaseResult.Failure(AppError.Timeout),
+                repository.purchaseCourses("1001", listOf(2001)),
+            )
+            assertEquals(2, api.purchaseCallCount)
+        }
 }
 
 private class FakeCourseApi : CourseApi {
     var listResponse = CourseListResponse()
     var detailResponse = CourseDetailResponse()
+    var purchaseResponse = CoursePurchaseResponse()
     var listFailure: Throwable? = null
     var detailFailure: Throwable? = null
+    var purchaseFailure: Throwable? = null
     var waitForever = false
+    var purchaseWaitForever = false
     var listCallCount = 0
+    var purchaseCallCount = 0
     var userId: String? = null
     var roleType: String? = null
     var status: String? = null
     var page: Int? = null
     var courseId: Int? = null
+    var purchaseCourseIds: String? = null
+    var purchaseIp: String? = null
+    var purchaseDevice: String? = null
+    var purchaseType: Int? = null
 
     override suspend fun getCourses(
         userId: String,
@@ -186,6 +252,24 @@ private class FakeCourseApi : CourseApi {
         this.courseId = courseId
         detailFailure?.let { throw it }
         return detailResponse
+    }
+
+    override suspend fun purchaseCourses(
+        userId: String,
+        courseIds: String,
+        clientIp: String,
+        deviceInfo: String,
+        type: Int,
+    ): CoursePurchaseResponse {
+        purchaseCallCount += 1
+        this.userId = userId
+        purchaseCourseIds = courseIds
+        purchaseIp = clientIp
+        purchaseDevice = deviceInfo
+        purchaseType = type
+        if (purchaseWaitForever) awaitCancellation()
+        purchaseFailure?.let { throw it }
+        return purchaseResponse
     }
 }
 

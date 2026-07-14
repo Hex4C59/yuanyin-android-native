@@ -50,6 +50,8 @@ import com.yuanyin.children.course.ui.CourseDetailUiState
 import com.yuanyin.children.course.ui.CourseListScreen
 import com.yuanyin.children.course.ui.CourseListUiState
 import com.yuanyin.children.course.ui.CourseMessage
+import com.yuanyin.children.course.ui.CoursePurchaseMessage
+import com.yuanyin.children.course.ui.CoursePurchaseUiState
 import com.yuanyin.children.course.ui.ExpandedCourseBrowser
 import com.yuanyin.children.history.model.EvaluationHistoryItem
 import com.yuanyin.children.history.model.LearningHistoryItem
@@ -504,8 +506,10 @@ class YuanyinAppTest {
     }
 
     @Test
-    fun showsReadOnlyCourseCardsWithoutPurchaseControls() {
+    fun showsCourseSelectionAndDirectOrBatchPurchaseControls() {
         var selectedCourseId: Int? = null
+        var toggledCourseId: Int? = null
+        val purchaseRequests = mutableListOf<List<Int>>()
         composeRule.activity.setContent {
             YuanyinTheme {
                 CourseListScreen(
@@ -514,8 +518,12 @@ class YuanyinAppTest {
                             hasLoaded = true,
                             courses = listOf(CourseSummary(2001, "测试课程", "", 0.0, 3)),
                         ),
+                    purchaseUiState = CoursePurchaseUiState(selectedCourseIds = setOf(2001)),
                     onRetry = {},
                     onCourseClick = { selectedCourseId = it },
+                    onToggleCourseSelection = { toggledCourseId = it },
+                    onSelectAll = {},
+                    onRequestPurchase = purchaseRequests::add,
                 )
             }
         }
@@ -526,14 +534,19 @@ class YuanyinAppTest {
         composeRule.onNodeWithText("测试课程").assertIsDisplayed().performClick()
         composeRule.onNodeWithText("￥0").assertIsDisplayed()
         composeRule.onNodeWithText("专题数：3").assertIsDisplayed()
-        composeRule.onNodeWithText("直接购买").assertDoesNotExist()
-        composeRule.onNodeWithText("全选").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("选择测试课程").performClick()
+        composeRule.onNodeWithText("直接购买").performClick()
+        composeRule.onNodeWithText("全选").assertIsDisplayed()
+        composeRule.onNodeWithText("购买").performClick()
         assertEquals(2001, selectedCourseId)
+        assertEquals(2001, toggledCourseId)
+        assertEquals(listOf(listOf(2001), listOf(2001)), purchaseRequests)
     }
 
     @Test
-    fun showsCourseDetailAndBackWithoutPaymentEntry() {
+    fun showsCourseDetailWithDirectPurchaseAndBack() {
         var backClicks = 0
+        var purchasedCourseId: Int? = null
         composeRule.activity.setContent {
             YuanyinTheme {
                 CourseDetailScreen(
@@ -553,6 +566,7 @@ class YuanyinAppTest {
                         ),
                     onBack = { backClicks += 1 },
                     onRetry = {},
+                    onRequestPurchase = { purchasedCourseId = it.single() },
                 )
             }
         }
@@ -562,9 +576,50 @@ class YuanyinAppTest {
         composeRule.onNodeWithText("课程介绍内容").assertIsDisplayed()
         composeRule.onNodeWithText("课程训练内容").assertIsDisplayed()
         composeRule.onNodeWithText("￥12").assertIsDisplayed()
-        composeRule.onNodeWithText("购买").assertDoesNotExist()
+        composeRule.onNodeWithText("直接购买").performClick()
+        assertEquals(2001, purchasedCourseId)
         composeRule.onNodeWithContentDescription("返回").performClick()
         assertEquals(1, backClicks)
+    }
+
+    @Test
+    fun confirmsFreeCoursePurchaseWithoutPresentingRealPayment() {
+        var confirmClicks = 0
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                CourseListScreen(
+                    uiState =
+                        CourseListUiState(
+                            hasLoaded = true,
+                            courses = listOf(CourseSummary(2001, "测试课程", "", 12.0, 3)),
+                        ),
+                    purchaseUiState = CoursePurchaseUiState(confirmationCourseIds = listOf(2001)),
+                    onRetry = {},
+                    onCourseClick = {},
+                    onConfirmPurchase = { confirmClicks += 1 },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("确认购买").assertIsDisplayed()
+        composeRule.onNodeWithText("当前为免费领取，不会产生扣款。", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("微信支付").assertDoesNotExist()
+        composeRule.onNodeWithText("支付宝支付").assertDoesNotExist()
+        composeRule.onNodeWithText("确认领取").performClick()
+        assertEquals(1, confirmClicks)
+
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                CourseListScreen(
+                    uiState = CourseListUiState(hasLoaded = true),
+                    purchaseUiState = CoursePurchaseUiState(message = CoursePurchaseMessage.Success),
+                    onRetry = {},
+                    onCourseClick = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("购买成功").assertIsDisplayed()
+        composeRule.onNodeWithText("课程已加入“我的课程”，可以前往训练页面开始学习。").assertIsDisplayed()
     }
 
     @Test

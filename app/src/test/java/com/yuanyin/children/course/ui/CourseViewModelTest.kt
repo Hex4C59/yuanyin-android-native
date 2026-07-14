@@ -4,6 +4,7 @@ import com.yuanyin.children.auth.model.UserMode
 import com.yuanyin.children.core.network.AppError
 import com.yuanyin.children.course.data.CourseDetailResult
 import com.yuanyin.children.course.data.CourseListResult
+import com.yuanyin.children.course.data.CoursePurchaseResult
 import com.yuanyin.children.course.data.CourseRepository
 import com.yuanyin.children.course.model.CourseDetail
 import com.yuanyin.children.course.model.CourseSummary
@@ -115,15 +116,78 @@ class CourseViewModelTest {
             assertEquals(2, repository.listCallCount)
             assertEquals(true, viewModel.listUiState.value.hasLoaded)
         }
+
+    @Test
+    fun managesCourseSelectionAndPurchaseConfirmation() =
+        runTest(dispatcher) {
+            viewModel.toggleCourseSelection(1)
+            viewModel.toggleCourseSelection(2)
+            viewModel.toggleCourseSelection(1)
+            assertEquals(setOf(2), viewModel.purchaseUiState.value.selectedCourseIds)
+
+            viewModel.setAllCoursesSelected(listOf(1, 2, 3), selected = true)
+            assertEquals(setOf(1, 2, 3), viewModel.purchaseUiState.value.selectedCourseIds)
+            viewModel.requestPurchase(listOf(3, 2, 3))
+            assertEquals(listOf(3, 2), viewModel.purchaseUiState.value.confirmationCourseIds)
+
+            viewModel.dismissPurchase()
+            assertEquals(emptyList<Int>(), viewModel.purchaseUiState.value.confirmationCourseIds)
+            viewModel.setAllCoursesSelected(emptyList(), selected = false)
+            assertEquals(emptySet<Int>(), viewModel.purchaseUiState.value.selectedCourseIds)
+        }
+
+    @Test
+    fun submitsPurchaseOnceThenClearsSelectionAndRefreshesCourses() =
+        runTest(dispatcher) {
+            val courses = listOf(CourseSummary(1, "课程一", "", 0.0, 1))
+            repository.listResult = CourseListResult.Success(courses)
+            repository.purchaseResult = CoursePurchaseResult.Success
+            repository.purchaseGate = CompletableDeferred()
+            viewModel.loadCourses("1001", UserMode.Child)
+            advanceUntilIdle()
+            viewModel.toggleCourseSelection(1)
+            viewModel.requestPurchase(listOf(1))
+
+            viewModel.purchaseCourses("1001", UserMode.Child)
+            viewModel.purchaseCourses("1001", UserMode.Child)
+            runCurrent()
+            assertEquals(1, repository.purchaseCallCount)
+            assertEquals(true, viewModel.purchaseUiState.value.isSubmitting)
+
+            repository.purchaseGate?.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(listOf(listOf(1)), repository.purchasedCourseIds)
+            assertEquals(emptySet<Int>(), viewModel.purchaseUiState.value.selectedCourseIds)
+            assertEquals(CoursePurchaseMessage.Success, viewModel.purchaseUiState.value.message)
+            assertEquals(1, viewModel.purchaseUiState.value.completedPurchaseCount)
+            assertEquals(2, repository.listCallCount)
+        }
+
+    @Test
+    fun keepsConfirmationAvailableWhenPurchaseFails() =
+        runTest(dispatcher) {
+            repository.purchaseResult = CoursePurchaseResult.Failure(AppError.Offline)
+            viewModel.requestPurchase(listOf(1, 2))
+            viewModel.purchaseCourses("1001", UserMode.Child)
+            advanceUntilIdle()
+
+            assertEquals(listOf(1, 2), viewModel.purchaseUiState.value.confirmationCourseIds)
+            assertEquals(CoursePurchaseMessage.Offline, viewModel.purchaseUiState.value.message)
+            assertEquals(0, viewModel.purchaseUiState.value.completedPurchaseCount)
+        }
 }
 
 private class FakeCourseRepository : CourseRepository {
     var listResult: CourseListResult = CourseListResult.Empty
     var detailResult: CourseDetailResult = CourseDetailResult.NotFound
+    var purchaseResult: CoursePurchaseResult = CoursePurchaseResult.InvalidRequest
     var listCallCount = 0
     var detailCallCount = 0
+    var purchaseCallCount = 0
     var listGate: CompletableDeferred<Unit>? = null
+    var purchaseGate: CompletableDeferred<Unit>? = null
     val requestedUserIds = mutableListOf<String>()
+    val purchasedCourseIds = mutableListOf<List<Int>>()
 
     override suspend fun getCourses(
         userId: String,
@@ -141,5 +205,15 @@ private class FakeCourseRepository : CourseRepository {
     ): CourseDetailResult {
         detailCallCount += 1
         return detailResult
+    }
+
+    override suspend fun purchaseCourses(
+        userId: String,
+        courseIds: List<Int>,
+    ): CoursePurchaseResult {
+        purchaseCallCount += 1
+        purchasedCourseIds += courseIds
+        purchaseGate?.await()
+        return purchaseResult
     }
 }

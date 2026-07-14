@@ -266,6 +266,31 @@ class TrainingRepositoryTest {
         }
 
     @Test
+    fun `pitch completion sends one final empty voice record and rejects other templates`() =
+        runTest {
+            val api = FakeTrainingApi()
+            val repository = DefaultTrainingRepository(api)
+            val stage = pitchStage()
+            val catalog = TrainingStageCatalog(TURN, listOf(stage))
+
+            assertEquals(
+                TrainingCompletionResult.InvalidRequest,
+                repository.completePitchControlTraining("1001", course(), catalog, durationStage(), pitchQuestion()),
+            )
+            assertEquals(0, api.recordCalls)
+
+            assertEquals(
+                TrainingCompletionResult.Success,
+                repository.completePitchControlTraining("1001", course(), catalog, stage, pitchQuestion()),
+            )
+            assertEquals(1, api.recordCalls)
+            assertEquals(9002, api.recordPartId)
+            assertEquals("", api.recordVoiceUrl)
+            assertEquals(TURN, api.recordTurn)
+            assertEquals(2, api.recordStatus)
+        }
+
+    @Test
     fun `new breath one completion sends one final empty voice record and rejects other templates`() =
         runTest {
             val api = FakeTrainingApi()
@@ -551,6 +576,37 @@ class TrainingRepositoryTest {
                     successAudioUrl = "http://10.10.16.135/success.mp3",
                     failedAudioUrl = "",
                     guideAudioUrl = "http://10.10.16.135/a-5.mp3",
+                ),
+        )
+
+    private fun pitchStage() =
+        TrainingStage(
+            id = 9002,
+            title = "音高控制训练",
+            learnedTimes = 0,
+            isUnlocked = true,
+            totalParts = 1,
+            template = StageTemplate.PitchControl,
+            lastCompletedAt = "",
+        )
+
+    private fun pitchQuestion() =
+        TrainingQuestion(
+            partId = 9002,
+            page = 1,
+            totalPages = 1,
+            template = StageTemplate.PitchControl,
+            content =
+                TrainingQuestionContent.Guided(
+                    title = "点击录音按钮并发音ba，点击图片播放标准音",
+                    instruction = "",
+                    imageUrl = "",
+                    posterUrl = "http://10.10.16.135/pitch.png",
+                    animationUrl = "http://10.10.16.135/pitch.webm",
+                    exampleAudioUrl = "http://10.10.16.135/prompt.mp3",
+                    successAudioUrl = "",
+                    failedAudioUrl = "",
+                    guideAudioUrl = "http://10.10.16.135/guide.mp3",
                 ),
         )
 

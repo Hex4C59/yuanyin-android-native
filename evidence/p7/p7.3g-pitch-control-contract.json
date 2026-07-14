@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "capturedAt": "2026-07-14",
+  "scope": "P7.3g Pitch_control sanitized contract",
+  "widgetSources": [
+    {
+      "path": "html/training/templates/Pitch_control/frm.html",
+      "sha256": "6700D8477D50AD4E068E471A6FEE11C700573FF5F701BEA760BF80A16B30614B"
+    },
+    {
+      "path": "html/training/templates/Pitch_control/help.html",
+      "sha256": "E4AD7F03C2FA0E15B95AA0018B909E456DC2316B0AEB050FC62495D3297648AA"
+    },
+    {
+      "path": "html/training/templates/Pitch_control/win.html",
+      "sha256": "7B5AE77C9A1D1BB7E169B6109053CA620C9D621D8BF9F64566B1B41190C2A90E"
+    }
+  ],
+  "deployedResource": {
+    "courseId": 1,
+    "templateId": 6,
+    "courseTitle": "1.【b、p】基础训练",
+    "stageId": 4,
+    "stageName": "音高控制训练",
+    "stageTemplate": "Pitch_control",
+    "stageStatus": 1,
+    "partsTotal": 1,
+    "partId": 7,
+    "text": "点击录音按钮并发音ba，点击图片播放标准音",
+    "promptAudioUrl": "http://10.10.16.135:5000/lansys/local-media/assets/common/audio/ba1-uf5ad6.mp3",
+    "promptAudioDurationSeconds": 4.932,
+    "guideAudioUrl": "http://10.10.16.135:5000/lansys/local-media/assets/common/audio/child-course-pitch-ba.mp3",
+    "guideAudioDurationSeconds": 1.548,
+    "posterUrl": "http://10.10.16.135:5000/lansys/local-media/assets/common/image/pitch.png",
+    "posterWidth": 618,
+    "posterHeight": 460,
+    "animationUrl": "http://10.10.16.135:5000/lansys/local-media/assets/common/video/pitch2.webm",
+    "animationCodec": "vp8",
+    "animationWidth": 640,
+    "animationHeight": 480,
+    "animationDurationSeconds": 5.082
+  },
+  "additionalDeploymentFact": {
+    "courseId": 101,
+    "stageId": 22,
+    "stageName": "音高训练",
+    "stageTemplate": "Pitch_control",
+    "stageStatus": 0,
+    "activationChangeMade": false,
+    "legacyCourse9002ChangeMade": false
+  },
+  "behavior": {
+    "promptSource": "sound_url",
+    "promptMustCompleteBeforeRecording": true,
+    "imageGuideSource": "repeat_soundurl",
+    "recordingMaxMillis": 10000,
+    "captureFormat": "PCM_S16LE_16000_MONO",
+    "analysisInput": "RIFF_WAV_PCM_S16LE_16000_MONO",
+    "analysisOperation": "ShowVoicePitch/detectPitch",
+    "feedbackSecondsFormula": "max(0.5, (pitchHz - 200) / 18.18)",
+    "feedbackMaximum": "animation media duration",
+    "validAnalysisRequiredForCompletion": true,
+    "voiceUpload": false,
+    "completionVoiceUrl": "",
+    "completionStatus": 2
+  },
+  "excludedLegacyBehavior": [
+    "Unused Qiniu upload function",
+    "Unused hcopyCustom result",
+    "Incorrect evaluation/recordEval target inside the unused upload function"
+  ],
+  "verification": {
+    "debugGateTasks": 99,
+    "qualityGateTasks": 175,
+    "unitTestsPerVariant": 196,
+    "trainingScreenTests": 12,
+    "realDevice": {
+      "serialClass": "Huawei Android 12 tablet",
+      "flow": "real prompt, image guide audio, microphone, managed WAV, native pitch, feedback animation, leave cleanup",
+      "detectedPitchHz": 440.3,
+      "backendMutation": false,
+      "screenshot": "evidence/p7/p7.3g-real-pitch-tablet.png",
+      "screenshotSha256": "19F79CA037A31484E1DB2299F2FB0CC6C2E9EA6D4892A29FA2FE022DA197BBFA"
+    }
+  },
+  "nodeStatus": {
+    "softwareAndCurrentFeedbackDevice": "VERIFIED",
+    "roadmapStatus": "IN_PROGRESS",
+    "remaining": [
+      "real backend completion side effect and rollback",
+      "ADR-056 subjective listening, headset routing, incoming call, and Android 12 phone gates"
+    ]
+  },
+  "privacy": {
+    "containsCredentials": false,
+    "containsSessionCookie": false,
+    "containsUserRecording": false
+  }
+}

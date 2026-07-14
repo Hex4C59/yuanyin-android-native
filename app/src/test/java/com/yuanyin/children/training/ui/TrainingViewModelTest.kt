@@ -483,7 +483,7 @@ class TrainingViewModelTest {
 
             playback.complete()
             advanceUntilIdle()
-            viewModel.playDurationGuide()
+            viewModel.playPracticeGuide()
             advanceUntilIdle()
             assertEquals(AudioSource.Remote(DURATION_GUIDE), playback.played.last())
 
@@ -556,6 +556,77 @@ class TrainingViewModelTest {
             advanceUntilIdle()
 
             assertEquals(1, repository.durationCompletionCalls)
+            assertEquals(2, repository.stageCalls)
+            assertEquals(TrainingQuestionUiState(), viewModel.questionState.value)
+        }
+
+    @Test
+    fun `pitch prompt gates ten second recording and native pitch analysis`() =
+        runTest(dispatcher) {
+            repository.stageResult = TrainingStageListResult.Success(PITCH_CATALOG)
+            viewModel.loadStages("1001", COURSE)
+            advanceUntilIdle()
+            repository.questionResult = pitchQuestion()
+            viewModel.openStage("1001", PITCH_STAGE)
+            advanceUntilIdle()
+
+            assertEquals(AudioSource.Remote(PITCH_PROMPT), playback.played.single())
+            viewModel.startPracticeRecording()
+            advanceUntilIdle()
+            assertEquals(0, capture.startCalls)
+
+            playback.complete()
+            advanceUntilIdle()
+            viewModel.playPracticeGuide()
+            advanceUntilIdle()
+            assertEquals(AudioSource.Remote(PITCH_GUIDE), playback.played.last())
+
+            viewModel.startPracticeRecording()
+            advanceUntilIdle()
+            assertEquals(10_000L, capture.lastConfiguration?.maxDurationMillis)
+            viewModel.stopPracticeRecording()
+            advanceUntilIdle()
+
+            assertEquals(listOf(fileStore.rawFile), wavPreparer.recordings.map { it.file })
+            assertEquals(listOf(fileStore.wavFile), voiceAnalyzer.pitchFiles)
+            assertEquals(true, viewModel.questionState.value.practice.hasRecorded)
+            assertEquals(false, viewModel.questionState.value.practice.isAnalyzing)
+            assertEquals(236.36, viewModel.questionState.value.practice.pitchHz)
+            assertEquals(2.0, requireNotNull(viewModel.questionState.value.practice.pitchFeedbackSeconds), 0.0001)
+            assertEquals(listOf("training-recording", "training-analysis"), fileStore.deletedIds)
+        }
+
+    @Test
+    fun `pitch native failure remains retryable and successful completion is single flight`() =
+        runTest(dispatcher) {
+            repository.stageResult = TrainingStageListResult.Success(PITCH_CATALOG)
+            viewModel.loadStages("1001", COURSE)
+            advanceUntilIdle()
+            repository.questionResult = pitchQuestion()
+            viewModel.openStage("1001", PITCH_STAGE)
+            advanceUntilIdle()
+            playback.complete()
+            advanceUntilIdle()
+
+            voiceAnalyzer.pitchResult = VoiceAnalysisResult.Failure(VoiceAnalysisError.TooShort)
+            viewModel.startPracticeRecording()
+            advanceUntilIdle()
+            viewModel.stopPracticeRecording()
+            advanceUntilIdle()
+            assertEquals(TrainingPracticeMessage.AnalysisFailed, viewModel.questionState.value.practice.message)
+            assertEquals(false, viewModel.questionState.value.practice.hasRecorded)
+
+            voiceAnalyzer.pitchResult = VoiceAnalysisResult.Success(VoicePitchHz(218.18))
+            viewModel.startPracticeRecording()
+            advanceUntilIdle()
+            viewModel.stopPracticeRecording()
+            advanceUntilIdle()
+            repository.completionResult = TrainingCompletionResult.Success
+            viewModel.completePracticeTraining("1001")
+            viewModel.completePracticeTraining("1001")
+            advanceUntilIdle()
+
+            assertEquals(1, repository.pitchCompletionCalls)
             assertEquals(2, repository.stageCalls)
             assertEquals(TrainingQuestionUiState(), viewModel.questionState.value)
         }
@@ -755,6 +826,28 @@ class TrainingViewModelTest {
                         successAudioUrl = "http://10.10.16.135/success.mp3",
                         failedAudioUrl = "",
                         guideAudioUrl = DURATION_GUIDE,
+                    ),
+            ),
+        )
+
+    private fun pitchQuestion() =
+        TrainingQuestionResult.Success(
+            TrainingQuestion(
+                partId = 9002,
+                page = 1,
+                totalPages = 1,
+                template = StageTemplate.PitchControl,
+                content =
+                    TrainingQuestionContent.Guided(
+                        title = "点击录音按钮并发音ba，点击图片播放标准音",
+                        instruction = "",
+                        imageUrl = "",
+                        posterUrl = "http://10.10.16.135/pitch.png",
+                        animationUrl = "http://10.10.16.135/pitch.webm",
+                        exampleAudioUrl = PITCH_PROMPT,
+                        successAudioUrl = "",
+                        failedAudioUrl = "",
+                        guideAudioUrl = PITCH_GUIDE,
                     ),
             ),
         )
@@ -960,6 +1053,21 @@ class TrainingViewModelTest {
                 turn = "123e4567-e89b-12d3-a456-426614174000",
                 stages = listOf(DURATION_STAGE),
             )
+        val PITCH_STAGE =
+            TrainingStage(
+                id = 9002,
+                title = "音高控制训练",
+                learnedTimes = 0,
+                isUnlocked = true,
+                totalParts = 1,
+                template = StageTemplate.PitchControl,
+                lastCompletedAt = "",
+            )
+        val PITCH_CATALOG =
+            TrainingStageCatalog(
+                turn = "123e4567-e89b-12d3-a456-426614174000",
+                stages = listOf(PITCH_STAGE),
+            )
         val NEW_BREATH_ONE_STAGE =
             TrainingStage(
                 id = 9001,
@@ -1000,6 +1108,8 @@ class TrainingViewModelTest {
         const val BREATH_PROMPT = "http://10.10.16.135/breath-prompt.mp3"
         const val DURATION_PROMPT = "http://10.10.16.135/duration-prompt.mp3"
         const val DURATION_GUIDE = "http://10.10.16.135/duration-guide.mp3"
+        const val PITCH_PROMPT = "http://10.10.16.135/pitch-prompt.mp3"
+        const val PITCH_GUIDE = "http://10.10.16.135/pitch-guide.mp3"
     }
 }
 
@@ -1014,6 +1124,7 @@ private class FakeTrainingRepository : TrainingRepository {
     var completionCalls = 0
     var breathCompletionCalls = 0
     var durationCompletionCalls = 0
+    var pitchCompletionCalls = 0
     var newBreathOneCompletionCalls = 0
     var newBreathTwoCompletionCalls = 0
 
@@ -1073,6 +1184,17 @@ private class FakeTrainingRepository : TrainingRepository {
         finalQuestion: TrainingQuestion,
     ): TrainingCompletionResult {
         durationCompletionCalls += 1
+        return completionResult
+    }
+
+    override suspend fun completePitchControlTraining(
+        userId: String,
+        course: TrainingCourse,
+        catalog: TrainingStageCatalog,
+        stage: TrainingStage,
+        finalQuestion: TrainingQuestion,
+    ): TrainingCompletionResult {
+        pitchCompletionCalls += 1
         return completionResult
     }
 
@@ -1209,11 +1331,14 @@ private class FakeTrainingWavPreparer(
 
 private class FakeTrainingVoiceAnalyzer : VoiceAnalyzer {
     val durationFiles = mutableListOf<AudioFile>()
+    val pitchFiles = mutableListOf<AudioFile>()
     val silenceFiles = mutableListOf<AudioFile>()
     var durationResult: VoiceAnalysisResult<VoiceDurationSeconds> =
         VoiceAnalysisResult.Success(VoiceDurationSeconds(1.75))
     var silenceResult: VoiceAnalysisResult<SilenceDetection> =
         VoiceAnalysisResult.Success(SilenceDetection(1, true, 0.1f, 0.2f))
+    var pitchResult: VoiceAnalysisResult<VoicePitchHz> =
+        VoiceAnalysisResult.Success(VoicePitchHz(236.36))
     var waitForever = false
     var silenceWaitForever = false
 
@@ -1229,8 +1354,10 @@ private class FakeTrainingVoiceAnalyzer : VoiceAnalyzer {
         return silenceResult
     }
 
-    override suspend fun detectPitch(wav: AudioFile): VoiceAnalysisResult<VoicePitchHz> =
-        VoiceAnalysisResult.Failure(VoiceAnalysisError.NativeFailure)
+    override suspend fun detectPitch(wav: AudioFile): VoiceAnalysisResult<VoicePitchHz> {
+        pitchFiles += wav
+        return pitchResult
+    }
 
     override suspend fun detectStrength(wav: AudioFile): VoiceAnalysisResult<VoiceStrength> =
         VoiceAnalysisResult.Failure(VoiceAnalysisError.NativeFailure)

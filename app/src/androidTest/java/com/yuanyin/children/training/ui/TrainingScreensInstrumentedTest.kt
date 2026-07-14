@@ -496,7 +496,7 @@ class TrainingScreensInstrumentedTest {
                             promptClicks += 1
                             practice.value = practice.value.copy(isPromptCompleted = true)
                         },
-                        onPlayDurationGuide = { guideClicks += 1 },
+                        onPlayPracticeGuide = { guideClicks += 1 },
                         onStartPracticeRecording = {
                             recordClicks += 1
                             practice.value = practice.value.copy(isRecording = true, inputLevelPercent = 58)
@@ -558,6 +558,122 @@ class TrainingScreensInstrumentedTest {
         composeRule.onNodeWithText("检测音长 1.8 秒").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("音长训练反馈动画").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("完成音长训练").performClick()
+        assertEquals(1, completionClicks)
+    }
+
+    @Test
+    fun pitchControlShowsGuideAudioRecordingAndCompletionControls() {
+        InstrumentationRegistry
+            .getInstrumentation()
+            .uiAutomation
+            .grantRuntimePermission(
+                InstrumentationRegistry.getInstrumentation().targetContext.packageName,
+                Manifest.permission.RECORD_AUDIO,
+            )
+        val course = trainingCourse()
+        val stage =
+            TrainingStage(
+                id = 9002,
+                title = "音高控制训练",
+                learnedTimes = 1,
+                isUnlocked = true,
+                totalParts = 1,
+                template = StageTemplate.PitchControl,
+                lastCompletedAt = "",
+            )
+        val practice = mutableStateOf(TrainingPracticeUiState(isPromptCompleted = true))
+        var promptClicks = 0
+        var guideClicks = 0
+        var recordClicks = 0
+        var stopClicks = 0
+        var completionClicks = 0
+        composeRule.activity.setContent {
+            CompositionLocalProvider(LocalAuthenticatedMediaHttpClient provides OkHttpClient()) {
+                YuanyinTheme {
+                    TrainingCatalogScreen(
+                        courseState = TrainingCourseUiState(hasLoaded = true, courses = listOf(course)),
+                        stageState =
+                            TrainingStageUiState(
+                                course = course,
+                                catalog =
+                                    TrainingStageCatalog(
+                                        "f9499c90-038f-4ee3-8567-407393234006",
+                                        listOf(stage),
+                                    ),
+                            ),
+                        questionState =
+                            TrainingQuestionUiState(
+                                course = course,
+                                stage = stage,
+                                requestedPage = 1,
+                                question =
+                                    TrainingQuestion(
+                                        partId = 9002,
+                                        page = 1,
+                                        totalPages = 1,
+                                        template = StageTemplate.PitchControl,
+                                        content =
+                                            TrainingQuestionContent.Guided(
+                                                title = "点击录音按钮并发音ba，点击图片播放标准音",
+                                                instruction = "",
+                                                imageUrl = "",
+                                                posterUrl = "http://10.10.16.135/pitch.png",
+                                                animationUrl = "http://10.10.16.135/pitch.webm",
+                                                exampleAudioUrl = "http://10.10.16.135/prompt.mp3",
+                                                successAudioUrl = "",
+                                                failedAudioUrl = "",
+                                                guideAudioUrl = "http://10.10.16.135/guide.mp3",
+                                            ),
+                                    ),
+                                practice = practice.value,
+                            ),
+                        expanded = true,
+                        onCoursesVisible = {},
+                        onCourseClick = {},
+                        onCourseBack = {},
+                        onCourseRetry = {},
+                        onStageRetry = {},
+                        onTogglePracticePrompt = { promptClicks += 1 },
+                        onPlayPracticeGuide = { guideClicks += 1 },
+                        onStartPracticeRecording = {
+                            recordClicks += 1
+                            practice.value = practice.value.copy(isRecording = true, inputLevelPercent = 62)
+                        },
+                        onStopPracticeRecording = {
+                            stopClicks += 1
+                            practice.value = practice.value.copy(isRecording = false, isAnalyzing = true)
+                        },
+                        onCompletePracticeTraining = { completionClicks += 1 },
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("重播音高提示音").performClick()
+        assertEquals(1, promptClicks)
+        composeRule.onNodeWithTag("guided-media").assertIsEnabled().performClick()
+        assertEquals(1, guideClicks)
+        composeRule.onNodeWithContentDescription("开始音高录音").assertIsEnabled().performClick()
+        assertEquals(1, recordClicks)
+        composeRule.onNodeWithText("录音中，最长10秒").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("停止音高录音").performClick()
+        assertEquals(1, stopClicks)
+        composeRule.onNodeWithText("正在分析音高...").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("完成音高控制训练").assertIsNotEnabled()
+
+        composeRule.runOnIdle {
+            practice.value =
+                practice.value.copy(
+                    isAnalyzing = false,
+                    hasRecorded = true,
+                    pitchHz = 236.36,
+                    pitchFeedbackSeconds = 2.0,
+                    pitchFeedbackSequence = 1,
+                )
+        }
+        composeRule.onNodeWithText("检测音高 236.4 Hz").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("音高控制反馈动画").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("完成音高控制训练").assertIsEnabled().performClick()
         assertEquals(1, completionClicks)
     }
 

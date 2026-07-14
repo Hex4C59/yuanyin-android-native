@@ -79,6 +79,9 @@ data class TrainingPracticeUiState(
     val isAnalyzing: Boolean = false,
     val durationSeconds: Double? = null,
     val durationFeedbackSequence: Int = 0,
+    val pitchHz: Double? = null,
+    val pitchFeedbackSeconds: Double? = null,
+    val pitchFeedbackSequence: Int = 0,
     val message: TrainingPracticeMessage? = null,
 )
 
@@ -383,12 +386,12 @@ class TrainingViewModel(
         startPracticePrompt(content)
     }
 
-    fun playDurationGuide() {
-        val content = durationContent() ?: return
+    fun playPracticeGuide() {
+        val content = practiceGuideContent() ?: return
         if (mutableQuestionState.value.practice.isRecording || mutableQuestionState.value.practice.isAnalyzing) return
         val guideUrl = content.guideAudioUrl.takeIf(String::isNotBlank) ?: return
         stopPlayback()
-        playAudio(guideUrl, TrainingPlaybackPurpose.DurationGuide)
+        playAudio(guideUrl, TrainingPlaybackPurpose.PracticeGuide)
     }
 
     fun togglePracticeRecordingPlayback() {
@@ -473,6 +476,8 @@ class TrainingViewModel(
                                         isRecordingPlaybackPlaying = false,
                                         isAnalyzing = false,
                                         durationSeconds = null,
+                                        pitchHz = null,
+                                        pitchFeedbackSeconds = null,
                                         message = null,
                                     ),
                             )
@@ -614,6 +619,7 @@ class TrainingViewModel(
             state.practice.isAnalyzing ||
             stage.template !in RECORDING_PRACTICE_TEMPLATES ||
             (stage.template in NEW_BREATH_TEMPLATES && !state.practice.hasRecorded) ||
+            (stage.template == StageTemplate.PitchControl && !state.practice.hasRecorded) ||
             question.page != stage.totalParts
         ) {
             return
@@ -631,6 +637,8 @@ class TrainingViewModel(
                                 repository.completeBreathTraining(userId, course, catalog, stage, question)
                             StageTemplate.DurationTraining ->
                                 repository.completeDurationTraining(userId, course, catalog, stage, question)
+                            StageTemplate.PitchControl ->
+                                repository.completePitchControlTraining(userId, course, catalog, stage, question)
                             StageTemplate.NewBreathOneTraining ->
                                 repository.completeNewBreathOneTraining(userId, course, catalog, stage, question)
                             StageTemplate.NewBreathTwoTraining ->
@@ -672,9 +680,15 @@ class TrainingViewModel(
         return state.question?.content as? TrainingQuestionContent.Guided
     }
 
-    private fun durationContent(): TrainingQuestionContent.Guided? {
+    private fun practiceGuideContent(): TrainingQuestionContent.Guided? {
         val state = mutableQuestionState.value
-        if (state.stage?.template != StageTemplate.DurationTraining || state.isLoading) return null
+        if (
+            state.stage?.template != StageTemplate.DurationTraining &&
+            state.stage?.template != StageTemplate.PitchControl ||
+            state.isLoading
+        ) {
+            return null
+        }
         return state.question?.content as? TrainingQuestionContent.Guided
     }
 
@@ -729,7 +743,7 @@ class TrainingViewModel(
                                 message = null,
                             ),
                     )
-            TrainingPlaybackPurpose.DurationGuide -> Unit
+            TrainingPlaybackPurpose.PracticeGuide -> Unit
             TrainingPlaybackPurpose.PracticeRecording ->
                 mutableQuestionState.value =
                     mutableQuestionState.value.copy(
@@ -765,7 +779,7 @@ class TrainingViewModel(
                                 message = TrainingPracticeMessage.PromptPlaybackFailed,
                             ),
                     )
-            TrainingPlaybackPurpose.DurationGuide -> Unit
+            TrainingPlaybackPurpose.PracticeGuide -> Unit
             TrainingPlaybackPurpose.PracticeRecording ->
                 mutableQuestionState.value =
                     mutableQuestionState.value.copy(
@@ -908,6 +922,7 @@ class TrainingViewModel(
                 when (template) {
                     StageTemplate.BreathTraining -> completeBreathRecording(recording)
                     StageTemplate.DurationTraining -> analyzeDurationRecording(recording)
+                    StageTemplate.PitchControl -> analyzePitchRecording(recording)
                     StageTemplate.NewBreathOneTraining,
                     StageTemplate.NewBreathTwoTraining,
                     -> analyzeNewBreathRecording(recording)
@@ -1032,6 +1047,56 @@ class TrainingViewModel(
         }
     }
 
+    private suspend fun analyzePitchRecording(recording: AudioRecording) {
+        if (recording.file != activeRawFile) return
+        mutableQuestionState.value =
+            mutableQuestionState.value.copy(
+                practice =
+                    mutableQuestionState.value.practice.copy(
+                        isRecording = false,
+                        inputLevelPercent = 0,
+                        isAnalyzing = true,
+                        message = null,
+                    ),
+            )
+        val wav =
+            when (val prepared = wavPreparer.prepare(recording)) {
+                is AudioFileResult.Failure -> {
+                    updatePracticeFailure(prepared.error.toPracticeMessage())
+                    return
+                }
+                is AudioFileResult.Success -> prepared.file
+            }
+        activeWavFile = wav
+        audioFileStore.delete(recording.file)
+        activeRawFile = null
+        when (val result = voiceAnalyzer.detectPitch(wav)) {
+            is VoiceAnalysisResult.Failure -> updatePracticeFailure(TrainingPracticeMessage.AnalysisFailed)
+            is VoiceAnalysisResult.Success -> {
+                audioFileStore.delete(wav)
+                activeWavFile = null
+                activeRecordingTemplate = null
+                val pitch = result.value.value
+                val feedbackSeconds =
+                    ((pitch - PITCH_ANIMATION_BASE_HZ) / PITCH_ANIMATION_HZ_PER_SECOND)
+                        .coerceAtLeast(MIN_PITCH_FEEDBACK_SECONDS)
+                val state = mutableQuestionState.value
+                mutableQuestionState.value =
+                    state.copy(
+                        practice =
+                            state.practice.copy(
+                                isAnalyzing = false,
+                                hasRecorded = true,
+                                pitchHz = pitch,
+                                pitchFeedbackSeconds = feedbackSeconds,
+                                pitchFeedbackSequence = state.practice.pitchFeedbackSequence + 1,
+                                message = null,
+                            ),
+                    )
+            }
+        }
+    }
+
     private suspend fun updatePracticeFailure(message: TrainingPracticeMessage) {
         discardActiveAudioFiles()
         recentInputLevels.clear()
@@ -1046,6 +1111,8 @@ class TrainingViewModel(
                         hasRecorded = false,
                         isRecordingPlaybackPlaying = false,
                         durationSeconds = null,
+                        pitchHz = null,
+                        pitchFeedbackSeconds = null,
                         message = message,
                     ),
             )
@@ -1086,6 +1153,7 @@ class TrainingViewModel(
             setOf(
                 StageTemplate.BreathTraining,
                 StageTemplate.DurationTraining,
+                StageTemplate.PitchControl,
                 StageTemplate.NewBreathOneTraining,
                 StageTemplate.NewBreathTwoTraining,
             )
@@ -1126,7 +1194,7 @@ private enum class TrainingPlaybackPurpose {
     IdentificationChoice,
     IdentificationFeedback,
     PracticePrompt,
-    DurationGuide,
+    PracticeGuide,
     PracticeRecording,
 }
 
@@ -1200,3 +1268,6 @@ private const val BREATH_TRIGGER_LEVEL = 45.0
 private const val MIN_DURATION_FEEDBACK_SECONDS = 0.5
 private const val DEFAULT_DURATION_FEEDBACK_SECONDS = 2.0
 private const val MAX_DURATION_RECORDING_SECONDS = 5.0
+private const val PITCH_ANIMATION_BASE_HZ = 200.0
+private const val PITCH_ANIMATION_HZ_PER_SECOND = 18.18
+private const val MIN_PITCH_FEEDBACK_SECONDS = 0.5

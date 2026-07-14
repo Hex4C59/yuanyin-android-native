@@ -256,6 +256,74 @@ class RealTrainingFlowInstrumentedTest {
         composeRule.waitUntil(timeoutMillis = 10_000) { audioDirectory().listFiles().orEmpty().isEmpty() }
     }
 
+    @Test
+    fun recordsARealPitchControlWithoutBackendMutation() {
+        signInWithPrivateSyntheticAccount()
+        InstrumentationRegistry
+            .getInstrumentation()
+            .uiAutomation
+            .grantRuntimePermission(
+                InstrumentationRegistry.getInstrumentation().targetContext.packageName,
+                Manifest.permission.RECORD_AUDIO,
+            )
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithTag("training-course-card-1").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("training-course-card-1").performClick()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithTag("training-stage-row-4").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("training-stage-row-4").performClick()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithText("知道了").fetchSemanticsNodes().isNotEmpty() ||
+                composeRule.onAllNodesWithText("1/1").fetchSemanticsNodes().isNotEmpty()
+        }
+        if (composeRule.onAllNodesWithText("知道了").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithText("知道了").performClick()
+        }
+        composeRule.waitUntil(timeoutMillis = 20_000) {
+            composeRule.onAllNodesWithContentDescription("重播音高提示音").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithTag("guided-media").performClick()
+        SystemClock.sleep(2_000)
+        val audioDirectory = audioDirectory()
+        audioDirectory.listFiles().orEmpty().forEach(File::delete)
+        val controlledSignal = startControlledPitchSignal()
+        try {
+            composeRule.onNodeWithContentDescription("开始音高录音").performClick()
+            composeRule.waitUntil(timeoutMillis = 10_000) {
+                composeRule.onAllNodesWithText("录音中，最长10秒").fetchSemanticsNodes().isNotEmpty()
+            }
+            SystemClock.sleep(2_500)
+            composeRule.onNodeWithContentDescription("停止音高录音").performClick()
+            composeRule.waitUntil(timeoutMillis = 20_000) {
+                composeRule.onAllNodesWithText("检测音高", substring = true).fetchSemanticsNodes().isNotEmpty()
+            }
+        } finally {
+            controlledSignal.close()
+        }
+        assertTrue(
+            composeRule.onAllNodesWithContentDescription("音高控制反馈动画").fetchSemanticsNodes().isNotEmpty(),
+        )
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule
+                .onAllNodes(
+                    SemanticsMatcher.expectValue(
+                        SemanticsProperties.StateDescription,
+                        "视频已开始播放",
+                    ),
+                ).fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        captureEvidence(
+            InstrumentationRegistry.getArguments().getString("evidenceName")
+                ?: "p7.3g-real-pitch-tablet.png",
+        )
+        composeRule.onNodeWithContentDescription("返回训练阶段").performClick()
+        composeRule.waitUntil(timeoutMillis = 10_000) { audioDirectory.listFiles().orEmpty().isEmpty() }
+    }
+
     private fun signInWithPrivateSyntheticAccount() {
         val arguments = InstrumentationRegistry.getArguments()
         val phone = arguments.getString("privatePhone").orEmpty()
@@ -670,6 +738,9 @@ class RealTrainingFlowInstrumentedTest {
 
     private fun startControlledDurationSignal(): ControlledSignal =
         startControlledSignal("audio/matrix/duration-long.wav", looping = true)
+
+    private fun startControlledPitchSignal(): ControlledSignal =
+        startControlledSignal("audio/matrix/pitch-high.wav", looping = true)
 
     private fun startControlledSignal(
         assetPath: String,

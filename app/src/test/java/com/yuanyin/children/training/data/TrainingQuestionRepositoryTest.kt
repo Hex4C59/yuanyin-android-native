@@ -102,6 +102,16 @@ class TrainingQuestionRepositoryTest {
             assertEquals("http://10.10.16.135:5000/lansys/local-media/example.mp3", duration.exampleAudioUrl)
             assertEquals("http://10.10.16.135:5000/lansys/local-media/guide.mp3", duration.guideAudioUrl)
             assertEquals("http://10.10.16.135:5000/lansys/local-media/success.mp3", duration.successAudioUrl)
+
+            api.response = response(guided(text = "点击录音按钮并发音ba，点击图片播放标准音"))
+            val pitch =
+                expect<TrainingQuestionContent.Guided>(
+                    expect<TrainingQuestionResult.Success>(
+                        repository.getQuestion("1001", COURSE, stage(StageTemplate.PitchControl), 1),
+                    ).question.content,
+                )
+            assertEquals("http://10.10.16.135:5000/lansys/local-media/example.mp3", pitch.exampleAudioUrl)
+            assertEquals("http://10.10.16.135:5000/lansys/local-media/guide.mp3", pitch.guideAudioUrl)
         }
 
     @Test

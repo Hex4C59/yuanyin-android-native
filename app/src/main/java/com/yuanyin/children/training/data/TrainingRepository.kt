@@ -71,6 +71,14 @@ interface TrainingRepository {
         finalQuestion: TrainingQuestion,
     ): TrainingCompletionResult
 
+    suspend fun completePitchControlTraining(
+        userId: String,
+        course: TrainingCourse,
+        catalog: TrainingStageCatalog,
+        stage: TrainingStage,
+        finalQuestion: TrainingQuestion,
+    ): TrainingCompletionResult
+
     suspend fun completeNewBreathOneTraining(
         userId: String,
         course: TrainingCourse,
@@ -226,6 +234,17 @@ class DefaultTrainingRepository(
         finalQuestion: TrainingQuestion,
     ): TrainingCompletionResult {
         if (stage.template != StageTemplate.DurationTraining) return TrainingCompletionResult.InvalidRequest
+        return completeWithoutVoice(userId, course, catalog, stage, finalQuestion)
+    }
+
+    override suspend fun completePitchControlTraining(
+        userId: String,
+        course: TrainingCourse,
+        catalog: TrainingStageCatalog,
+        stage: TrainingStage,
+        finalQuestion: TrainingQuestion,
+    ): TrainingCompletionResult {
+        if (stage.template != StageTemplate.PitchControl) return TrainingCompletionResult.InvalidRequest
         return completeWithoutVoice(userId, course, catalog, stage, finalQuestion)
     }
 
@@ -486,7 +505,11 @@ class DefaultTrainingRepository(
                 posterUrl = poster,
                 animationUrl = animation,
                 exampleAudioUrl =
-                    if (template == StageTemplate.BreathTraining || template == StageTemplate.DurationTraining) {
+                    if (
+                        template == StageTemplate.BreathTraining ||
+                        template == StageTemplate.DurationTraining ||
+                        template == StageTemplate.PitchControl
+                    ) {
                         fallbackAudio
                     } else {
                         repeatAudio.ifBlank { fallbackAudio }

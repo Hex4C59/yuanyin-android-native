@@ -2,6 +2,8 @@ package com.yuanyin.children
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.view.View
+import android.view.ViewGroup
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
@@ -19,7 +21,6 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
-import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -37,6 +38,10 @@ import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.media3.ui.PlayerView
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.yuanyin.children.auth.model.UserMode
@@ -147,7 +152,7 @@ class YuanyinAppTest {
     }
 
     @Test
-    fun rehabDestinationReplacesPlaceholderAndKeepsRecordingLockedUntilDemoCompletion() {
+    fun rehabDestinationWaitsForExplicitDemoPlaybackAndKeepsRecordingLockedUntilCompletion() {
         composeRule.activity.setContent {
             androidx.compose.runtime.CompositionLocalProvider(
                 LocalAuthenticatedMediaHttpClient provides OkHttpClient(),
@@ -162,24 +167,17 @@ class YuanyinAppTest {
         composeRule.onNodeWithText("元音康复").assertIsDisplayed()
         composeRule.onAllNodesWithText("暂无康复项目").assertCountEquals(0)
         composeRule.onNodeWithText("开始录音").assertIsNotEnabled()
-        composeRule.waitUntil(timeoutMillis = 10_000) {
-            composeRule
-                .onAllNodes(hasStateDescription("视频已开始播放"))
-                .fetchSemanticsNodes()
-                .isNotEmpty()
-        }
+        composeRule.waitForIdle()
+        Thread.sleep(1_500)
+        assertTrue(
+            "Rehab reference demo started before the user pressed play",
+            !isAnyVideoPlaying(),
+        )
+        captureSystemEvidence("p7.5c-rehab-manual-demo-tablet.png")
 
-        val evidenceFile =
-            File(
-                InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null),
-                "p7.5b-rehab-tablet.png",
-            )
-        FileOutputStream(evidenceFile).use { stream ->
-            InstrumentationRegistry
-                .getInstrumentation()
-                .uiAutomation
-                .takeScreenshot()
-                .compress(Bitmap.CompressFormat.PNG, 100, stream)
+        onView(withId(androidx.media3.ui.R.id.exo_play_pause)).perform(click())
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            isAnyVideoPlaying()
         }
     }
 
@@ -265,6 +263,21 @@ class YuanyinAppTest {
                 .compress(Bitmap.CompressFormat.PNG, 100, stream)
         }
     }
+
+    private fun isAnyVideoPlaying(): Boolean {
+        var isPlaying = false
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            isPlaying = hasPlayingVideo(composeRule.activity.window.decorView)
+        }
+        return isPlaying
+    }
+
+    private fun hasPlayingVideo(view: View): Boolean =
+        when (view) {
+            is PlayerView -> view.player?.isPlaying == true
+            is ViewGroup -> (0 until view.childCount).any { hasPlayingVideo(view.getChildAt(it)) }
+            else -> false
+        }
 
     @Test
     fun topLevelNavigationUsesBottomBarAtEveryWindowSize() {

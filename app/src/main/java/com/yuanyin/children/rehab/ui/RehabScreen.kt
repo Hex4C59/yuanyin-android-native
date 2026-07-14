@@ -244,7 +244,7 @@ private fun RehabDemoPanel(
                 muted = false,
                 repeat = false,
                 showControls = true,
-                autoPlay = true,
+                autoPlay = false,
                 onPlaybackCompleted = onDemoCompleted,
                 onPlaybackError = onPlaybackFailed,
             )

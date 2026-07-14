@@ -15,6 +15,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.yuanyin.children.MainActivity
@@ -46,6 +49,7 @@ class RealRehabFlowInstrumentedTest {
         composeRule.waitUntil(timeoutMillis = 15_000) {
             composeRule.onAllNodesWithText("元音康复").fetchSemanticsNodes().isNotEmpty()
         }
+        playReferenceDemo()
         composeRule.waitUntil(timeoutMillis = 15_000) {
             composeRule.onAllNodesWithText("示范已完成").fetchSemanticsNodes().isNotEmpty()
         }
@@ -81,6 +85,7 @@ class RealRehabFlowInstrumentedTest {
                 Manifest.permission.RECORD_AUDIO,
             )
         composeRule.onAllNodes(hasText("康复") and hasClickAction())[0].performClick()
+        playReferenceDemo()
         composeRule.waitUntil(timeoutMillis = 15_000) {
             composeRule.onAllNodesWithText("示范已完成").fetchSemanticsNodes().isNotEmpty()
         }
@@ -113,6 +118,7 @@ class RealRehabFlowInstrumentedTest {
                 Manifest.permission.RECORD_AUDIO,
             )
         composeRule.onAllNodes(hasText("康复") and hasClickAction())[0].performClick()
+        playReferenceDemo()
         composeRule.waitUntil(timeoutMillis = 15_000) {
             composeRule.onAllNodesWithText("示范已完成").fetchSemanticsNodes().isNotEmpty()
         }
@@ -170,6 +176,13 @@ class RealRehabFlowInstrumentedTest {
                 .takeScreenshot()
                 .compress(Bitmap.CompressFormat.PNG, 100, stream)
         }
+    }
+
+    private fun playReferenceDemo() {
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithText("示范未完成").fetchSemanticsNodes().isNotEmpty()
+        }
+        onView(withId(androidx.media3.ui.R.id.exo_play_pause)).perform(click())
     }
 
     private fun clearNetworkLog() {

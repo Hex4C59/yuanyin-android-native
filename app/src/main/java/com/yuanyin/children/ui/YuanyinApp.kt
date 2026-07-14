@@ -568,6 +568,9 @@ fun YuanyinMainShell(
     var selectedCourseId by rememberSaveable { mutableStateOf<Int?>(null) }
     var selectedNewsId by rememberSaveable { mutableStateOf<Int?>(null) }
     var previousDestination by remember { mutableStateOf(selectedDestination) }
+    val isTrainingSubpage =
+        selectedDestination == TopLevelDestination.Training &&
+            (trainingStageState?.course != null || trainingQuestionState?.stage != null)
 
     LaunchedEffect(selectedDestination) {
         if (
@@ -586,20 +589,27 @@ fun YuanyinMainShell(
     }
 
     NavigationSuiteScaffold(
-        navigationSuiteType = NavigationSuiteType.NavigationBar,
+        navigationSuiteType =
+            if (isTrainingSubpage) {
+                NavigationSuiteType.None
+            } else {
+                NavigationSuiteType.NavigationBar
+            },
         navigationItems = {
-            TopLevelDestination.entries.forEach { destination ->
-                NavigationSuiteItem(
-                    selected = selectedDestination == destination,
-                    onClick = { selectedDestination = destination },
-                    icon = {
-                        Icon(
-                            imageVector = destination.icon,
-                            contentDescription = destination.label,
-                        )
-                    },
-                    label = { Text(destination.label) },
-                )
+            if (!isTrainingSubpage) {
+                TopLevelDestination.entries.forEach { destination ->
+                    NavigationSuiteItem(
+                        selected = selectedDestination == destination,
+                        onClick = { selectedDestination = destination },
+                        icon = {
+                            Icon(
+                                imageVector = destination.icon,
+                                contentDescription = destination.label,
+                            )
+                        },
+                        label = { Text(destination.label) },
+                    )
+                }
             }
         },
     ) {

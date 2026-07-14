@@ -43,6 +43,7 @@ import com.yuanyin.children.auth.model.UserMode
 import com.yuanyin.children.auth.ui.LoginMessage
 import com.yuanyin.children.auth.ui.LoginScreen
 import com.yuanyin.children.auth.ui.LoginUiState
+import com.yuanyin.children.core.stage.StageTemplate
 import com.yuanyin.children.course.model.CourseDetail
 import com.yuanyin.children.course.model.CourseSummary
 import com.yuanyin.children.course.ui.CourseDetailScreen
@@ -90,6 +91,12 @@ import com.yuanyin.children.rehab.ui.RehabUiState
 import com.yuanyin.children.settings.ui.AboutScreen
 import com.yuanyin.children.settings.ui.SettingsScreen
 import com.yuanyin.children.settings.ui.SettingsUiState
+import com.yuanyin.children.training.model.TrainingCourse
+import com.yuanyin.children.training.model.TrainingStage
+import com.yuanyin.children.training.model.TrainingStageCatalog
+import com.yuanyin.children.training.ui.TrainingCourseUiState
+import com.yuanyin.children.training.ui.TrainingQuestionUiState
+import com.yuanyin.children.training.ui.TrainingStageUiState
 import com.yuanyin.children.ui.LocalAuthenticatedMediaHttpClient
 import com.yuanyin.children.ui.YuanyinLayout
 import com.yuanyin.children.ui.YuanyinMainShell
@@ -314,6 +321,81 @@ class YuanyinAppTest {
                 .asAndroidBitmap()
                 .compress(Bitmap.CompressFormat.PNG, 100, stream)
         }
+    }
+
+    @Test
+    fun trainingCourseAndQuestionHideTopLevelNavigationUntilCourseListReturns() {
+        val course =
+            TrainingCourse(
+                id = 1,
+                templateId = 6,
+                title = "1.【b、p】基础训练",
+                imageUrl = "http://10.10.16.135/course.png",
+                learnedStageCount = 1,
+                totalStageCount = 2,
+            )
+        val stage =
+            TrainingStage(
+                id = 17,
+                title = "听觉分辨",
+                learnedTimes = 1,
+                isUnlocked = true,
+                totalParts = 2,
+                template = StageTemplate.AuditoryDiscrimination,
+                lastCompletedAt = "",
+            )
+        val stageState = mutableStateOf(TrainingStageUiState())
+        val questionState = mutableStateOf(TrainingQuestionUiState())
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                YuanyinMainShell(
+                    trainingCourseState = TrainingCourseUiState(hasLoaded = true, courses = listOf(course)),
+                    trainingStageState = stageState.value,
+                    trainingQuestionState = questionState.value,
+                    onTrainingCourseClick = {
+                        stageState.value =
+                            TrainingStageUiState(
+                                course = it,
+                                catalog =
+                                    TrainingStageCatalog(
+                                        "f9499c90-038f-4ee3-8567-407393234006",
+                                        listOf(stage),
+                                    ),
+                            )
+                    },
+                    onTrainingCourseBack = { stageState.value = TrainingStageUiState() },
+                    onTrainingStageClick = {
+                        questionState.value =
+                            TrainingQuestionUiState(
+                                course = course,
+                                stage = it,
+                                requestedPage = 1,
+                                isLoading = true,
+                            )
+                    },
+                    onTrainingQuestionBack = { questionState.value = TrainingQuestionUiState() },
+                )
+            }
+        }
+
+        val destinations = listOf("训练", "康复", "课程", "资讯", "我的")
+        destinations.forEach { composeRule.onNodeWithContentDescription(it).assertIsDisplayed() }
+
+        composeRule.onNodeWithTag("training-course-card-1").performClick()
+        composeRule.onNodeWithTag("training-stage-row-17").assertIsDisplayed()
+        destinations.forEach { composeRule.onNodeWithContentDescription(it).assertDoesNotExist() }
+
+        composeRule.onNodeWithTag("training-stage-row-17").performClick()
+        composeRule.onNodeWithContentDescription("返回训练阶段").assertIsDisplayed()
+        destinations.forEach { composeRule.onNodeWithContentDescription(it).assertDoesNotExist() }
+
+        composeRule.onNodeWithContentDescription("返回训练阶段").performClick()
+        composeRule.onNodeWithContentDescription("返回训练课程").assertIsDisplayed()
+        destinations.forEach { composeRule.onNodeWithContentDescription(it).assertDoesNotExist() }
+
+        composeRule.onNodeWithContentDescription("返回训练课程").performClick()
+        composeRule.onNodeWithTag("training-course-card-1").assertIsDisplayed()
+        destinations.forEach { composeRule.onNodeWithContentDescription(it).assertIsDisplayed() }
     }
 
     @Test

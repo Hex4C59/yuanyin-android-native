@@ -51,6 +51,44 @@ class RealTrainingFlowInstrumentedTest {
     }
 
     @Test
+    fun capturesRealTrainingSubpagesWithoutTopLevelNavigation() {
+        signInWithPrivateSyntheticAccount()
+        openFirstCourseStages("听觉分辨")
+        val destinations = listOf("训练", "康复", "课程", "资讯", "我的")
+        destinations.forEach { destination ->
+            assertTrue(
+                "Top-level destination remained on training stage page: $destination",
+                composeRule.onAllNodesWithContentDescription(destination).fetchSemanticsNodes().isEmpty(),
+            )
+        }
+        captureEvidence("p3.15-training-stage-no-nav-tablet.png")
+
+        composeRule.onNodeWithText("听觉分辨").performClick()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithText("知道了").fetchSemanticsNodes().isNotEmpty() ||
+                composeRule.onAllNodesWithText("1/2").fetchSemanticsNodes().isNotEmpty()
+        }
+        if (composeRule.onAllNodesWithText("知道了").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithText("知道了").performClick()
+            composeRule.waitUntil(timeoutMillis = 5_000) {
+                composeRule.onAllNodesWithText("知道了").fetchSemanticsNodes().isEmpty()
+            }
+        }
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithText("1/2").fetchSemanticsNodes().isNotEmpty()
+        }
+        destinations.forEach { destination ->
+            assertTrue(
+                "Top-level destination remained on training question page: $destination",
+                composeRule.onAllNodesWithContentDescription(destination).fetchSemanticsNodes().isEmpty(),
+            )
+        }
+        composeRule.waitForIdle()
+        SystemClock.sleep(300)
+        captureEvidence("p3.15-training-question-no-nav-tablet.png")
+    }
+
+    @Test
     fun completesARealAuditoryDiscriminationStage() {
         signInWithPrivateSyntheticAccount()
         openFirstCourseStages("听觉分辨")

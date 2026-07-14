@@ -1156,7 +1156,7 @@ class YuanyinAppTest {
     }
 
     @Test
-    fun expandedCourseBrowserKeepsListAndDetailVisible() {
+    fun expandedCourseBrowserShowsOnlyFullWidthDetail() {
         var closeClicks = 0
         composeRule.activity.setContent {
             YuanyinTheme {
@@ -1181,7 +1181,8 @@ class YuanyinAppTest {
 
         composeRule.onNodeWithText("找课程").assertDoesNotExist()
         composeRule.onNodeWithText("课程详情").assertIsDisplayed()
-        composeRule.onAllNodesWithText("双栏课程").assertCountEquals(2)
+        composeRule.onAllNodesWithText("双栏课程").assertCountEquals(1)
+        composeRule.onNodeWithText("专题数：3").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("返回").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("关闭课程详情").performClick()
         assertEquals(1, closeClicks)
@@ -1312,6 +1313,9 @@ class YuanyinAppTest {
         composeRule.waitForIdle()
         assertEquals(listOf(2001), courseRequests)
         composeRule.onNodeWithText("课程详情").assertIsDisplayed()
+        composeRule.onNodeWithText("课程二").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("关闭课程详情").performClick()
+        composeRule.onNodeWithText("课程详情").assertDoesNotExist()
         composeRule.onNodeWithText("课程二").performClick()
         composeRule.waitForIdle()
         assertEquals(listOf(2001, 2002), courseRequests)

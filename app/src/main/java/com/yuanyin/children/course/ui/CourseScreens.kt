@@ -213,17 +213,7 @@ fun ExpandedCourseBrowser(
         )
         return
     }
-    Row(Modifier.fillMaxSize()) {
-        CourseListScreen(
-            uiState = listUiState,
-            onRetry = onListRetry,
-            onCourseClick = onCourseClick,
-            modifier = Modifier.weight(0.54f).padding(end = YuanyinLayout.inlineSpacing),
-        )
-        Box(Modifier.weight(0.46f).fillMaxSize()) {
-            CourseDetailPane(detailUiState, onDetailRetry, onCloseDetail)
-        }
-    }
+    CourseDetailPane(detailUiState, onDetailRetry, onCloseDetail)
 }
 
 @Composable

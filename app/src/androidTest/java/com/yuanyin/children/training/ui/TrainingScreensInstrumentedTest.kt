@@ -954,7 +954,7 @@ class TrainingScreensInstrumentedTest {
 
         composeRule.onNodeWithText("帮助").assertIsDisplayed()
         composeRule
-            .onNodeWithText("先点击播放按钮听题干音。播放完成后，可点击屏幕中的任一图片播放该图片对应的发音。", substring = true)
+            .onNodeWithText("应用会先播放该图片对应的发音，再播放正确或错误提示音。", substring = true)
             .assertIsDisplayed()
         composeRule.onNodeWithText("知道了").performClick()
         composeRule.onNodeWithText("坡").assertIsNotEnabled()

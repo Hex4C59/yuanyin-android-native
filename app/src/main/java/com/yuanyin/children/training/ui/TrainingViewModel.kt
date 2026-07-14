@@ -539,7 +539,9 @@ class TrainingViewModel(
         if (!interaction.isSelectionEnabled || activePlayback != ActiveTrainingPlayback.None) return
         val option = content.options.singleOrNull { it.id == optionId } ?: return
         val isCorrect = option.isCorrect ?: return
-        val successMedia = content.feedback?.success.takeIf { isCorrect }
+        val feedback = content.feedback ?: return
+        val feedbackMedia = if (isCorrect) feedback.success else feedback.failed
+        val successMedia = feedback.success.takeIf { isCorrect }
         mutableQuestionState.value =
             mutableQuestionState.value.copy(
                 identification =
@@ -549,7 +551,11 @@ class TrainingViewModel(
                         successFeedbackPosterUrl = successMedia?.posterUrl,
                     ),
             )
-        playAudio(option.audioUrl, TrainingPlaybackPurpose.IdentificationChoice)
+        playAudio(
+            option.audioUrl,
+            TrainingPlaybackPurpose.IdentificationChoice,
+            nextUrl = feedbackMedia.audioUrl,
+        )
     }
 
     fun completeAuditoryChoice(userId: String) {
@@ -675,13 +681,19 @@ class TrainingViewModel(
     private fun playAudio(
         url: String,
         purpose: TrainingPlaybackPurpose,
-    ) = playSource(AudioSource.Remote(url), purpose)
+        nextUrl: String? = null,
+    ) = playSource(
+        AudioSource.Remote(url),
+        purpose,
+        nextSource = nextUrl?.takeIf(String::isNotBlank)?.let(AudioSource::Remote),
+    )
 
     private fun playSource(
         source: AudioSource,
         purpose: TrainingPlaybackPurpose,
+        nextSource: AudioSource? = null,
     ) {
-        activePlayback = ActiveTrainingPlayback(source, purpose)
+        activePlayback = ActiveTrainingPlayback(source, purpose, nextSource)
         viewModelScope.launch {
             if (audioPlayback.play(source) is AudioOperationResult.Failure && activePlayback.source == source) {
                 handlePlaybackFailure(activePlayback)
@@ -698,12 +710,15 @@ class TrainingViewModel(
                     mutableQuestionState.value.copy(
                         identification = TrainingIdentificationUiState(isSelectionEnabled = true),
                     )
-            TrainingPlaybackPurpose.IdentificationChoice ->
-                mutableQuestionState.value =
-                    mutableQuestionState.value.copy(
-                        identification =
-                            mutableQuestionState.value.identification.copy(isSelectionEnabled = true),
-                    )
+            TrainingPlaybackPurpose.IdentificationChoice -> {
+                val feedbackSource = playback.nextSource
+                if (feedbackSource == null) {
+                    enableIdentificationSelection()
+                } else {
+                    playSource(feedbackSource, TrainingPlaybackPurpose.IdentificationFeedback)
+                }
+            }
+            TrainingPlaybackPurpose.IdentificationFeedback -> enableIdentificationSelection()
             TrainingPlaybackPurpose.PracticePrompt ->
                 mutableQuestionState.value =
                     mutableQuestionState.value.copy(
@@ -738,12 +753,9 @@ class TrainingViewModel(
             TrainingPlaybackPurpose.IdentificationPrompt ->
                 mutableQuestionState.value =
                     mutableQuestionState.value.copy(identification = TrainingIdentificationUiState())
-            TrainingPlaybackPurpose.IdentificationChoice ->
-                mutableQuestionState.value =
-                    mutableQuestionState.value.copy(
-                        identification =
-                            mutableQuestionState.value.identification.copy(isSelectionEnabled = true),
-                    )
+            TrainingPlaybackPurpose.IdentificationChoice,
+            TrainingPlaybackPurpose.IdentificationFeedback,
+            -> enableIdentificationSelection()
             TrainingPlaybackPurpose.PracticePrompt ->
                 mutableQuestionState.value =
                     mutableQuestionState.value.copy(
@@ -780,6 +792,13 @@ class TrainingViewModel(
         }
     }
 
+    private fun enableIdentificationSelection() {
+        mutableQuestionState.value =
+            mutableQuestionState.value.copy(
+                identification = mutableQuestionState.value.identification.copy(isSelectionEnabled = true),
+            )
+    }
+
     private fun stopPlayback() {
         val playback = activePlayback
         playbackQueue.clear()
@@ -788,12 +807,11 @@ class TrainingViewModel(
         if (playback.purpose == TrainingPlaybackPurpose.IdentificationPrompt) {
             mutableQuestionState.value =
                 mutableQuestionState.value.copy(identification = TrainingIdentificationUiState())
-        } else if (playback.purpose == TrainingPlaybackPurpose.IdentificationChoice) {
-            mutableQuestionState.value =
-                mutableQuestionState.value.copy(
-                    identification =
-                        mutableQuestionState.value.identification.copy(isSelectionEnabled = true),
-                )
+        } else if (
+            playback.purpose == TrainingPlaybackPurpose.IdentificationChoice ||
+            playback.purpose == TrainingPlaybackPurpose.IdentificationFeedback
+        ) {
+            enableIdentificationSelection()
         } else if (playback.purpose == TrainingPlaybackPurpose.PracticePrompt) {
             mutableQuestionState.value =
                 mutableQuestionState.value.copy(
@@ -1106,6 +1124,7 @@ private enum class TrainingPlaybackPurpose {
     Sequence,
     IdentificationPrompt,
     IdentificationChoice,
+    IdentificationFeedback,
     PracticePrompt,
     DurationGuide,
     PracticeRecording,
@@ -1114,6 +1133,7 @@ private enum class TrainingPlaybackPurpose {
 private data class ActiveTrainingPlayback(
     val source: AudioSource? = null,
     val purpose: TrainingPlaybackPurpose = TrainingPlaybackPurpose.None,
+    val nextSource: AudioSource? = null,
 ) {
     companion object {
         val None = ActiveTrainingPlayback()

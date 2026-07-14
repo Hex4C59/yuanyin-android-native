@@ -231,7 +231,7 @@ class TrainingViewModelTest {
         }
 
     @Test
-    fun `auditory identification plays each option audio without feedback audio`() =
+    fun `auditory identification plays option audio before matching feedback audio`() =
         runTest(dispatcher) {
             repository.stageResult = TrainingStageListResult.Success(IDENTIFICATION_CATALOG)
             viewModel.loadStages("1001", COURSE)
@@ -271,6 +271,10 @@ class TrainingViewModelTest {
             assertEquals(null, viewModel.questionState.value.identification.successFeedbackVideoUrl)
             playback.complete()
             advanceUntilIdle()
+            assertEquals(AudioSource.Remote(FAILED_AUDIO), playback.played.last())
+            assertEquals(false, viewModel.questionState.value.identification.isSelectionEnabled)
+            playback.complete()
+            advanceUntilIdle()
             assertEquals(true, viewModel.questionState.value.identification.isSelectionEnabled)
 
             viewModel.chooseAuditoryIdentification(1)
@@ -286,9 +290,22 @@ class TrainingViewModelTest {
             )
             playback.complete()
             advanceUntilIdle()
+            assertEquals(AudioSource.Remote(SUCCESS_AUDIO), playback.played.last())
+            assertEquals(false, viewModel.questionState.value.identification.isSelectionEnabled)
+            playback.complete()
+            advanceUntilIdle()
             assertEquals(true, viewModel.questionState.value.identification.isSelectionEnabled)
-            assertEquals(false, playback.played.contains(AudioSource.Remote(SUCCESS_AUDIO)))
-            assertEquals(false, playback.played.contains(AudioSource.Remote(FAILED_AUDIO)))
+            assertEquals(
+                listOf(
+                    AudioSource.Remote(PROMPT_AUDIO),
+                    AudioSource.Remote(PROMPT_AUDIO),
+                    AudioSource.Remote(WRONG_OPTION_AUDIO),
+                    AudioSource.Remote(FAILED_AUDIO),
+                    AudioSource.Remote(CORRECT_OPTION_AUDIO),
+                    AudioSource.Remote(SUCCESS_AUDIO),
+                ),
+                playback.played,
+            )
         }
 
     @Test

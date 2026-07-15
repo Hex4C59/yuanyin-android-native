@@ -39,6 +39,7 @@ import com.yuanyin.children.training.model.TrainingQuestionContent
 import com.yuanyin.children.training.model.TrainingStage
 import com.yuanyin.children.training.model.TrainingStageCatalog
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -147,6 +148,7 @@ class TrainingViewModel(
     private var stageJob: Job? = null
     private var questionJob: Job? = null
     private var recordingJob: Job? = null
+    private var breathArmingJob: Job? = null
     private var processingJob: Job? = null
     private var activeRawFile: AudioFile? = null
     private var activeWavFile: AudioFile? = null
@@ -157,6 +159,7 @@ class TrainingViewModel(
     private var sequencePlayback = false
     private var activePlayback = ActiveTrainingPlayback.None
     private val recentInputLevels = ArrayDeque<Int>()
+    private var breathDetectionArmed = false
 
     val courseState: StateFlow<TrainingCourseUiState> = mutableCourseState.asStateFlow()
     val stageState: StateFlow<TrainingStageUiState> = mutableStageState.asStateFlow()
@@ -210,7 +213,7 @@ class TrainingViewModel(
                     is AudioCaptureEvent.Interrupted -> {
                         if (activeRawFile == null) return@collect
                         discardActiveAudioFiles()
-                        recentInputLevels.clear()
+                        resetBreathDetection()
                         activeRecordingTemplate = null
                         mutableQuestionState.value =
                             mutableQuestionState.value.copy(
@@ -233,6 +236,11 @@ class TrainingViewModel(
                     return@collect
                 }
                 if (template != StageTemplate.BreathTraining) {
+                    mutableQuestionState.value =
+                        state.copy(practice = state.practice.copy(inputLevelPercent = level))
+                    return@collect
+                }
+                if (!breathDetectionArmed) {
                     mutableQuestionState.value =
                         state.copy(practice = state.practice.copy(inputLevelPercent = level))
                     return@collect
@@ -464,7 +472,7 @@ class TrainingViewModel(
                     }
                 activeRawFile = target
                 activeRecordingTemplate = template
-                recentInputLevels.clear()
+                resetBreathDetection()
                 val configuration =
                     if (template == StageTemplate.DurationTraining) {
                         DURATION_CAPTURE_CONFIGURATION
@@ -472,7 +480,7 @@ class TrainingViewModel(
                         BREATH_CAPTURE_CONFIGURATION
                     }
                 when (val result = audioCapture.start(target, configuration)) {
-                    AudioOperationResult.Accepted ->
+                    AudioOperationResult.Accepted -> {
                         mutableQuestionState.value =
                             mutableQuestionState.value.copy(
                                 practice =
@@ -491,6 +499,8 @@ class TrainingViewModel(
                                         message = null,
                                     ),
                             )
+                        if (template == StageTemplate.BreathTraining) armBreathDetection(target)
+                    }
                     is AudioOperationResult.Failure -> {
                         updatePracticeFailure(result.error.toPracticeMessage())
                     }
@@ -501,6 +511,7 @@ class TrainingViewModel(
 
     fun stopPracticeRecording() {
         if (!mutableQuestionState.value.practice.isRecording) return
+        resetBreathDetection()
         recordingJob?.cancel()
         recordingJob =
             viewModelScope.launch {
@@ -675,7 +686,7 @@ class TrainingViewModel(
                         restoredPageByStage.remove(stage.id)
                         discardActiveAudioFiles()
                         activeRecordingTemplate = null
-                        recentInputLevels.clear()
+                        resetBreathDetection()
                         mutableQuestionState.value = TrainingQuestionUiState()
                         loadStages(userId, course, force = true)
                     }
@@ -968,7 +979,7 @@ class TrainingViewModel(
         activeRawFile = null
         activeRecordingTemplate = null
         audioFileStore.delete(recording.file)
-        recentInputLevels.clear()
+        resetBreathDetection()
         val state = mutableQuestionState.value
         mutableQuestionState.value =
             state.copy(
@@ -1207,7 +1218,7 @@ class TrainingViewModel(
 
     private suspend fun updatePracticeFailure(message: TrainingPracticeMessage) {
         discardActiveAudioFiles()
-        recentInputLevels.clear()
+        resetBreathDetection()
         activeRecordingTemplate = null
         mutableQuestionState.value =
             mutableQuestionState.value.copy(
@@ -1237,7 +1248,7 @@ class TrainingViewModel(
         activeWavFile = null
         activePlpFile = null
         activeRecordingTemplate = null
-        recentInputLevels.clear()
+        resetBreathDetection()
         recordingJob?.cancel()
         processingJob?.cancel()
         recordingJob =
@@ -1256,6 +1267,31 @@ class TrainingViewModel(
         activeRawFile = null
         activeWavFile = null
         activePlpFile = null
+    }
+
+    private fun armBreathDetection(target: AudioFile) {
+        breathArmingJob?.cancel()
+        breathDetectionArmed = false
+        breathArmingJob =
+            viewModelScope.launch {
+                delay(BREATH_DETECTION_ARM_DELAY_MILLIS)
+                val state = mutableQuestionState.value
+                if (
+                    activeRawFile == target &&
+                    activeRecordingTemplate == StageTemplate.BreathTraining &&
+                    state.practice.isRecording
+                ) {
+                    recentInputLevels.clear()
+                    breathDetectionArmed = true
+                }
+            }
+    }
+
+    private fun resetBreathDetection() {
+        breathArmingJob?.cancel()
+        breathArmingJob = null
+        breathDetectionArmed = false
+        recentInputLevels.clear()
     }
 
     companion object {
@@ -1395,6 +1431,7 @@ private val DURATION_CAPTURE_CONFIGURATION =
 private const val BREATH_LEVEL_WINDOW_SIZE = 5
 private const val BREATH_LEVEL_MIN_SAMPLES = 3
 private const val BREATH_TRIGGER_LEVEL = 45.0
+private const val BREATH_DETECTION_ARM_DELAY_MILLIS = 1_500L
 private const val MIN_DURATION_FEEDBACK_SECONDS = 0.5
 private const val DEFAULT_DURATION_FEEDBACK_SECONDS = 2.0
 private const val MAX_DURATION_RECORDING_SECONDS = 5.0

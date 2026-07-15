@@ -57,6 +57,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -366,7 +367,7 @@ class TrainingViewModelTest {
         }
 
     @Test
-    fun `breath prompt gates recording and sustained level stops without playing repeat audio`() =
+    fun `breath prompt gates recording and ignores startup levels before sustained blowing`() =
         runTest(dispatcher) {
             repository.stageResult = TrainingStageListResult.Success(BREATH_CATALOG)
             viewModel.loadStages("1001", COURSE)
@@ -385,16 +386,27 @@ class TrainingViewModelTest {
             advanceUntilIdle()
             assertEquals(true, viewModel.questionState.value.practice.isPromptCompleted)
             viewModel.startPracticeRecording()
-            advanceUntilIdle()
+            runCurrent()
             assertEquals(1, capture.startCalls)
             assertEquals(true, viewModel.questionState.value.practice.isRecording)
 
             capture.emitLevel(55)
-            advanceUntilIdle()
+            runCurrent()
             capture.emitLevel(55)
-            advanceUntilIdle()
+            runCurrent()
             capture.emitLevel(55)
-            advanceUntilIdle()
+            runCurrent()
+
+            assertEquals(0, capture.stopCalls)
+            assertEquals(true, viewModel.questionState.value.practice.isRecording)
+            assertEquals(false, viewModel.questionState.value.practice.breathTriggered)
+
+            advanceTimeBy(1_500)
+            runCurrent()
+            repeat(3) {
+                capture.emitLevel(55)
+                runCurrent()
+            }
 
             assertEquals(1, capture.stopCalls)
             assertEquals(false, viewModel.questionState.value.practice.isRecording)

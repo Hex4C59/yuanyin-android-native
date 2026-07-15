@@ -596,15 +596,25 @@ class RealTrainingFlowInstrumentedTest {
                 Manifest.permission.RECORD_AUDIO,
             )
         openFirstCourseStages("气息训练")
-        composeRule.onNodeWithText("气息训练").performClick()
+        composeRule.onNodeWithTag("training-stage-row-19").performClick()
         composeRule.waitUntil(timeoutMillis = 15_000) {
             composeRule.onAllNodesWithText("知道了").fetchSemanticsNodes().isNotEmpty() ||
-                composeRule.onAllNodesWithText("1/1").fetchSemanticsNodes().isNotEmpty()
+                composeRule.onAllNodesWithContentDescription("停止呼吸提示音").fetchSemanticsNodes().isNotEmpty() ||
+                composeRule.onAllNodesWithContentDescription("播放呼吸提示音").fetchSemanticsNodes().isNotEmpty() ||
+                composeRule.onAllNodesWithContentDescription("重播呼吸提示音").fetchSemanticsNodes().isNotEmpty()
         }
         if (composeRule.onAllNodesWithText("知道了").fetchSemanticsNodes().isNotEmpty()) {
             composeRule.onNodeWithText("知道了").performClick()
         }
         composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithContentDescription("停止呼吸提示音").fetchSemanticsNodes().isNotEmpty() ||
+                composeRule.onAllNodesWithContentDescription("播放呼吸提示音").fetchSemanticsNodes().isNotEmpty() ||
+                composeRule.onAllNodesWithContentDescription("重播呼吸提示音").fetchSemanticsNodes().isNotEmpty()
+        }
+        if (composeRule.onAllNodesWithContentDescription("播放呼吸提示音").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithContentDescription("播放呼吸提示音").performClick()
+        }
+        composeRule.waitUntil(timeoutMillis = 30_000) {
             composeRule.onAllNodesWithContentDescription("重播呼吸提示音").fetchSemanticsNodes().isNotEmpty()
         }
 
@@ -615,6 +625,12 @@ class RealTrainingFlowInstrumentedTest {
             composeRule.onAllNodesWithText("录音中，最长10秒").fetchSemanticsNodes().isNotEmpty()
         }
         assertTrue(audioDirectory.listFiles().orEmpty().isNotEmpty())
+        SystemClock.sleep(1_000)
+        assertTrue(
+            "Breath recording stopped during the startup guard",
+            composeRule.onAllNodesWithContentDescription("停止呼吸录音").fetchSemanticsNodes().isNotEmpty(),
+        )
+        assertTrue(composeRule.onAllNodesWithText("已达到训练标准").fetchSemanticsNodes().isEmpty())
 
         val controlledSignal = startControlledBreathSignal()
         try {
@@ -930,7 +946,7 @@ class RealTrainingFlowInstrumentedTest {
     private fun audioDirectory() = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "audio")
 
     private fun startControlledBreathSignal(): ControlledSignal =
-        startControlledSignal("audio/matrix/strength-loud.wav", looping = true)
+        startControlledSignal("audio/matrix/strength-maximum.wav", looping = true)
 
     private fun startControlledDurationSignal(): ControlledSignal =
         startControlledSignal("audio/matrix/duration-long.wav", looping = true)

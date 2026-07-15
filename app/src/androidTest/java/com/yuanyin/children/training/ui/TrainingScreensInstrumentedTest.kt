@@ -1043,6 +1043,120 @@ class TrainingScreensInstrumentedTest {
     }
 
     @Test
+    fun pronounceUsesManualVoicedGuideTenSecondRecordingLocalPlaybackAndFreshPageGate() {
+        InstrumentationRegistry
+            .getInstrumentation()
+            .uiAutomation
+            .grantRuntimePermission(
+                InstrumentationRegistry.getInstrumentation().targetContext.packageName,
+                Manifest.permission.RECORD_AUDIO,
+            )
+        val course = trainingCourse()
+        val stage =
+            TrainingStage(
+                id = 20,
+                title = "发音训练",
+                learnedTimes = 0,
+                isUnlocked = true,
+                totalParts = 4,
+                template = StageTemplate.PronounceTraining,
+                lastCompletedAt = "",
+            )
+        val practice = mutableStateOf(TrainingPracticeUiState(isPromptCompleted = true))
+        var recordClicks = 0
+        var stopClicks = 0
+        var playbackClicks = 0
+        var nextClicks = 0
+        composeRule.activity.setContent {
+            CompositionLocalProvider(LocalAuthenticatedMediaHttpClient provides OkHttpClient()) {
+                YuanyinTheme {
+                    TrainingCatalogScreen(
+                        courseState = TrainingCourseUiState(hasLoaded = true, courses = listOf(course)),
+                        stageState =
+                            TrainingStageUiState(
+                                course = course,
+                                catalog =
+                                    TrainingStageCatalog(
+                                        "f9499c90-038f-4ee3-8567-407393234006",
+                                        listOf(stage),
+                                    ),
+                            ),
+                        questionState =
+                            TrainingQuestionUiState(
+                                course = course,
+                                stage = stage,
+                                requestedPage = 1,
+                                question =
+                                    TrainingQuestion(
+                                        partId = 69,
+                                        page = 1,
+                                        totalPages = 4,
+                                        template = StageTemplate.PronounceTraining,
+                                        content =
+                                            TrainingQuestionContent.Guided(
+                                                title = "ɑ",
+                                                instruction = "ɑ：发音时，嘴唇自然张大，舌放平，声带颤动。",
+                                                imageUrl = "http://10.10.16.135/pronounce.png",
+                                                posterUrl = "http://10.10.16.135/preview.png",
+                                                animationUrl = "http://10.10.16.135/pronounce.webm",
+                                                exampleAudioUrl = "",
+                                                successAudioUrl = "http://10.10.16.135/success.mp3",
+                                                failedAudioUrl = "http://10.10.16.135/failed.mp3",
+                                            ),
+                                    ),
+                                practice = practice.value,
+                            ),
+                        expanded = true,
+                        onCoursesVisible = {},
+                        onCourseClick = {},
+                        onCourseBack = {},
+                        onCourseRetry = {},
+                        onStageRetry = {},
+                        onQuestionNext = { nextClicks += 1 },
+                        onStartPracticeRecording = {
+                            recordClicks += 1
+                            practice.value = practice.value.copy(isRecording = true)
+                        },
+                        onStopPracticeRecording = {
+                            stopClicks += 1
+                            practice.value = practice.value.copy(isRecording = false, isAnalyzing = true)
+                        },
+                        onTogglePracticeRecordingPlayback = {
+                            playbackClicks += 1
+                            practice.value =
+                                practice.value.copy(
+                                    isRecordingPlaybackPlaying = !practice.value.isRecordingPlaybackPlaying,
+                                )
+                        },
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("根据带声发音指导视频学习", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("知道了").performClick()
+        composeRule.onNodeWithText("发音 ɑ").assertIsDisplayed()
+        composeRule.onNodeWithText("嘴唇自然张大", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("播放发音指导视频").assertIsDisplayed().performClick()
+        composeRule.onNodeWithContentDescription("发音指导视频").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("下一题").assertIsNotEnabled()
+        composeRule.onNodeWithContentDescription("开始发音录音").assertIsEnabled().performClick()
+        assertEquals(1, recordClicks)
+        composeRule.onNodeWithText("录音中，最长10秒").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("停止发音录音").performClick()
+        assertEquals(1, stopClicks)
+        composeRule.onNodeWithText("正在检测有效声音...").assertIsDisplayed()
+        composeRule.runOnIdle {
+            practice.value = practice.value.copy(isAnalyzing = false, hasRecorded = true)
+        }
+        composeRule.onNodeWithText("录音有效，可播放确认").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("播放本地录音").assertIsEnabled().performClick()
+        assertEquals(1, playbackClicks)
+        composeRule.onNodeWithContentDescription("下一题").assertIsEnabled().performClick()
+        assertEquals(1, nextClicks)
+    }
+
+    @Test
     fun auditoryDiscriminationPreservesHelpPlaybackAndCompletionControls() {
         val course = trainingCourse()
         val stage =

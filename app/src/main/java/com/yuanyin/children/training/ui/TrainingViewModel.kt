@@ -352,8 +352,7 @@ class TrainingViewModel(
         if (
             state.isLoading ||
             state.requestedPage >= stage.totalParts ||
-            (stage.template == StageTemplate.NewBreathTwoTraining && !state.practice.hasRecorded) ||
-            (stage.template == StageTemplate.ToneTraining && !state.practice.hasRecorded)
+            (stage.template in FRESH_RECORDING_PER_PAGE_TEMPLATES && !state.practice.hasRecorded)
         ) {
             return
         }
@@ -407,7 +406,7 @@ class TrainingViewModel(
         val state = mutableQuestionState.value
         val wav = activeWavFile ?: return
         if (
-            state.stage?.template !in NEW_BREATH_TEMPLATES ||
+            state.stage?.template !in LOCAL_RECORDING_PLAYBACK_TEMPLATES ||
             !state.practice.hasRecorded ||
             state.practice.isRecording ||
             state.practice.isAnalyzing ||
@@ -629,8 +628,7 @@ class TrainingViewModel(
             state.practice.isRecording ||
             state.practice.isAnalyzing ||
             stage.template !in RECORDING_PRACTICE_TEMPLATES ||
-            (stage.template in NEW_BREATH_TEMPLATES && !state.practice.hasRecorded) ||
-            (stage.template == StageTemplate.PitchControl && !state.practice.hasRecorded) ||
+            (stage.template in RECORDING_REQUIRED_TEMPLATES && !state.practice.hasRecorded) ||
             (
                 stage.template == StageTemplate.ToneTraining &&
                     (!state.practice.hasRecorded || activeRawFile == null || activePlpFile == null)
@@ -658,6 +656,8 @@ class TrainingViewModel(
                                 repository.completeNewBreathOneTraining(userId, course, catalog, stage, question)
                             StageTemplate.NewBreathTwoTraining ->
                                 repository.completeNewBreathTwoTraining(userId, course, catalog, stage, question)
+                            StageTemplate.PronounceTraining ->
+                                repository.completePronounceTraining(userId, course, catalog, stage, question)
                             StageTemplate.ToneTraining ->
                                 repository.completeToneTraining(
                                     userId,
@@ -956,7 +956,8 @@ class TrainingViewModel(
                     StageTemplate.ToneTraining -> analyzeToneRecording(recording)
                     StageTemplate.NewBreathOneTraining,
                     StageTemplate.NewBreathTwoTraining,
-                    -> analyzeNewBreathRecording(recording)
+                    StageTemplate.PronounceTraining,
+                    -> analyzeLocalPlaybackRecording(recording)
                     else -> updatePracticeFailure(TrainingPracticeMessage.RecordingUnavailable)
                 }
             }
@@ -1032,7 +1033,7 @@ class TrainingViewModel(
         }
     }
 
-    private suspend fun analyzeNewBreathRecording(recording: AudioRecording) {
+    private suspend fun analyzeLocalPlaybackRecording(recording: AudioRecording) {
         if (recording.file != activeRawFile) return
         mutableQuestionState.value =
             mutableQuestionState.value.copy(
@@ -1270,6 +1271,7 @@ class TrainingViewModel(
                 StageTemplate.PitchControl,
                 StageTemplate.NewBreathOneTraining,
                 StageTemplate.NewBreathTwoTraining,
+                StageTemplate.PronounceTraining,
                 StageTemplate.ToneTraining,
             )
         private val NEW_BREATH_TEMPLATES =
@@ -1277,6 +1279,16 @@ class TrainingViewModel(
                 StageTemplate.NewBreathOneTraining,
                 StageTemplate.NewBreathTwoTraining,
             )
+        private val LOCAL_RECORDING_PLAYBACK_TEMPLATES =
+            NEW_BREATH_TEMPLATES + StageTemplate.PronounceTraining
+        private val FRESH_RECORDING_PER_PAGE_TEMPLATES =
+            setOf(
+                StageTemplate.NewBreathTwoTraining,
+                StageTemplate.PronounceTraining,
+                StageTemplate.ToneTraining,
+            )
+        private val RECORDING_REQUIRED_TEMPLATES =
+            LOCAL_RECORDING_PLAYBACK_TEMPLATES + StageTemplate.PitchControl + StageTemplate.ToneTraining
 
         fun factory(
             repository: TrainingRepository,

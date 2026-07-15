@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -401,11 +402,18 @@ private fun TrainingQuestionScreen(
     val isDurationTraining = stage.template == StageTemplate.DurationTraining
     val isPitchControl = stage.template == StageTemplate.PitchControl
     val isToneTraining = stage.template == StageTemplate.ToneTraining
+    val isPronounceTraining = stage.template == StageTemplate.PronounceTraining
     val isNewBreathOne = stage.template == StageTemplate.NewBreathOneTraining
     val isNewBreathTwo = stage.template == StageTemplate.NewBreathTwoTraining
     val isNewBreath = isNewBreathOne || isNewBreathTwo
+    val isLocalRecordingPlayback = isNewBreath || isPronounceTraining
     val isRecordingPractice =
-        isBreathTraining || isDurationTraining || isPitchControl || isToneTraining || isNewBreath
+        isBreathTraining ||
+            isDurationTraining ||
+            isPitchControl ||
+            isToneTraining ||
+            isPronounceTraining ||
+            isNewBreath
     val hasPracticePrompt =
         (state.question?.content as? TrainingQuestionContent.Guided)?.exampleAudioUrl?.isNotBlank() == true
     var showHelp by rememberSaveable(stage.id) {
@@ -428,6 +436,9 @@ private fun TrainingQuestionScreen(
     }
     if (showHelp && isToneTraining) {
         ToneTrainingHelp(onDismiss = { showHelp = false })
+    }
+    if (showHelp && isPronounceTraining) {
+        PronounceTrainingHelp(onDismiss = { showHelp = false })
     }
     if (showHelp && isNewBreath) {
         NewBreathTrainingHelp(onDismiss = { showHelp = false })
@@ -619,7 +630,7 @@ private fun TrainingQuestionScreen(
                 }
             }
             if (isRecordingPractice) {
-                if (isNewBreath) {
+                if (isLocalRecordingPlayback) {
                     IconButton(
                         onClick = onTogglePracticeRecordingPlayback,
                         enabled =
@@ -658,11 +669,13 @@ private fun TrainingQuestionScreen(
                                 state.practice.isRecording && isNewBreath -> "停止呼吸动作录音"
                                 state.practice.isRecording && isPitchControl -> "停止音高录音"
                                 state.practice.isRecording && isToneTraining -> "停止声调录音"
+                                state.practice.isRecording && isPronounceTraining -> "停止发音录音"
                                 state.practice.isRecording -> "停止音长录音"
                                 isBreathTraining -> "开始呼吸录音"
                                 isNewBreath -> "开始呼吸动作录音"
                                 isPitchControl -> "开始音高录音"
                                 isToneTraining -> "开始声调录音"
+                                isPronounceTraining -> "开始发音录音"
                                 else -> "开始音长录音"
                             },
                     )
@@ -697,7 +710,8 @@ private fun TrainingQuestionScreen(
                             !state.practice.isAnalyzing &&
                             (!isNewBreath || state.practice.hasRecorded) &&
                             (!isPitchControl || state.practice.hasRecorded) &&
-                            (!isToneTraining || state.practice.hasRecorded),
+                            (!isToneTraining || state.practice.hasRecorded) &&
+                            (!isPronounceTraining || state.practice.hasRecorded),
                 ) {
                     if (state.isCompleting) {
                         CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -711,6 +725,7 @@ private fun TrainingQuestionScreen(
                                     isNewBreathTwo -> "完成深呼吸训练"
                                     isPitchControl -> "完成音高控制训练"
                                     isToneTraining -> "完成声调训练"
+                                    isPronounceTraining -> "完成发音训练"
                                     else -> "完成音长训练"
                                 },
                         )
@@ -726,6 +741,7 @@ private fun TrainingQuestionScreen(
                             (!isNewBreathTwo || state.practice.hasRecorded) &&
                             (!isPitchControl || state.practice.hasRecorded) &&
                             (!isToneTraining || state.practice.hasRecorded) &&
+                            (!isPronounceTraining || state.practice.hasRecorded) &&
                             state.requestedPage < stage.totalParts,
                 ) {
                     Icon(Icons.Default.SkipNext, contentDescription = "下一题")
@@ -871,9 +887,15 @@ private fun QuestionContent(
             val isDuration = template == StageTemplate.DurationTraining
             val isPitch = template == StageTemplate.PitchControl
             val isTone = template == StageTemplate.ToneTraining
+            val isPronounce = template == StageTemplate.PronounceTraining
+            LaunchedEffect(practice.isRecording) {
+                if (practice.isRecording && isPronounce) guideVideoStarted = false
+            }
             val hasImageGuideAudio = isDuration || isPitch || isTone
             val primaryPrompt =
-                if (hasImageGuideAudio) {
+                if (isPronounce) {
+                    "发音 ${content.title}"
+                } else if (hasImageGuideAudio) {
                     content.title
                         .substringBefore("，点击图片播放标准音")
                         .substringBefore(",点击图片播放标准音")
@@ -924,118 +946,128 @@ private fun QuestionContent(
                     }
                 }
                 item {
-                    Box(
-                        Modifier
-                            .widthIn(max = 520.dp)
-                            .fillMaxWidth()
-                            .aspectRatio(
-                                if (
-                                    template == StageTemplate.DurationTraining ||
-                                    template in NEW_BREATH_TEMPLATES
-                                ) {
-                                    16f / 9f
-                                } else {
-                                    4f / 3f
-                                },
-                            ).testTag("guided-media")
-                            .then(
-                                if (hasImageGuideAudio) {
-                                    Modifier
-                                        .clickable(
-                                            enabled = practiceGuideEnabled,
-                                            onClickLabel =
-                                                when {
-                                                    isPitch -> "播放音高标准音"
-                                                    isTone -> "播放声调标准音"
-                                                    else -> "播放音长标准音"
-                                                },
-                                            onClick = onPracticeGuideClick,
+                    if (isPronounce) {
+                        PronounceGuideMedia(
+                            content = content,
+                            videoStarted = guideVideoStarted,
+                            videoEnabled = !practice.isRecording && !practice.isAnalyzing,
+                            onStartVideo = { guideVideoStarted = true },
+                            modifier = Modifier.widthIn(max = 920.dp).fillMaxWidth(),
+                        )
+                    } else {
+                        Box(
+                            Modifier
+                                .widthIn(max = 520.dp)
+                                .fillMaxWidth()
+                                .aspectRatio(
+                                    if (
+                                        template == StageTemplate.DurationTraining ||
+                                        template in NEW_BREATH_TEMPLATES
+                                    ) {
+                                        16f / 9f
+                                    } else {
+                                        4f / 3f
+                                    },
+                                ).testTag("guided-media")
+                                .then(
+                                    if (hasImageGuideAudio) {
+                                        Modifier
+                                            .clickable(
+                                                enabled = practiceGuideEnabled,
+                                                onClickLabel =
+                                                    when {
+                                                        isPitch -> "播放音高标准音"
+                                                        isTone -> "播放声调标准音"
+                                                        else -> "播放音长标准音"
+                                                    },
+                                                onClick = onPracticeGuideClick,
+                                            )
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
+                        ) {
+                            when {
+                                template == StageTemplate.BreathTraining &&
+                                    practice.breathTriggered &&
+                                    practice.hasRecorded &&
+                                    !practice.isRecording ->
+                                    InternalMediaVideo(
+                                        videoUrl = content.animationUrl,
+                                        mediaDescription = "呼吸训练达标动画",
+                                        modifier = Modifier.fillMaxSize(),
+                                        repeat = false,
+                                    )
+                                template == StageTemplate.DurationTraining && practice.durationSeconds != null ->
+                                    key(practice.durationFeedbackSequence) {
+                                        InternalMediaVideo(
+                                            videoUrl = content.animationUrl,
+                                            mediaDescription = "音长训练反馈动画",
+                                            modifier = Modifier.fillMaxSize(),
+                                            repeat = false,
+                                            maxPlaybackDurationMillis =
+                                                (practice.durationSeconds * 1_000).roundToLong().coerceAtLeast(1),
                                         )
-                                } else {
-                                    Modifier
-                                },
-                            ),
-                    ) {
-                        when {
-                            template == StageTemplate.BreathTraining &&
-                                practice.breathTriggered &&
-                                practice.hasRecorded &&
-                                !practice.isRecording ->
-                                InternalMediaVideo(
-                                    videoUrl = content.animationUrl,
-                                    mediaDescription = "呼吸训练达标动画",
-                                    modifier = Modifier.fillMaxSize(),
-                                    repeat = false,
-                                )
-                            template == StageTemplate.DurationTraining && practice.durationSeconds != null ->
-                                key(practice.durationFeedbackSequence) {
+                                    }
+                                template == StageTemplate.PitchControl && practice.pitchFeedbackSeconds != null ->
+                                    key(practice.pitchFeedbackSequence) {
+                                        InternalMediaVideo(
+                                            videoUrl = content.animationUrl,
+                                            mediaDescription = "音高控制反馈动画",
+                                            modifier = Modifier.fillMaxSize(),
+                                            repeat = false,
+                                            maxPlaybackDurationMillis =
+                                                (practice.pitchFeedbackSeconds * 1_000)
+                                                    .roundToLong()
+                                                    .coerceAtLeast(1),
+                                        )
+                                    }
+                                template == StageTemplate.ToneTraining && practice.isToneCorrect == true ->
+                                    key(practice.toneFeedbackSequence) {
+                                        InternalMediaVideo(
+                                            videoUrl = content.animationUrl,
+                                            mediaDescription = "声调训练正确反馈动画",
+                                            modifier = Modifier.fillMaxSize(),
+                                            repeat = false,
+                                        )
+                                    }
+                                template in NEW_BREATH_TEMPLATES && guideVideoStarted ->
                                     InternalMediaVideo(
                                         videoUrl = content.animationUrl,
-                                        mediaDescription = "音长训练反馈动画",
+                                        mediaDescription = "呼吸动作指导视频",
                                         modifier = Modifier.fillMaxSize(),
+                                        muted = false,
                                         repeat = false,
-                                        maxPlaybackDurationMillis =
-                                            (practice.durationSeconds * 1_000).roundToLong().coerceAtLeast(1),
+                                        showControls = true,
                                     )
-                                }
-                            template == StageTemplate.PitchControl && practice.pitchFeedbackSeconds != null ->
-                                key(practice.pitchFeedbackSequence) {
-                                    InternalMediaVideo(
-                                        videoUrl = content.animationUrl,
-                                        mediaDescription = "音高控制反馈动画",
+                                template in NEW_BREATH_TEMPLATES -> {
+                                    InternalMediaImage(
+                                        imageUrl = content.posterUrl.ifBlank { content.imageUrl },
+                                        contentDescription = content.title,
                                         modifier = Modifier.fillMaxSize(),
-                                        repeat = false,
-                                        maxPlaybackDurationMillis =
-                                            (practice.pitchFeedbackSeconds * 1_000)
-                                                .roundToLong()
-                                                .coerceAtLeast(1),
+                                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                                     )
+                                    IconButton(
+                                        onClick = { guideVideoStarted = true },
+                                        enabled = content.animationUrl.isNotBlank(),
+                                        modifier = Modifier.align(Alignment.Center).size(64.dp),
+                                    ) {
+                                        Icon(
+                                            Icons.Default.PlayArrow,
+                                            contentDescription = "播放动作指导视频",
+                                            modifier = Modifier.size(40.dp),
+                                            tint = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
                                 }
-                            template == StageTemplate.ToneTraining && practice.isToneCorrect == true ->
-                                key(practice.toneFeedbackSequence) {
-                                    InternalMediaVideo(
-                                        videoUrl = content.animationUrl,
-                                        mediaDescription = "声调训练正确反馈动画",
+                                else ->
+                                    InternalMediaImage(
+                                        imageUrl = content.imageUrl.ifBlank { content.posterUrl },
+                                        contentDescription = content.title,
                                         modifier = Modifier.fillMaxSize(),
-                                        repeat = false,
+                                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                                     )
-                                }
-                            template in NEW_BREATH_TEMPLATES && guideVideoStarted ->
-                                InternalMediaVideo(
-                                    videoUrl = content.animationUrl,
-                                    mediaDescription = "呼吸动作指导视频",
-                                    modifier = Modifier.fillMaxSize(),
-                                    muted = false,
-                                    repeat = false,
-                                    showControls = true,
-                                )
-                            template in NEW_BREATH_TEMPLATES -> {
-                                InternalMediaImage(
-                                    imageUrl = content.posterUrl.ifBlank { content.imageUrl },
-                                    contentDescription = content.title,
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                                )
-                                IconButton(
-                                    onClick = { guideVideoStarted = true },
-                                    enabled = content.animationUrl.isNotBlank(),
-                                    modifier = Modifier.align(Alignment.Center).size(64.dp),
-                                ) {
-                                    Icon(
-                                        Icons.Default.PlayArrow,
-                                        contentDescription = "播放动作指导视频",
-                                        modifier = Modifier.size(40.dp),
-                                        tint = MaterialTheme.colorScheme.primary,
-                                    )
-                                }
                             }
-                            else ->
-                                InternalMediaImage(
-                                    imageUrl = content.imageUrl.ifBlank { content.posterUrl },
-                                    contentDescription = content.title,
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                                )
                         }
                     }
                 }
@@ -1044,6 +1076,7 @@ private fun QuestionContent(
                     template == StageTemplate.DurationTraining ||
                     template == StageTemplate.PitchControl ||
                     template == StageTemplate.ToneTraining ||
+                    template == StageTemplate.PronounceTraining ||
                     template in NEW_BREATH_TEMPLATES
                 ) {
                     item {
@@ -1071,6 +1104,7 @@ private fun QuestionContent(
                                 Text(
                                     when {
                                         template in NEW_BREATH_TEMPLATES -> "正在检测有效声音..."
+                                        template == StageTemplate.PronounceTraining -> "正在检测有效声音..."
                                         template == StageTemplate.PitchControl -> "正在分析音高..."
                                         template == StageTemplate.ToneTraining -> "正在分析声调..."
                                         else -> "正在分析音长..."
@@ -1089,20 +1123,119 @@ private fun QuestionContent(
                                     "检测为第${practice.detectedTone.chineseToneOrdinal()}声，" +
                                         if (practice.isToneCorrect == true) "发音正确" else "请再试一次",
                                 )
-                            template in NEW_BREATH_TEMPLATES && practice.isRecordingPlaybackPlaying ->
+                            template in LOCAL_RECORDING_PLAYBACK_TEMPLATES && practice.isRecordingPlaybackPlaying ->
                                 Text("正在播放本地录音")
-                            template in NEW_BREATH_TEMPLATES && practice.hasRecorded ->
+                            template in LOCAL_RECORDING_PLAYBACK_TEMPLATES && practice.hasRecorded ->
                                 Text("录音有效，可播放确认")
                             practice.hasRecorded -> Text("本题录音已完成")
                             !practice.isPromptCompleted -> Text("请等待提示音播放完成")
                             template == StageTemplate.BreathTraining -> Text("点击麦克风并持续吹气")
                             template in NEW_BREATH_TEMPLATES -> Text("点击麦克风开始录音")
+                            template == StageTemplate.PronounceTraining -> Text("观看指导视频后，点击麦克风练习发音")
                             template == StageTemplate.PitchControl -> Text("点击麦克风并发音 ba")
                             template == StageTemplate.ToneTraining -> Text("点击麦克风，按照图片中的拼音发音")
                             else -> Text("点击麦克风并尽可能持续发音")
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PronounceGuideMedia(
+    content: TrainingQuestionContent.Guided,
+    videoStarted: Boolean,
+    videoEnabled: Boolean,
+    onStartVideo: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    BoxWithConstraints(modifier.testTag("pronounce-guide-media")) {
+        if (maxWidth >= 700.dp) {
+            val paneHeight = (maxWidth * 0.4f).coerceIn(240.dp, 360.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth().height(paneHeight),
+                horizontalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),
+            ) {
+                PronounceImagePane(content, Modifier.weight(1f).fillMaxSize())
+                PronounceVideoPane(
+                    content = content,
+                    videoStarted = videoStarted,
+                    videoEnabled = videoEnabled,
+                    onStartVideo = onStartVideo,
+                    modifier = Modifier.weight(1f).fillMaxSize(),
+                )
+            }
+        } else {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),
+            ) {
+                PronounceImagePane(content, Modifier.fillMaxWidth().aspectRatio(4f / 3f))
+                PronounceVideoPane(
+                    content = content,
+                    videoStarted = videoStarted,
+                    videoEnabled = videoEnabled,
+                    onStartVideo = onStartVideo,
+                    modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PronounceImagePane(
+    content: TrainingQuestionContent.Guided,
+    modifier: Modifier,
+) {
+    Box(modifier.clip(RoundedCornerShape(6.dp)).testTag("pronounce-image")) {
+        InternalMediaImage(
+            imageUrl = content.imageUrl,
+            contentDescription = "发音示意图 ${content.title}",
+            modifier = Modifier.fillMaxSize(),
+            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+        )
+    }
+}
+
+@Composable
+private fun PronounceVideoPane(
+    content: TrainingQuestionContent.Guided,
+    videoStarted: Boolean,
+    videoEnabled: Boolean,
+    onStartVideo: () -> Unit,
+    modifier: Modifier,
+) {
+    Box(modifier.clip(RoundedCornerShape(6.dp)).testTag("pronounce-video")) {
+        if (videoStarted) {
+            InternalMediaVideo(
+                videoUrl = content.animationUrl,
+                mediaDescription = "发音指导视频",
+                modifier = Modifier.fillMaxSize(),
+                muted = false,
+                repeat = false,
+                showControls = true,
+            )
+        } else {
+            InternalMediaImage(
+                imageUrl = content.posterUrl.ifBlank { content.imageUrl },
+                contentDescription = "发音指导视频封面",
+                modifier = Modifier.fillMaxSize(),
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+            )
+            IconButton(
+                onClick = onStartVideo,
+                enabled = videoEnabled && content.animationUrl.isNotBlank(),
+                modifier = Modifier.align(Alignment.Center).size(64.dp),
+            ) {
+                Icon(
+                    Icons.Default.PlayArrow,
+                    contentDescription = "播放发音指导视频",
+                    modifier = Modifier.size(40.dp),
+                    tint = MaterialTheme.colorScheme.primary,
+                )
             }
         }
     }
@@ -1172,6 +1305,22 @@ private fun ToneTrainingHelp(onDismiss: () -> Unit) {
     )
 }
 
+@Composable
+private fun PronounceTrainingHelp(onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("帮助") },
+        text = {
+            Text(
+                "根据带声发音指导视频学习画面中的音节，点击视频上的播放按钮可查看口型和听取示范。\n\n" +
+                    "点击麦克风开始录音，可手动停止；未手动停止时，录音将在10秒后自动结束。\n\n" +
+                    "录音结束后会检测有效声音，检测通过后可播放本地录音。每一题都需要重新录制。",
+            )
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("知道了") } },
+    )
+}
+
 private fun Int.chineseToneOrdinal(): String =
     when (this) {
         1 -> "一"
@@ -1202,6 +1351,9 @@ private val NEW_BREATH_TEMPLATES =
         StageTemplate.NewBreathOneTraining,
         StageTemplate.NewBreathTwoTraining,
     )
+
+private val LOCAL_RECORDING_PLAYBACK_TEMPLATES =
+    NEW_BREATH_TEMPLATES + StageTemplate.PronounceTraining
 
 @Composable
 private fun AuditoryChoiceHelp(

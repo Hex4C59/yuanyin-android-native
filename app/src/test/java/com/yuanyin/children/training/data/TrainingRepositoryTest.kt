@@ -371,6 +371,43 @@ class TrainingRepositoryTest {
         }
 
     @Test
+    fun `pronounce completion sends final part 72 with empty voice and rejects other templates`() =
+        runTest {
+            val api = FakeTrainingApi()
+            val repository = DefaultTrainingRepository(api)
+            val stage = pronounceStage()
+            val catalog = TrainingStageCatalog(TURN, listOf(stage))
+
+            assertEquals(
+                TrainingCompletionResult.InvalidRequest,
+                repository.completePronounceTraining(
+                    "1001",
+                    course(),
+                    catalog,
+                    newBreathTwoStage(),
+                    pronounceQuestion(),
+                ),
+            )
+            assertEquals(0, api.recordCalls)
+
+            assertEquals(
+                TrainingCompletionResult.Success,
+                repository.completePronounceTraining(
+                    "1001",
+                    course(),
+                    catalog,
+                    stage,
+                    pronounceQuestion(),
+                ),
+            )
+            assertEquals(1, api.recordCalls)
+            assertEquals(72, api.recordPartId)
+            assertEquals("", api.recordVoiceUrl)
+            assertEquals(TURN, api.recordTurn)
+            assertEquals(2, api.recordStatus)
+        }
+
+    @Test
     fun `tone completion uploads pcm and plp pair before recording approved urls`() =
         runTest {
             val api = FakeTrainingApi()
@@ -705,6 +742,36 @@ class TrainingRepositoryTest {
                     imageUrl = "",
                     posterUrl = "http://10.10.16.135/deep-two.png",
                     animationUrl = "http://10.10.16.135/deep-one-hand.mp4",
+                    exampleAudioUrl = "",
+                    successAudioUrl = "http://10.10.16.135/success.mp3",
+                    failedAudioUrl = "http://10.10.16.135/failed.mp3",
+                ),
+        )
+
+    private fun pronounceStage() =
+        TrainingStage(
+            id = 20,
+            title = "发音训练",
+            learnedTimes = 0,
+            isUnlocked = true,
+            totalParts = 4,
+            template = StageTemplate.PronounceTraining,
+            lastCompletedAt = "",
+        )
+
+    private fun pronounceQuestion() =
+        TrainingQuestion(
+            partId = 72,
+            page = 4,
+            totalPages = 4,
+            template = StageTemplate.PronounceTraining,
+            content =
+                TrainingQuestionContent.Guided(
+                    title = "bà",
+                    instruction = "发音指导",
+                    imageUrl = "http://10.10.16.135/ba4.png",
+                    posterUrl = "http://10.10.16.135/preview.png",
+                    animationUrl = "http://10.10.16.135/ba4.webm",
                     exampleAudioUrl = "",
                     successAudioUrl = "http://10.10.16.135/success.mp3",
                     failedAudioUrl = "http://10.10.16.135/failed.mp3",

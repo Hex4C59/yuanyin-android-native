@@ -434,6 +434,92 @@ class RealTrainingFlowInstrumentedTest {
         }
     }
 
+    @Test
+    fun recordsAndCompletesARealPronounceTraining() {
+        signInWithPrivateSyntheticAccount()
+        InstrumentationRegistry
+            .getInstrumentation()
+            .uiAutomation
+            .grantRuntimePermission(
+                InstrumentationRegistry.getInstrumentation().targetContext.packageName,
+                Manifest.permission.RECORD_AUDIO,
+            )
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithTag("training-course-card-101").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("training-course-card-101").performClick()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithTag("training-stage-row-20").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("training-stage-row-20").performClick()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithText("知道了").fetchSemanticsNodes().isNotEmpty() ||
+                composeRule.onAllNodesWithText("1/4").fetchSemanticsNodes().isNotEmpty()
+        }
+        if (composeRule.onAllNodesWithText("知道了").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithText("知道了").performClick()
+        }
+
+        for (page in 1..4) {
+            composeRule.waitUntil(timeoutMillis = 15_000) {
+                composeRule.onAllNodesWithText("$page/4").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.waitUntil(timeoutMillis = 15_000) {
+                composeRule
+                    .onAllNodesWithContentDescription("播放发音指导视频")
+                    .fetchSemanticsNodes()
+                    .isNotEmpty()
+            }
+            composeRule.onNodeWithContentDescription("播放发音指导视频").performClick()
+            composeRule.waitUntil(timeoutMillis = 15_000) {
+                composeRule
+                    .onAllNodes(
+                        SemanticsMatcher.expectValue(
+                            SemanticsProperties.StateDescription,
+                            "视频已开始播放",
+                        ),
+                    ).fetchSemanticsNodes()
+                    .isNotEmpty()
+            }
+
+            val controlledSignal = startControlledSignal("audio/matrix/tone-1.wav", looping = true)
+            try {
+                composeRule.onNodeWithContentDescription("开始发音录音").performClick()
+                composeRule.waitUntil(timeoutMillis = 10_000) {
+                    composeRule.onAllNodesWithText("录音中，最长10秒").fetchSemanticsNodes().isNotEmpty()
+                }
+                SystemClock.sleep(2_500)
+                composeRule.onNodeWithContentDescription("停止发音录音").performClick()
+                composeRule.waitUntil(timeoutMillis = 20_000) {
+                    composeRule.onAllNodesWithText("录音有效，可播放确认").fetchSemanticsNodes().isNotEmpty()
+                }
+            } finally {
+                controlledSignal.close()
+            }
+
+            composeRule.onNodeWithContentDescription("播放本地录音").performClick()
+            composeRule.waitUntil(timeoutMillis = 5_000) {
+                composeRule.onAllNodesWithText("正在播放本地录音").fetchSemanticsNodes().isNotEmpty()
+            }
+            if (page == 1) {
+                captureEvidence(
+                    InstrumentationRegistry.getArguments().getString("evidenceName")
+                        ?: "p7.3h-real-pronounce-tablet.png",
+                )
+            }
+            if (page < 4) {
+                composeRule.onNodeWithContentDescription("下一题").performClick()
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("完成发音训练").performClick()
+        composeRule.waitUntil(timeoutMillis = 20_000) {
+            composeRule.onAllNodesWithContentDescription("完成发音训练").fetchSemanticsNodes().isEmpty() &&
+                composeRule.onAllNodesWithTag("training-stage-row-17").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.waitUntil(timeoutMillis = 10_000) { audioDirectory().listFiles().orEmpty().isEmpty() }
+    }
+
     private fun signInWithPrivateSyntheticAccount() {
         val arguments = InstrumentationRegistry.getArguments()
         val phone = arguments.getString("privatePhone").orEmpty()

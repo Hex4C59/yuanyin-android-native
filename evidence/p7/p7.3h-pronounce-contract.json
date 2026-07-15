@@ -1,0 +1,42 @@
+{
+  "date": "2026-07-15",
+  "task": "P7.3h",
+  "realMapping": {
+    "courseId": 101,
+    "templateId": 8,
+    "stageId": 20,
+    "template": "Pronounce_training",
+    "parts": [
+      { "partId": 69, "label": "ɑ" },
+      { "partId": 70, "label": "mā" },
+      { "partId": 71, "label": "pá" },
+      { "partId": 72, "label": "bà" }
+    ]
+  },
+  "mediaContract": {
+    "standardDemonstration": "user-started VP8 WebM guide video with Opus audio",
+    "independentAudioFields": [],
+    "successField": "generic encouragement audio; not used as pronunciation guidance"
+  },
+  "androidBehavior": {
+    "recording": "fresh 16000 Hz mono signed 16-bit PCM per page; maximum 10 seconds",
+    "analysis": "standard WAV conversion and local silence gate",
+    "playback": "optional local WAV replay",
+    "completion": "part 72, empty voiceURL, status 2, one final record, no upload",
+    "cleanup": "re-record, page change, leave, failure and completion remove private recordings"
+  },
+  "verification": {
+    "device": "Huawei MRO-W00, Android 12",
+    "realFlow": "four-page guide video, recording, silence gate, local replay and completion passed",
+    "realBackendRollback": {
+      "trainingRowsAfter": 0,
+      "courseStageRowsAfter": 0
+    },
+    "devicePrivateAudioFilesAfter": 0,
+    "screenshot": {
+      "path": "evidence/p7/p7.3h-real-pronounce-tablet.png",
+      "sha256": "984C8D1AE506B7A459B59AC0AD01A67CAB99D4EBEC2EF31CE2D789E05360BAFD"
+    }
+  },
+  "remainingGate": "ADR-056 deferred external audio-device scenarios; P7.3h remains IN_PROGRESS"
+}

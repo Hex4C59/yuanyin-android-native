@@ -106,6 +106,14 @@ interface TrainingRepository {
         finalQuestion: TrainingQuestion,
     ): TrainingCompletionResult
 
+    suspend fun completePronounceTraining(
+        userId: String,
+        course: TrainingCourse,
+        catalog: TrainingStageCatalog,
+        stage: TrainingStage,
+        finalQuestion: TrainingQuestion,
+    ): TrainingCompletionResult
+
     suspend fun completeToneTraining(
         userId: String,
         course: TrainingCourse,
@@ -290,6 +298,19 @@ class DefaultTrainingRepository(
         finalQuestion: TrainingQuestion,
     ): TrainingCompletionResult {
         if (stage.template != StageTemplate.NewBreathTwoTraining) {
+            return TrainingCompletionResult.InvalidRequest
+        }
+        return completeWithoutVoice(userId, course, catalog, stage, finalQuestion)
+    }
+
+    override suspend fun completePronounceTraining(
+        userId: String,
+        course: TrainingCourse,
+        catalog: TrainingStageCatalog,
+        stage: TrainingStage,
+        finalQuestion: TrainingQuestion,
+    ): TrainingCompletionResult {
+        if (stage.template != StageTemplate.PronounceTraining) {
             return TrainingCompletionResult.InvalidRequest
         }
         return completeWithoutVoice(userId, course, catalog, stage, finalQuestion)

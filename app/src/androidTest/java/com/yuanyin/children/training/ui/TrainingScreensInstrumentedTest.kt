@@ -1251,6 +1251,7 @@ class TrainingScreensInstrumentedTest {
         composeRule.onNodeWithText("先紧闭双唇", substring = true).assertIsDisplayed()
         composeRule.onNodeWithContentDescription("播放音节指导视频").assertIsDisplayed().performClick()
         composeRule.onNodeWithContentDescription("音节指导视频").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("全屏播放音节指导视频").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("下一题").assertIsNotEnabled()
         composeRule.onNodeWithContentDescription("开始音节录音").assertIsEnabled().performClick()
         assertEquals(1, recordClicks)

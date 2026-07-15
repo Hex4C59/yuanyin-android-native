@@ -1,6 +1,17 @@
 package com.yuanyin.children.ui
 
 import android.view.ViewGroup
+import android.view.WindowManager
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.FullscreenExit
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -10,13 +21,24 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.graphics.drawable.toDrawable
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -31,6 +53,7 @@ import androidx.media3.ui.PlayerView
 import com.yuanyin.children.core.network.approvedInternalMediaUrlOrNull
 import kotlinx.coroutines.delay
 import okhttp3.OkHttpClient
+import android.graphics.Color as AndroidColor
 
 val LocalAuthenticatedMediaHttpClient = compositionLocalOf<OkHttpClient?> { null }
 
@@ -56,6 +79,7 @@ fun InternalMediaVideo(
     val currentOnPlaybackCompleted by rememberUpdatedState(onPlaybackCompleted)
     val currentOnPlaybackError by rememberUpdatedState(onPlaybackError)
     var videoState by remember(approvedUrl) { mutableStateOf(InternalVideoState.Loading) }
+    var isFullscreen by remember(approvedUrl) { mutableStateOf(false) }
     val videoPlayer =
         remember(context, approvedUrl, okHttpClient, muted, repeat, autoPlay) {
             ExoPlayer
@@ -122,6 +146,73 @@ fun InternalMediaVideo(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
+    Box(modifier) {
+        InternalMediaPlayerView(
+            videoPlayer = videoPlayer,
+            mediaDescription = mediaDescription,
+            videoState = videoState,
+            showControls = showControls,
+            attached = !isFullscreen,
+            modifier = Modifier.fillMaxSize(),
+            backgroundColor = android.graphics.Color.TRANSPARENT,
+        )
+        if (!isFullscreen) {
+            FullscreenToggle(
+                contentDescription = "全屏播放$mediaDescription",
+                fullscreen = false,
+                onClick = { isFullscreen = true },
+                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+            )
+        }
+    }
+    if (isFullscreen) {
+        Dialog(
+            onDismissRequest = { isFullscreen = false },
+            properties =
+                DialogProperties(
+                    usePlatformDefaultWidth = false,
+                    decorFitsSystemWindows = false,
+                ),
+        ) {
+            FullscreenSystemBarsEffect()
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color.Black)
+                        .testTag("fullscreen-media-video"),
+            ) {
+                InternalMediaPlayerView(
+                    videoPlayer = videoPlayer,
+                    mediaDescription = mediaDescription,
+                    videoState = videoState,
+                    showControls = showControls,
+                    attached = true,
+                    modifier = Modifier.fillMaxSize(),
+                    backgroundColor = android.graphics.Color.BLACK,
+                )
+                FullscreenToggle(
+                    contentDescription = "退出全屏播放$mediaDescription",
+                    fullscreen = true,
+                    onClick = { isFullscreen = false },
+                    modifier = Modifier.align(Alignment.TopEnd).padding(16.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+@androidx.annotation.OptIn(UnstableApi::class)
+private fun InternalMediaPlayerView(
+    videoPlayer: ExoPlayer,
+    mediaDescription: String,
+    videoState: InternalVideoState,
+    showControls: Boolean,
+    attached: Boolean,
+    modifier: Modifier,
+    backgroundColor: Int,
+) {
     AndroidView(
         factory = { context ->
             PlayerView(context).apply {
@@ -131,8 +222,9 @@ fun InternalMediaVideo(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                     )
                 useController = showControls
-                setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
-                player = videoPlayer
+                setBackgroundColor(backgroundColor)
+                setShutterBackgroundColor(backgroundColor)
+                player = videoPlayer.takeIf { attached }
             }
         },
         modifier =
@@ -141,10 +233,59 @@ fun InternalMediaVideo(
                 stateDescription = videoState.description
             },
         update = {
-            it.player = videoPlayer
+            it.player = videoPlayer.takeIf { attached }
             it.useController = showControls
+            it.setBackgroundColor(backgroundColor)
+            it.setShutterBackgroundColor(backgroundColor)
         },
     )
+}
+
+@Composable
+private fun FullscreenToggle(
+    contentDescription: String,
+    fullscreen: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier,
+) {
+    IconButton(
+        onClick = onClick,
+        modifier = modifier.background(Color.Black.copy(alpha = 0.62f), CircleShape),
+    ) {
+        Icon(
+            imageVector = if (fullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
+            contentDescription = contentDescription,
+            tint = Color.White,
+        )
+    }
+}
+
+@Composable
+private fun FullscreenSystemBarsEffect() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val window = (view.parent as? DialogWindowProvider)?.window
+        window?.apply {
+            setLayout(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT,
+            )
+            setBackgroundDrawable(AndroidColor.BLACK.toDrawable())
+            WindowCompat.setDecorFitsSystemWindows(this, false)
+            WindowCompat.getInsetsController(this, view).apply {
+                isAppearanceLightStatusBars = false
+                isAppearanceLightNavigationBars = false
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                hide(WindowInsetsCompat.Type.systemBars())
+            }
+        }
+        onDispose {
+            window?.let {
+                WindowCompat.getInsetsController(it, view).show(WindowInsetsCompat.Type.systemBars())
+                WindowCompat.setDecorFitsSystemWindows(it, true)
+            }
+        }
+    }
 }
 
 private enum class InternalVideoState(

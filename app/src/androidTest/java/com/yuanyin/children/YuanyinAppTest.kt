@@ -166,6 +166,7 @@ class YuanyinAppTest {
         composeRule.onAllNodes(hasText("康复") and hasClickAction())[0].performClick()
         composeRule.onNodeWithText("元音康复").assertIsDisplayed()
         composeRule.onAllNodesWithText("暂无康复项目").assertCountEquals(0)
+        composeRule.onNodeWithContentDescription("全屏播放a元音标准示范").assertIsDisplayed()
         composeRule.onNodeWithText("开始录音").assertIsNotEnabled()
         composeRule.waitForIdle()
         Thread.sleep(1_500)
@@ -192,13 +193,19 @@ class YuanyinAppTest {
                     ),
             )
         composeRule.activity.setContent {
-            YuanyinTheme {
-                YuanyinMainShell(rehabUiState = completedA)
+            androidx.compose.runtime.CompositionLocalProvider(
+                LocalAuthenticatedMediaHttpClient provides OkHttpClient(),
+            ) {
+                YuanyinTheme {
+                    YuanyinMainShell(rehabUiState = completedA)
+                }
             }
         }
 
         composeRule.onAllNodes(hasText("康复") and hasClickAction())[0].performClick()
         composeRule.onNodeWithContentDescription("a元音已完成").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("全屏播放a元音标准示范").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("全屏播放a元音发音轨迹").assertIsDisplayed()
         listOf("a", "o", "e", "i", "u", "ü").forEach { vowel ->
             composeRule.onAllNodesWithText(vowel).assertCountEquals(1)
         }

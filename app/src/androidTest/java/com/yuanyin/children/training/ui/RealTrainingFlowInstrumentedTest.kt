@@ -8,6 +8,7 @@ import android.media.MediaPlayer
 import android.os.SystemClock
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
@@ -604,6 +605,44 @@ class RealTrainingFlowInstrumentedTest {
                 composeRule.onAllNodesWithTag("training-stage-row-6").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.waitUntil(timeoutMillis = 10_000) { audioDirectory().listFiles().orEmpty().isEmpty() }
+    }
+
+    @Test
+    fun capturesARealSyllableGuideInFullscreen() {
+        signInWithPrivateSyntheticAccount()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithTag("training-course-card-1").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("training-course-card-1").performClick()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithTag("training-stage-row-6").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("training-stage-row-6").performClick()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithText("知道了").fetchSemanticsNodes().isNotEmpty() ||
+                composeRule.onAllNodesWithContentDescription("播放音节指导视频").fetchSemanticsNodes().isNotEmpty()
+        }
+        if (composeRule.onAllNodesWithText("知道了").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithText("知道了").performClick()
+        }
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithContentDescription("播放音节指导视频").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithContentDescription("播放音节指导视频").performClick()
+        composeRule.waitUntil(timeoutMillis = 20_000) {
+            composeRule.onAllNodesWithContentDescription("全屏播放音节指导视频").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithContentDescription("全屏播放音节指导视频").performClick()
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithContentDescription("退出全屏播放音节指导视频").fetchSemanticsNodes().isNotEmpty()
+        }
+        SystemClock.sleep(500)
+        captureEvidence(
+            InstrumentationRegistry.getArguments().getString("evidenceName")
+                ?: "shared-video-fullscreen-tablet.png",
+        )
+        composeRule.onNodeWithContentDescription("退出全屏播放音节指导视频").performClick()
+        composeRule.onNodeWithContentDescription("全屏播放音节指导视频").assertIsDisplayed()
     }
 
     private fun signInWithPrivateSyntheticAccount() {

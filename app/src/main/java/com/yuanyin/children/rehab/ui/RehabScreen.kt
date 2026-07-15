@@ -9,17 +9,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Refresh
@@ -43,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.yuanyin.children.rehab.model.RehabVowel
@@ -84,17 +84,31 @@ fun RehabScreen(
         modifier =
             modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+                .testTag("rehab-screen")
+                .padding(vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().testTag("rehab-header"),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text("元音康复", style = MaterialTheme.typography.headlineSmall)
-            Text(
-                "当前元音  ${uiState.currentVowel.displayLabel}",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "当前元音",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    uiState.currentVowel.displayLabel,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
         }
 
         RehabVowelProgress(
@@ -102,11 +116,36 @@ fun RehabScreen(
             onVowelSelected = onVowelSelected,
         )
 
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        BoxWithConstraints(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .testTag("rehab-media-area"),
+        ) {
             if (maxWidth >= 840.dp) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxSize(),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    RehabDemoPanel(
+                        uiState = uiState,
+                        videoPlaybackFailed = videoPlaybackFailed,
+                        onDemoCompleted = onDemoCompleted,
+                        onPlaybackFailed = { videoPlaybackFailed = true },
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    )
+                    RehabResultPanel(
+                        uiState = uiState,
+                        resultVideoUrl = resultVideoUrl,
+                        onRetryUpload = onRetryUpload,
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    )
+                }
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     RehabDemoPanel(
                         uiState = uiState,
@@ -120,20 +159,6 @@ fun RehabScreen(
                         resultVideoUrl = resultVideoUrl,
                         onRetryUpload = onRetryUpload,
                         modifier = Modifier.weight(1f),
-                    )
-                }
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    RehabDemoPanel(
-                        uiState = uiState,
-                        videoPlaybackFailed = videoPlaybackFailed,
-                        onDemoCompleted = onDemoCompleted,
-                        onPlaybackFailed = { videoPlaybackFailed = true },
-                    )
-                    RehabResultPanel(
-                        uiState = uiState,
-                        resultVideoUrl = resultVideoUrl,
-                        onRetryUpload = onRetryUpload,
                     )
                 }
             }
@@ -170,7 +195,8 @@ fun RehabScreen(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .height(52.dp),
+                    .height(48.dp)
+                    .testTag("rehab-record-action"),
             shape = RoundedCornerShape(6.dp),
         ) {
             Icon(
@@ -240,7 +266,7 @@ private fun RehabDemoPanel(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .aspectRatio(16f / 9f),
+                        .weight(1f),
                 muted = false,
                 repeat = false,
                 showControls = true,
@@ -285,7 +311,7 @@ private fun RehabResultPanel(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .aspectRatio(16f / 9f),
+                            .weight(1f),
                     muted = false,
                     repeat = false,
                     showControls = true,
@@ -297,7 +323,7 @@ private fun RehabResultPanel(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .aspectRatio(16f / 9f),
+                            .weight(1f),
                     contentAlignment = Alignment.Center,
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -330,15 +356,15 @@ private fun RehabResultPanel(
 private fun RehabMediaPanel(
     title: String,
     modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     OutlinedCard(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxSize(),
         shape = RoundedCornerShape(8.dp),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxSize().padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             content()
@@ -351,8 +377,7 @@ private fun VideoPlaceholder(label: String) {
     Box(
         modifier =
             Modifier
-                .fillMaxWidth()
-                .aspectRatio(16f / 9f)
+                .fillMaxSize()
                 .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(4.dp)),
         contentAlignment = Alignment.Center,
     ) {

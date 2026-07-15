@@ -207,12 +207,17 @@ class YuanyinAppTest {
         composeRule.onNodeWithContentDescription("全屏播放a元音标准示范").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("全屏播放a元音发音轨迹").assertIsDisplayed()
         listOf("a", "o", "e", "i", "u", "ü").forEach { vowel ->
-            composeRule.onAllNodesWithText(vowel).assertCountEquals(1)
+            composeRule.onAllNodes(hasText(vowel) and hasClickAction()).assertCountEquals(1)
         }
         val demoBounds = composeRule.onNodeWithText("标准示范").fetchSemanticsNode().boundsInRoot
         val resultBounds = composeRule.onNodeWithText("我的发音轨迹").fetchSemanticsNode().boundsInRoot
+        val mediaBounds = composeRule.onNodeWithTag("rehab-media-area").fetchSemanticsNode().boundsInRoot
+        val recordBounds = composeRule.onNodeWithTag("rehab-record-action").fetchSemanticsNode().boundsInRoot
         assertTrue("Expanded rehab media must share one row", abs(demoBounds.center.y - resultBounds.center.y) < 8f)
         assertTrue("Expanded rehab result must be to the right", demoBounds.center.x < resultBounds.center.x)
+        assertTrue("Expanded rehab media must stay above the record action", mediaBounds.bottom <= recordBounds.top)
+        composeRule.onAllNodes(hasScrollAction()).assertCountEquals(0)
+        composeRule.onNodeWithText("开始录音").assertIsDisplayed()
         captureSystemEvidence("p7.5c-rehab-expanded-tablet.png")
     }
 
@@ -233,8 +238,9 @@ class YuanyinAppTest {
         val demoBounds = composeRule.onNodeWithText("标准示范").fetchSemanticsNode().boundsInRoot
         val resultBounds = composeRule.onNodeWithText("我的发音轨迹").fetchSemanticsNode().boundsInRoot
         assertTrue("Compact rehab result must stack below the demo", demoBounds.bottom < resultBounds.top)
-        composeRule.onNodeWithText("我的发音轨迹").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("开始录音").performScrollTo().assertIsNotEnabled()
+        composeRule.onNodeWithText("我的发音轨迹").assertIsDisplayed()
+        composeRule.onNodeWithText("开始录音").assertIsDisplayed().assertIsNotEnabled()
+        composeRule.onAllNodes(hasScrollAction()).assertCountEquals(0)
         captureSystemEvidence("p7.5c-rehab-compact-phone.png")
     }
 

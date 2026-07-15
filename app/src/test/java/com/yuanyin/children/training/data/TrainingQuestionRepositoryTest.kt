@@ -82,6 +82,7 @@ class TrainingQuestionRepositoryTest {
                     ).question.content,
                 )
             assertEquals("bà ba\n爸 爸", guided.instruction)
+            assertEquals("http://10.10.16.135:5000/lansys/local-media/baba.mp3", guided.exampleAudioUrl)
 
             api.response = response(guided(text = "吹灭蜡烛"))
             val breath =

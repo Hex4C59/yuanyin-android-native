@@ -1,0 +1,63 @@
+{
+  "capturedAt": "2026-07-15",
+  "template": "Word_learning",
+  "sources": [
+    "frontend/widget/html/training/templates/Word_learning/frm.html",
+    "frontend/widget/html/training/templates/Word_learning/win.html",
+    "POST /lansys/course/getCourseStage",
+    "POST /lansys/resource/getPartInfo"
+  ],
+  "interaction": {
+    "standardAudio": "manual picture, text, or footer action",
+    "recording": "16 kHz mono PCM, maximum 10 seconds",
+    "validation": "managed WAV plus local silence detection",
+    "localPlayback": true,
+    "freshRecordingRequiredPerPage": true,
+    "uploadRecording": false,
+    "completionVoiceUrl": "",
+    "completionStatus": 2
+  },
+  "realStages": [
+    {
+      "courseId": 1,
+      "templateId": 6,
+      "stageId": 7,
+      "stageTitle": "词语学习",
+      "finalPartId": 20,
+      "pages": [
+        { "page": 1, "partId": 17, "text": "ba luo bo / 拔萝卜", "audio": "course/standard/first/words/baluobo.mp3" },
+        { "page": 2, "partId": 18, "text": "qian bi / 铅笔", "audio": "course/standard/first/words/qianbi.mp3" },
+        { "page": 3, "partId": 19, "text": "pa shan / 爬山", "audio": "course/standard/first/words/pashan.mp3" },
+        { "page": 4, "partId": 20, "text": "po shui / 泼水", "audio": "course/standard/first/words/poshui.mp3" }
+      ]
+    },
+    {
+      "courseId": 101,
+      "templateId": 8,
+      "stageId": 24,
+      "stageTitle": "词语训练",
+      "finalPartId": 82,
+      "pages": [
+        { "page": 1, "partId": 79, "text": "ma ma / 妈妈", "audio": "course/beginner/first/words/mama.mp3" },
+        { "page": 2, "partId": 80, "text": "pa shan / 爬山", "audio": "course/beginner/first/words/pashan.mp3" },
+        { "page": 3, "partId": 81, "text": "xiao ma / 小马", "audio": "course/beginner/first/words/xiaoma.mp3" },
+        { "page": 4, "partId": 82, "text": "ba ba / 爸爸", "audio": "course/beginner/first/words/baba.mp3" }
+      ]
+    }
+  ],
+  "standardAudio": {
+    "codec": "mp3",
+    "sampleRateHz": 16000,
+    "channels": 1,
+    "files": [
+      { "path": "course/standard/first/words/baluobo.mp3", "bytes": 31725, "durationSeconds": 1.512, "sha256": "BD5A5F12EAE6BC6AA79FBF26097B3DE967ED2F75C17DCEF2C6D623E26767A5D0" },
+      { "path": "course/standard/first/words/qianbi.mp3", "bytes": 38205, "durationSeconds": 1.836, "sha256": "5A6D9A13B94FF253A5006EC954BB6BA4A35D2D343A7660ECBE0D4495C010AD0A" },
+      { "path": "course/standard/first/words/pashan.mp3", "bytes": 32445, "durationSeconds": 1.548, "sha256": "4A6A4E021AC61C44509EF10888674236FE9AAD6D405F74AD68DD5C7348C16328" },
+      { "path": "course/standard/first/words/poshui.mp3", "bytes": 31005, "durationSeconds": 1.476, "sha256": "E9AF769508F6EDBFBC4FE62D3736F0D06EC49CA07C2E1055F278A0F90358D940" },
+      { "path": "course/beginner/first/words/mama.mp3", "bytes": 28125, "durationSeconds": 1.332, "sha256": "34692C2DEA0D5BCF23ABB9D7337C37F0CF3A7E75DE0C0522C1F14C9AFBBEE4C8" },
+      { "path": "course/beginner/first/words/pashan.mp3", "bytes": 41085, "durationSeconds": 1.980, "sha256": "12AD13D135B59E035F4F674D861550D7026A7F75C8294D776D9D83D2695896B2" },
+      { "path": "course/beginner/first/words/xiaoma.mp3", "bytes": 40365, "durationSeconds": 1.944, "sha256": "A57E3B996D1B84BA40549890052C40FCC7F703DF1E3A6DEB5D94A47DCDC74D14" },
+      { "path": "course/beginner/first/words/baba.mp3", "bytes": 26685, "durationSeconds": 1.260, "sha256": "4A75670C52B8F6AD6827155697B838CB409C9B97E378BF8280D67892B297D0BF" }
+    ]
+  }
+}

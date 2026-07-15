@@ -608,6 +608,82 @@ class RealTrainingFlowInstrumentedTest {
     }
 
     @Test
+    fun recordsAndCompletesARealWordLearningTraining() {
+        signInWithPrivateSyntheticAccount()
+        InstrumentationRegistry
+            .getInstrumentation()
+            .uiAutomation
+            .grantRuntimePermission(
+                InstrumentationRegistry.getInstrumentation().targetContext.packageName,
+                Manifest.permission.RECORD_AUDIO,
+            )
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithTag("training-course-card-1").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("training-course-card-1").performClick()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithTag("training-stage-row-7").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("training-stage-row-7").performClick()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithText("知道了").fetchSemanticsNodes().isNotEmpty() ||
+                composeRule.onAllNodesWithText("1/4").fetchSemanticsNodes().isNotEmpty()
+        }
+        if (composeRule.onAllNodesWithText("知道了").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithText("知道了").performClick()
+        }
+
+        for (page in 1..4) {
+            composeRule.waitUntil(timeoutMillis = 15_000) {
+                composeRule.onAllNodesWithText("$page/4").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithContentDescription("播放词语标准音").performClick()
+            composeRule.waitUntil(timeoutMillis = 5_000) {
+                composeRule.onAllNodesWithContentDescription("停止词语标准音").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.waitUntil(timeoutMillis = 10_000) {
+                composeRule.onAllNodesWithContentDescription("重播词语标准音").fetchSemanticsNodes().isNotEmpty()
+            }
+
+            val controlledSignal = startControlledSignal("audio/matrix/tone-1.wav", looping = true)
+            try {
+                composeRule.onNodeWithContentDescription("开始词语录音").performClick()
+                composeRule.waitUntil(timeoutMillis = 10_000) {
+                    composeRule.onAllNodesWithText("录音中，最长10秒").fetchSemanticsNodes().isNotEmpty()
+                }
+                SystemClock.sleep(2_500)
+                composeRule.onNodeWithContentDescription("停止词语录音").performClick()
+                composeRule.waitUntil(timeoutMillis = 20_000) {
+                    composeRule.onAllNodesWithText("录音有效，可播放确认").fetchSemanticsNodes().isNotEmpty()
+                }
+            } finally {
+                controlledSignal.close()
+            }
+
+            composeRule.onNodeWithContentDescription("播放本地录音").performClick()
+            composeRule.waitUntil(timeoutMillis = 5_000) {
+                composeRule.onAllNodesWithText("正在播放本地录音").fetchSemanticsNodes().isNotEmpty()
+            }
+            if (page == 1) {
+                captureEvidence(
+                    InstrumentationRegistry.getArguments().getString("evidenceName")
+                        ?: "p7.3k-real-word-tablet.png",
+                )
+            }
+            if (page < 4) {
+                composeRule.onNodeWithContentDescription("下一题").performClick()
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("完成词语学习").performClick()
+        composeRule.waitUntil(timeoutMillis = 20_000) {
+            composeRule.onAllNodesWithContentDescription("完成词语学习").fetchSemanticsNodes().isEmpty() &&
+                composeRule.onAllNodesWithTag("training-stage-row-7").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.waitUntil(timeoutMillis = 10_000) { audioDirectory().listFiles().orEmpty().isEmpty() }
+    }
+
+    @Test
     fun capturesARealSyllableGuideInFullscreen() {
         signInWithPrivateSyntheticAccount()
         composeRule.waitUntil(timeoutMillis = 15_000) {

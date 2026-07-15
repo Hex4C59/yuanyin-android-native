@@ -1270,6 +1270,117 @@ class TrainingScreensInstrumentedTest {
     }
 
     @Test
+    fun wordLearningUsesManualStandardAudioRecordingPlaybackAndFreshPageGate() {
+        InstrumentationRegistry
+            .getInstrumentation()
+            .uiAutomation
+            .grantRuntimePermission(
+                InstrumentationRegistry.getInstrumentation().targetContext.packageName,
+                Manifest.permission.RECORD_AUDIO,
+            )
+        val course = trainingCourse()
+        val stage =
+            TrainingStage(
+                id = 7,
+                title = "词语学习",
+                learnedTimes = 0,
+                isUnlocked = true,
+                totalParts = 4,
+                template = StageTemplate.WordLearning,
+                lastCompletedAt = "",
+            )
+        val practice = mutableStateOf(TrainingPracticeUiState())
+        var standardAudioClicks = 0
+        var recordClicks = 0
+        var stopClicks = 0
+        var playbackClicks = 0
+        var nextClicks = 0
+        composeRule.activity.setContent {
+            CompositionLocalProvider(LocalAuthenticatedMediaHttpClient provides OkHttpClient()) {
+                YuanyinTheme {
+                    TrainingCatalogScreen(
+                        courseState = TrainingCourseUiState(hasLoaded = true, courses = listOf(course)),
+                        stageState =
+                            TrainingStageUiState(
+                                course = course,
+                                catalog = TrainingStageCatalog("word-turn", listOf(stage)),
+                            ),
+                        questionState =
+                            TrainingQuestionUiState(
+                                course = course,
+                                stage = stage,
+                                requestedPage = 1,
+                                question =
+                                    TrainingQuestion(
+                                        partId = 17,
+                                        page = 1,
+                                        totalPages = 4,
+                                        template = StageTemplate.WordLearning,
+                                        content =
+                                            TrainingQuestionContent.Guided(
+                                                title = "点击录音按钮，朗读图片右侧词语",
+                                                instruction = "bá luó bo\n拔 萝 卜",
+                                                imageUrl = "http://10.10.16.135/baluobo.png",
+                                                posterUrl = "",
+                                                animationUrl = "http://10.10.16.135/word.webm",
+                                                exampleAudioUrl = "http://10.10.16.135/baluobo.mp3",
+                                                successAudioUrl = "http://10.10.16.135/success.mp3",
+                                                failedAudioUrl = "http://10.10.16.135/failed.mp3",
+                                            ),
+                                    ),
+                                practice = practice.value,
+                            ),
+                        expanded = true,
+                        onCoursesVisible = {},
+                        onCourseClick = {},
+                        onCourseBack = {},
+                        onCourseRetry = {},
+                        onStageRetry = {},
+                        onQuestionNext = { nextClicks += 1 },
+                        onTogglePracticePrompt = { standardAudioClicks += 1 },
+                        onStartPracticeRecording = {
+                            recordClicks += 1
+                            practice.value = practice.value.copy(isRecording = true)
+                        },
+                        onStopPracticeRecording = {
+                            stopClicks += 1
+                            practice.value = practice.value.copy(isRecording = false, isAnalyzing = true)
+                        },
+                        onTogglePracticeRecordingPlayback = {
+                            playbackClicks += 1
+                            practice.value =
+                                practice.value.copy(
+                                    isRecordingPlaybackPlaying = !practice.value.isRecordingPlaybackPlaying,
+                                )
+                        },
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("点击图片或文字播放标准发音", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("知道了").performClick()
+        composeRule.onNodeWithText("bá luó bo", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("播放词语标准音").assertIsEnabled().performClick()
+        assertEquals(1, standardAudioClicks)
+        composeRule.onNodeWithContentDescription("下一题").assertIsNotEnabled()
+        composeRule.onNodeWithContentDescription("开始词语录音").assertIsEnabled().performClick()
+        assertEquals(1, recordClicks)
+        composeRule.onNodeWithText("录音中，最长10秒").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("停止词语录音").performClick()
+        assertEquals(1, stopClicks)
+        composeRule.onNodeWithText("正在检测有效声音...").assertIsDisplayed()
+        composeRule.runOnIdle {
+            practice.value = practice.value.copy(isAnalyzing = false, hasRecorded = true)
+        }
+        composeRule.onNodeWithText("录音有效，可播放确认").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("播放本地录音").assertIsEnabled().performClick()
+        assertEquals(1, playbackClicks)
+        composeRule.onNodeWithContentDescription("下一题").assertIsEnabled().performClick()
+        assertEquals(1, nextClicks)
+    }
+
+    @Test
     fun auditoryDiscriminationPreservesHelpPlaybackAndCompletionControls() {
         val course = trainingCourse()
         val stage =

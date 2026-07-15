@@ -1002,6 +1002,65 @@ class TrainingViewModelTest {
             assertEquals(4, voiceAnalyzer.silenceFiles.size)
         }
 
+    @Test
+    fun `word standard audio is manual and every page requires a valid locally replayable recording`() =
+        runTest(dispatcher) {
+            openWordQuestion(page = 1)
+
+            assertEquals(false, viewModel.questionState.value.practice.isPromptCompleted)
+            assertEquals(emptyList<AudioSource>(), playback.played)
+            viewModel.togglePracticePrompt()
+            advanceUntilIdle()
+            assertEquals(AudioSource.Remote(WORD_PROMPT), playback.played.single())
+            playback.complete()
+            advanceUntilIdle()
+            viewModel.nextQuestion("1001")
+            advanceUntilIdle()
+            assertEquals(1, repository.questionCalls)
+
+            repeat(4) { index ->
+                val page = index + 1
+                if (page == 4) {
+                    viewModel.completePracticeTraining("1001")
+                    advanceUntilIdle()
+                    assertEquals(0, repository.wordCompletionCalls)
+                }
+                viewModel.startPracticeRecording()
+                advanceUntilIdle()
+                assertEquals(10_000L, capture.lastConfiguration?.maxDurationMillis)
+                viewModel.stopPracticeRecording()
+                advanceUntilIdle()
+
+                assertEquals(true, viewModel.questionState.value.practice.hasRecorded)
+                if (page == 1) {
+                    assertEquals(listOf(fileStore.rawFile), wavPreparer.recordings.map { it.file })
+                    assertEquals(listOf(fileStore.wavFile), voiceAnalyzer.silenceFiles)
+                    viewModel.togglePracticeRecordingPlayback()
+                    advanceUntilIdle()
+                    assertEquals(AudioSource.Local(fileStore.wavFile), playback.played.last())
+                }
+                if (page < 4) {
+                    repository.questionResult = wordQuestion(page = page + 1)
+                    viewModel.nextQuestion("1001")
+                    advanceUntilIdle()
+                    assertEquals(page + 1, viewModel.questionState.value.requestedPage)
+                    assertEquals(false, viewModel.questionState.value.practice.hasRecorded)
+                    assertEquals(false, viewModel.questionState.value.practice.isPromptCompleted)
+                }
+            }
+            repository.completionResult = TrainingCompletionResult.Success
+
+            viewModel.completePracticeTraining("1001")
+            viewModel.completePracticeTraining("1001")
+            advanceUntilIdle()
+
+            assertEquals(1, repository.wordCompletionCalls)
+            assertEquals(2, repository.stageCalls)
+            assertEquals(TrainingQuestionUiState(), viewModel.questionState.value)
+            assertEquals(4, wavPreparer.recordings.size)
+            assertEquals(4, voiceAnalyzer.silenceFiles.size)
+        }
+
     private suspend fun TestScope.openDurationQuestion() {
         repository.stageResult = TrainingStageListResult.Success(DURATION_CATALOG)
         viewModel.loadStages("1001", COURSE)
@@ -1046,6 +1105,15 @@ class TrainingViewModelTest {
         advanceUntilIdle()
         repository.questionResult = syllableQuestion(page)
         viewModel.openStage("1001", SYLLABLE_STAGE)
+        advanceUntilIdle()
+    }
+
+    private suspend fun TestScope.openWordQuestion(page: Int) {
+        repository.stageResult = TrainingStageListResult.Success(WORD_CATALOG)
+        viewModel.loadStages("1001", COURSE)
+        advanceUntilIdle()
+        repository.questionResult = wordQuestion(page)
+        viewModel.openStage("1001", WORD_STAGE)
         advanceUntilIdle()
     }
 
@@ -1193,6 +1261,27 @@ class TrainingViewModelTest {
                         posterUrl = "http://10.10.16.135/preview.png",
                         animationUrl = "http://10.10.16.135/syllable-$page.webm",
                         exampleAudioUrl = "",
+                        successAudioUrl = "http://10.10.16.135/success.mp3",
+                        failedAudioUrl = "http://10.10.16.135/failed.mp3",
+                    ),
+            ),
+        )
+
+    private fun wordQuestion(page: Int) =
+        TrainingQuestionResult.Success(
+            TrainingQuestion(
+                partId = 16 + page,
+                page = page,
+                totalPages = 4,
+                template = StageTemplate.WordLearning,
+                content =
+                    TrainingQuestionContent.Guided(
+                        title = "点击录音按钮，朗读图片右侧词语",
+                        instruction = if (page == 1) "bá luó bo\n拔 萝 卜" else "pō shuǐ\n泼 水",
+                        imageUrl = "http://10.10.16.135/word-$page.png",
+                        posterUrl = "",
+                        animationUrl = "http://10.10.16.135/word-$page.webm",
+                        exampleAudioUrl = WORD_PROMPT,
                         successAudioUrl = "http://10.10.16.135/success.mp3",
                         failedAudioUrl = "http://10.10.16.135/failed.mp3",
                     ),
@@ -1448,6 +1537,21 @@ class TrainingViewModelTest {
                 turn = "123e4567-e89b-12d3-a456-426614174000",
                 stages = listOf(SYLLABLE_STAGE),
             )
+        val WORD_STAGE =
+            TrainingStage(
+                id = 7,
+                title = "词语学习",
+                learnedTimes = 0,
+                isUnlocked = true,
+                totalParts = 4,
+                template = StageTemplate.WordLearning,
+                lastCompletedAt = "",
+            )
+        val WORD_CATALOG =
+            TrainingStageCatalog(
+                turn = "123e4567-e89b-12d3-a456-426614174000",
+                stages = listOf(WORD_STAGE),
+            )
         const val PROMPT_AUDIO = "http://10.10.16.135/prompt.mp3"
         const val WRONG_OPTION_AUDIO = "http://10.10.16.135/po.mp3"
         const val CORRECT_OPTION_AUDIO = "http://10.10.16.135/pa.mp3"
@@ -1464,6 +1568,7 @@ class TrainingViewModelTest {
         const val TONE_GUIDE = "http://10.10.16.135/tone-guide.mp3"
         const val TONE_SUCCESS = "http://10.10.16.135/tone-success.mp3"
         const val TONE_FAILED = "http://10.10.16.135/tone-failed.mp3"
+        const val WORD_PROMPT = "http://10.10.16.135/word-prompt.mp3"
     }
 }
 
@@ -1483,6 +1588,7 @@ private class FakeTrainingRepository : TrainingRepository {
     var newBreathTwoCompletionCalls = 0
     var pronounceCompletionCalls = 0
     var syllableCompletionCalls = 0
+    var wordCompletionCalls = 0
     var toneCompletionCalls = 0
 
     override suspend fun getOwnedCourses(
@@ -1596,6 +1702,17 @@ private class FakeTrainingRepository : TrainingRepository {
         finalQuestion: TrainingQuestion,
     ): TrainingCompletionResult {
         syllableCompletionCalls += 1
+        return completionResult
+    }
+
+    override suspend fun completeWordLearning(
+        userId: String,
+        course: TrainingCourse,
+        catalog: TrainingStageCatalog,
+        stage: TrainingStage,
+        finalQuestion: TrainingQuestion,
+    ): TrainingCompletionResult {
+        wordCompletionCalls += 1
         return completionResult
     }
 

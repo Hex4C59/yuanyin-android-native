@@ -445,6 +445,43 @@ class TrainingRepositoryTest {
         }
 
     @Test
+    fun `word completion sends final part 20 with empty voice and rejects other templates`() =
+        runTest {
+            val api = FakeTrainingApi()
+            val repository = DefaultTrainingRepository(api)
+            val stage = wordStage()
+            val catalog = TrainingStageCatalog(TURN, listOf(stage))
+
+            assertEquals(
+                TrainingCompletionResult.InvalidRequest,
+                repository.completeWordLearning(
+                    "1001",
+                    course(),
+                    catalog,
+                    syllableStage(),
+                    wordQuestion(),
+                ),
+            )
+            assertEquals(0, api.recordCalls)
+
+            assertEquals(
+                TrainingCompletionResult.Success,
+                repository.completeWordLearning(
+                    "1001",
+                    course(),
+                    catalog,
+                    stage,
+                    wordQuestion(),
+                ),
+            )
+            assertEquals(1, api.recordCalls)
+            assertEquals(20, api.recordPartId)
+            assertEquals("", api.recordVoiceUrl)
+            assertEquals(TURN, api.recordTurn)
+            assertEquals(2, api.recordStatus)
+        }
+
+    @Test
     fun `tone completion uploads pcm and plp pair before recording approved urls`() =
         runTest {
             val api = FakeTrainingApi()
@@ -840,6 +877,36 @@ class TrainingRepositoryTest {
                     posterUrl = "http://10.10.16.135/preview.png",
                     animationUrl = "http://10.10.16.135/po.webm",
                     exampleAudioUrl = "",
+                    successAudioUrl = "http://10.10.16.135/success.mp3",
+                    failedAudioUrl = "http://10.10.16.135/failed.mp3",
+                ),
+        )
+
+    private fun wordStage() =
+        TrainingStage(
+            id = 7,
+            title = "词语学习",
+            learnedTimes = 0,
+            isUnlocked = true,
+            totalParts = 4,
+            template = StageTemplate.WordLearning,
+            lastCompletedAt = "",
+        )
+
+    private fun wordQuestion() =
+        TrainingQuestion(
+            partId = 20,
+            page = 4,
+            totalPages = 4,
+            template = StageTemplate.WordLearning,
+            content =
+                TrainingQuestionContent.Guided(
+                    title = "点击录音按钮，朗读图片右侧词语",
+                    instruction = "pō shuǐ\n泼 水",
+                    imageUrl = "http://10.10.16.135/poshui.png",
+                    posterUrl = "",
+                    animationUrl = "http://10.10.16.135/word.webm",
+                    exampleAudioUrl = "http://10.10.16.135/poshui.mp3",
                     successAudioUrl = "http://10.10.16.135/success.mp3",
                     failedAudioUrl = "http://10.10.16.135/failed.mp3",
                 ),

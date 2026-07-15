@@ -442,7 +442,7 @@ class TrainingViewModel(
         val state = mutableQuestionState.value
         val template = state.stage?.template ?: return
         if (template !in RECORDING_PRACTICE_TEMPLATES || state.question == null) return
-        if (!state.practice.isPromptCompleted) {
+        if (!state.practice.isPromptCompleted && template != StageTemplate.WordLearning) {
             mutableQuestionState.value =
                 state.copy(
                     practice = state.practice.copy(message = TrainingPracticeMessage.CompletePromptFirst),
@@ -677,6 +677,8 @@ class TrainingViewModel(
                                     stage,
                                     question,
                                 )
+                            StageTemplate.WordLearning ->
+                                repository.completeWordLearning(userId, course, catalog, stage, question)
                             StageTemplate.ToneTraining ->
                                 repository.completeToneTraining(
                                     userId,
@@ -942,7 +944,9 @@ class TrainingViewModel(
                 mutableQuestionState.value = nextState
                 val question = nextState.question
                 if (stage.template in RECORDING_PRACTICE_TEMPLATES && question != null) {
-                    startPracticePrompt(question.content as TrainingQuestionContent.Guided)
+                    if (stage.template != StageTemplate.WordLearning) {
+                        startPracticePrompt(question.content as TrainingQuestionContent.Guided)
+                    }
                 }
             }
     }
@@ -977,6 +981,7 @@ class TrainingViewModel(
                     StageTemplate.NewBreathTwoTraining,
                     StageTemplate.PronounceTraining,
                     StageTemplate.SyllablePronunciation,
+                    StageTemplate.WordLearning,
                     -> analyzeLocalPlaybackRecording(recording)
                     else -> updatePracticeFailure(TrainingPracticeMessage.RecordingUnavailable)
                 }
@@ -1319,6 +1324,7 @@ class TrainingViewModel(
                 StageTemplate.PronounceTraining,
                 StageTemplate.SyllablePronunciation,
                 StageTemplate.ToneTraining,
+                StageTemplate.WordLearning,
             )
         private val NEW_BREATH_TEMPLATES =
             setOf(
@@ -1328,13 +1334,15 @@ class TrainingViewModel(
         private val LOCAL_RECORDING_PLAYBACK_TEMPLATES =
             NEW_BREATH_TEMPLATES +
                 StageTemplate.PronounceTraining +
-                StageTemplate.SyllablePronunciation
+                StageTemplate.SyllablePronunciation +
+                StageTemplate.WordLearning
         private val FRESH_RECORDING_PER_PAGE_TEMPLATES =
             setOf(
                 StageTemplate.NewBreathTwoTraining,
                 StageTemplate.PronounceTraining,
                 StageTemplate.SyllablePronunciation,
                 StageTemplate.ToneTraining,
+                StageTemplate.WordLearning,
             )
         private val RECORDING_REQUIRED_TEMPLATES =
             LOCAL_RECORDING_PLAYBACK_TEMPLATES + StageTemplate.PitchControl + StageTemplate.ToneTraining

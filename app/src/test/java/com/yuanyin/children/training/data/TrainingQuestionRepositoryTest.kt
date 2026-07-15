@@ -5,6 +5,8 @@ import com.yuanyin.children.training.model.TrainingCourse
 import com.yuanyin.children.training.model.TrainingQuestionContent
 import com.yuanyin.children.training.model.TrainingStage
 import kotlinx.coroutines.test.runTest
+import okhttp3.MultipartBody
+import okhttp3.RequestBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -112,6 +114,21 @@ class TrainingQuestionRepositoryTest {
                 )
             assertEquals("http://10.10.16.135:5000/lansys/local-media/example.mp3", pitch.exampleAudioUrl)
             assertEquals("http://10.10.16.135:5000/lansys/local-media/guide.mp3", pitch.guideAudioUrl)
+
+            api.response =
+                response(
+                    """{"title":"点击录音按钮，按照画面中的拼音提示发音","repeat_soundurl":"/lansys/local-media/tone-guide.mp3","poster_url":"/lansys/local-media/tone.png","animation_url":"/lansys/local-media/tone.webm","sound_url":"/lansys/local-media/tone-prompt.mp3","success":"/lansys/local-media/success.mp3","failed":"/lansys/local-media/failed.mp3"}""",
+                )
+            val tone =
+                expect<TrainingQuestionContent.Guided>(
+                    expect<TrainingQuestionResult.Success>(
+                        repository.getQuestion("1001", COURSE, stage(StageTemplate.ToneTraining), 1),
+                    ).question.content,
+                )
+            assertEquals("http://10.10.16.135:5000/lansys/local-media/tone-prompt.mp3", tone.exampleAudioUrl)
+            assertEquals("http://10.10.16.135:5000/lansys/local-media/tone-guide.mp3", tone.guideAudioUrl)
+            assertEquals("http://10.10.16.135:5000/lansys/local-media/success.mp3", tone.successAudioUrl)
+            assertEquals("http://10.10.16.135:5000/lansys/local-media/failed.mp3", tone.failedAudioUrl)
         }
 
     @Test
@@ -212,4 +229,13 @@ private class QuestionApi(
         turn: String,
         status: Int,
     ): TrainingRecordResponse = TrainingRecordResponse(result = "success")
+
+    override suspend fun uploadToneFeatures(
+        userId: RequestBody,
+        courseId: RequestBody,
+        partId: RequestBody,
+        turn: RequestBody,
+        pcm: MultipartBody.Part,
+        plp: MultipartBody.Part,
+    ): ToneFeatureUploadResponse = ToneFeatureUploadResponse(result = "success")
 }

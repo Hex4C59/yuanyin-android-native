@@ -1,6 +1,10 @@
 package com.yuanyin.children.training.data
 
 import com.yuanyin.children.auth.model.UserMode
+import com.yuanyin.children.core.audio.AudioContainer
+import com.yuanyin.children.core.audio.AudioFile
+import com.yuanyin.children.core.audio.AudioFilePurpose
+import com.yuanyin.children.core.audio.analysis.PlpFeatureFile
 import com.yuanyin.children.core.network.AppError
 import com.yuanyin.children.core.stage.StageTemplate
 import com.yuanyin.children.training.model.TrainingChoiceOption
@@ -11,6 +15,8 @@ import com.yuanyin.children.training.model.TrainingStage
 import com.yuanyin.children.training.model.TrainingStageCatalog
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
+import okhttp3.MultipartBody
+import okhttp3.RequestBody
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -365,6 +371,41 @@ class TrainingRepositoryTest {
         }
 
     @Test
+    fun `tone completion uploads pcm and plp pair before recording approved urls`() =
+        runTest {
+            val api = FakeTrainingApi()
+            val repository = DefaultTrainingRepository(api)
+            val stage = toneStage()
+
+            assertEquals(
+                TrainingCompletionResult.Success,
+                repository.completeToneTraining(
+                    userId = "1001",
+                    course = course(),
+                    catalog = TrainingStageCatalog(TURN, listOf(stage)),
+                    stage = stage,
+                    finalQuestion = toneQuestion(),
+                    rawPcm =
+                        AudioFile(
+                            id = "tone-pcm",
+                            absolutePath = "/cache/tone.pcm",
+                            purpose = AudioFilePurpose.Recording,
+                            container = AudioContainer.RawPcm,
+                        ),
+                    plp = PlpFeatureFile("tone-plp", "/cache/tone.plp", 20),
+                ),
+            )
+            assertEquals(1, api.toneUploadCalls)
+            assertEquals(1, api.recordCalls)
+            assertEquals(11, api.recordPartId)
+            assertEquals(
+                "{\"pcm_URL\":\"/lansys/local-media/user-generated/training/1001/1/$TURN/11/tone.pcm\"," +
+                    "\"plp_URL\":\"/lansys/local-media/user-generated/training/1001/1/$TURN/11/tone.plp\"}",
+                api.recordVoiceUrl,
+            )
+        }
+
+    @Test
     fun `auditory identification completion uses the same frozen final record contract`() =
         runTest {
             val api = FakeTrainingApi()
@@ -670,6 +711,36 @@ class TrainingRepositoryTest {
                 ),
         )
 
+    private fun toneStage() =
+        TrainingStage(
+            id = 5,
+            title = "声调训练",
+            learnedTimes = 0,
+            isUnlocked = true,
+            totalParts = 4,
+            template = StageTemplate.ToneTraining,
+            lastCompletedAt = "",
+        )
+
+    private fun toneQuestion() =
+        TrainingQuestion(
+            partId = 11,
+            page = 4,
+            totalPages = 4,
+            template = StageTemplate.ToneTraining,
+            content =
+                TrainingQuestionContent.Guided(
+                    title = "按照拼音提示发音",
+                    instruction = "",
+                    imageUrl = "",
+                    posterUrl = "http://10.10.16.135/tone.png",
+                    animationUrl = "http://10.10.16.135/tone.webm",
+                    exampleAudioUrl = "http://10.10.16.135/tone.mp3",
+                    successAudioUrl = "http://10.10.16.135/success.mp3",
+                    failedAudioUrl = "http://10.10.16.135/failed.mp3",
+                ),
+        )
+
     private fun stageResponse(vararg stages: TrainingStageDto) =
         TrainingStageListResponse(result = "success", turn = TURN, courses = stages.toList())
 
@@ -686,6 +757,7 @@ private class FakeTrainingApi : TrainingApi {
     var courseCalls = 0
     var stageCalls = 0
     var recordCalls = 0
+    var toneUploadCalls = 0
     var userId: String? = null
     var roleType: String? = null
     var courseId: Int? = null
@@ -697,6 +769,14 @@ private class FakeTrainingApi : TrainingApi {
     var recordVoiceUrl: String? = null
     var recordTurn: String? = null
     var recordStatus: Int? = null
+    private val toneUploadBasePath =
+        "/lansys/local-media/user-generated/training/1001/1/123e4567-e89b-12d3-a456-426614174000/11"
+    var toneUploadResponse =
+        ToneFeatureUploadResponse(
+            result = "success",
+            pcmUrl = "$toneUploadBasePath/tone.pcm",
+            plpUrl = "$toneUploadBasePath/tone.plp",
+        )
 
     override suspend fun getOwnedCourses(
         userId: String,
@@ -749,6 +829,20 @@ private class FakeTrainingApi : TrainingApi {
         if (waitForever) awaitCancellation()
         failure?.let { throw it }
         return recordResponse
+    }
+
+    override suspend fun uploadToneFeatures(
+        userId: RequestBody,
+        courseId: RequestBody,
+        partId: RequestBody,
+        turn: RequestBody,
+        pcm: MultipartBody.Part,
+        plp: MultipartBody.Part,
+    ): ToneFeatureUploadResponse {
+        toneUploadCalls += 1
+        if (waitForever) awaitCancellation()
+        failure?.let { throw it }
+        return toneUploadResponse
     }
 }
 

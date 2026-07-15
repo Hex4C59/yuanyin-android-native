@@ -1,0 +1,45 @@
+{
+  "date": "2026-07-15",
+  "tasks": ["P7.2c-b", "P7.3j"],
+  "androidBehavior": {
+    "prompt": "sound_url; automatic initial prompt with user-controlled stop and replay",
+    "guide": "repeat_soundurl; available after prompt completion",
+    "recording": "16000 Hz mono signed 16-bit PCM; maximum 10 seconds",
+    "analysis": "silence gate, P6 detectTone compared with page 1-4, P6 HTK-compatible PLP",
+    "feedback": "success or failure audio; animation only on correct tone",
+    "completion": "fresh analysis per page; one final record; private artifacts removed"
+  },
+  "upload": {
+    "endpoint": "POST /lansys/training/uploadToneFeatures",
+    "checks": [
+      "authenticated same user",
+      "owned course",
+      "Tone_training part belongs to the course template",
+      "UUID turn",
+      "bounded even-length PCM",
+      "compressed HTK PLP header and exact file length"
+    ],
+    "recordValue": "validated relative /lansys/local-media PCM and PLP URL JSON",
+    "backendCommit": "cdfd43a"
+  },
+  "verification": {
+    "backendTests": 338,
+    "androidGate": "qualityGate passed: 175 tasks",
+    "device": "Huawei MRO-W00, Android 12",
+    "instrumentation": [
+      "Tone-specific Compose interaction passed",
+      "real four-page prompt, recording, analysis, upload and completion passed"
+    ],
+    "realBackendRollback": {
+      "trainingRowsAfter": 0,
+      "courseStageRowsAfter": 0,
+      "mediaTurnDirectoriesAfter": 0
+    },
+    "devicePrivateAudioFilesAfter": 0,
+    "screenshot": {
+      "path": "evidence/p7/p7.3j-real-tone-tablet.png",
+      "sha256": "73AA153AEA33326693549A9935AC3BC371952E0156AE0BFE1C29E6B5CFF5BA51"
+    }
+  },
+  "remainingGate": "ADR-056 deferred external audio-device scenarios; P7.3j remains IN_PROGRESS"
+}

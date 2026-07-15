@@ -678,6 +678,121 @@ class TrainingScreensInstrumentedTest {
     }
 
     @Test
+    fun toneTrainingShowsPromptGuideRecordingAndNativeFeedbackControls() {
+        InstrumentationRegistry
+            .getInstrumentation()
+            .uiAutomation
+            .grantRuntimePermission(
+                InstrumentationRegistry.getInstrumentation().targetContext.packageName,
+                Manifest.permission.RECORD_AUDIO,
+            )
+        val course = trainingCourse()
+        val stage =
+            TrainingStage(
+                id = 5,
+                title = "声调训练",
+                learnedTimes = 1,
+                isUnlocked = true,
+                totalParts = 4,
+                template = StageTemplate.ToneTraining,
+                lastCompletedAt = "",
+            )
+        val practice = mutableStateOf(TrainingPracticeUiState(isPromptCompleted = true))
+        var promptClicks = 0
+        var guideClicks = 0
+        var recordClicks = 0
+        var stopClicks = 0
+        var nextClicks = 0
+        composeRule.activity.setContent {
+            CompositionLocalProvider(LocalAuthenticatedMediaHttpClient provides OkHttpClient()) {
+                YuanyinTheme {
+                    TrainingCatalogScreen(
+                        courseState = TrainingCourseUiState(hasLoaded = true, courses = listOf(course)),
+                        stageState =
+                            TrainingStageUiState(
+                                course = course,
+                                catalog =
+                                    TrainingStageCatalog(
+                                        "f9499c90-038f-4ee3-8567-407393234006",
+                                        listOf(stage),
+                                    ),
+                            ),
+                        questionState =
+                            TrainingQuestionUiState(
+                                course = course,
+                                stage = stage,
+                                requestedPage = 1,
+                                question =
+                                    TrainingQuestion(
+                                        partId = 8,
+                                        page = 1,
+                                        totalPages = 4,
+                                        template = StageTemplate.ToneTraining,
+                                        content =
+                                            TrainingQuestionContent.Guided(
+                                                title = "点击录音按钮，按照画面中的拼音提示发音",
+                                                instruction = "",
+                                                imageUrl = "",
+                                                posterUrl = "http://10.10.16.135/tone.png",
+                                                animationUrl = "http://10.10.16.135/tone.webm",
+                                                exampleAudioUrl = "http://10.10.16.135/tone-prompt.mp3",
+                                                successAudioUrl = "http://10.10.16.135/success.mp3",
+                                                failedAudioUrl = "http://10.10.16.135/failed.mp3",
+                                                guideAudioUrl = "http://10.10.16.135/tone-guide.mp3",
+                                            ),
+                                    ),
+                                practice = practice.value,
+                            ),
+                        expanded = true,
+                        onCoursesVisible = {},
+                        onCourseClick = {},
+                        onCourseBack = {},
+                        onCourseRetry = {},
+                        onStageRetry = {},
+                        onQuestionNext = { nextClicks += 1 },
+                        onTogglePracticePrompt = { promptClicks += 1 },
+                        onPlayPracticeGuide = { guideClicks += 1 },
+                        onStartPracticeRecording = {
+                            recordClicks += 1
+                            practice.value = practice.value.copy(isRecording = true, inputLevelPercent = 64)
+                        },
+                        onStopPracticeRecording = {
+                            stopClicks += 1
+                            practice.value = practice.value.copy(isRecording = false, isAnalyzing = true)
+                        },
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("重播声调提示音").performClick()
+        assertEquals(1, promptClicks)
+        composeRule.onNodeWithTag("guided-media").assertIsEnabled().performClick()
+        assertEquals(1, guideClicks)
+        composeRule.onNodeWithContentDescription("开始声调录音").assertIsEnabled().performClick()
+        assertEquals(1, recordClicks)
+        composeRule.onNodeWithContentDescription("停止声调录音").performClick()
+        assertEquals(1, stopClicks)
+        composeRule.onNodeWithText("正在分析声调...").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("下一题").assertIsNotEnabled()
+
+        composeRule.runOnIdle {
+            practice.value =
+                practice.value.copy(
+                    isAnalyzing = false,
+                    hasRecorded = true,
+                    detectedTone = 1,
+                    isToneCorrect = true,
+                    toneFeedbackSequence = 1,
+                )
+        }
+        composeRule.onNodeWithText("检测为第一声，发音正确").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("声调训练正确反馈动画").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("下一题").assertIsEnabled().performClick()
+        assertEquals(1, nextClicks)
+    }
+
+    @Test
     fun newBreathOneUsesManualGuideVideoSilenceGateAndLocalPlaybackControls() {
         InstrumentationRegistry
             .getInstrumentation()

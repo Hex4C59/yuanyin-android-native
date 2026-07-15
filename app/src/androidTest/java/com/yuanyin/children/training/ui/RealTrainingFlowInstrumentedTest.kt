@@ -362,6 +362,78 @@ class RealTrainingFlowInstrumentedTest {
         composeRule.waitUntil(timeoutMillis = 10_000) { audioDirectory.listFiles().orEmpty().isEmpty() }
     }
 
+    @Test
+    fun recordsAndCompletesARealToneTraining() {
+        signInWithPrivateSyntheticAccount()
+        InstrumentationRegistry
+            .getInstrumentation()
+            .uiAutomation
+            .grantRuntimePermission(
+                InstrumentationRegistry.getInstrumentation().targetContext.packageName,
+                Manifest.permission.RECORD_AUDIO,
+            )
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithTag("training-course-card-1").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("training-course-card-1").performClick()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithTag("training-stage-row-5").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("training-stage-row-5").performClick()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithText("知道了").fetchSemanticsNodes().isNotEmpty() ||
+                composeRule.onAllNodesWithText("1/4").fetchSemanticsNodes().isNotEmpty()
+        }
+        if (composeRule.onAllNodesWithText("知道了").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithText("知道了").performClick()
+        }
+
+        for (tone in 1..4) {
+            composeRule.waitUntil(timeoutMillis = 20_000) {
+                composeRule.onAllNodesWithContentDescription("重播声调提示音").fetchSemanticsNodes().isNotEmpty()
+            }
+            val controlledSignal = startControlledSignal("audio/matrix/tone-$tone.wav", looping = true)
+            try {
+                composeRule.onNodeWithContentDescription("开始声调录音").performClick()
+                composeRule.waitUntil(timeoutMillis = 10_000) {
+                    composeRule.onAllNodesWithText("录音中，最长10秒").fetchSemanticsNodes().isNotEmpty()
+                }
+                SystemClock.sleep(3_000)
+                composeRule.onNodeWithContentDescription("停止声调录音").performClick()
+                composeRule.waitUntil(timeoutMillis = 25_000) {
+                    composeRule
+                        .onAllNodesWithText("检测为第", substring = true)
+                        .fetchSemanticsNodes()
+                        .isNotEmpty()
+                }
+            } finally {
+                controlledSignal.close()
+            }
+            if (tone == 1) {
+                captureEvidence(
+                    InstrumentationRegistry.getArguments().getString("evidenceName")
+                        ?: "p7.3j-real-tone-tablet.png",
+                )
+            }
+            if (tone < 4) {
+                composeRule.onNodeWithContentDescription("下一题").performClick()
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("完成声调训练").performClick()
+        composeRule.waitUntil(timeoutMillis = 25_000) {
+            composeRule.onAllNodesWithContentDescription("完成声调训练").fetchSemanticsNodes().isEmpty() &&
+                composeRule.onAllNodesWithText("可学习").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            audioDirectory().listFiles().orEmpty().isEmpty() &&
+                File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "plp-features")
+                    .listFiles()
+                    .orEmpty()
+                    .isEmpty()
+        }
+    }
+
     private fun signInWithPrivateSyntheticAccount() {
         val arguments = InstrumentationRegistry.getArguments()
         val phone = arguments.getString("privatePhone").orEmpty()

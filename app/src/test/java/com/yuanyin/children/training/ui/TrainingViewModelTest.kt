@@ -22,6 +22,9 @@ import com.yuanyin.children.core.audio.AudioSource
 import com.yuanyin.children.core.audio.LeveledAudioCapture
 import com.yuanyin.children.core.audio.PcmAudioFormat
 import com.yuanyin.children.core.audio.WavUploadPreparer
+import com.yuanyin.children.core.audio.analysis.PlpExtractionResult
+import com.yuanyin.children.core.audio.analysis.PlpExtractor
+import com.yuanyin.children.core.audio.analysis.PlpFeatureFile
 import com.yuanyin.children.core.audio.analysis.SilenceDetection
 import com.yuanyin.children.core.audio.analysis.VoiceAnalysisError
 import com.yuanyin.children.core.audio.analysis.VoiceAnalysisResult
@@ -73,6 +76,7 @@ class TrainingViewModelTest {
     private lateinit var fileStore: FakeTrainingAudioFileStore
     private lateinit var wavPreparer: FakeTrainingWavPreparer
     private lateinit var voiceAnalyzer: FakeTrainingVoiceAnalyzer
+    private lateinit var plpExtractor: FakeTrainingPlpExtractor
     private lateinit var viewModel: TrainingViewModel
 
     @Before
@@ -84,7 +88,9 @@ class TrainingViewModelTest {
         fileStore = FakeTrainingAudioFileStore()
         wavPreparer = FakeTrainingWavPreparer(fileStore.wavFile)
         voiceAnalyzer = FakeTrainingVoiceAnalyzer()
-        viewModel = TrainingViewModel(repository, playback, capture, fileStore, wavPreparer, voiceAnalyzer)
+        plpExtractor = FakeTrainingPlpExtractor()
+        viewModel =
+            TrainingViewModel(repository, playback, capture, fileStore, wavPreparer, voiceAnalyzer, plpExtractor)
     }
 
     @After
@@ -632,6 +638,105 @@ class TrainingViewModelTest {
         }
 
     @Test
+    fun `tone prompt gates recording and correct native result plays success feedback`() =
+        runTest(dispatcher) {
+            repository.stageResult = TrainingStageListResult.Success(TONE_CATALOG)
+            viewModel.loadStages("1001", COURSE)
+            advanceUntilIdle()
+            repository.questionResult = toneQuestion(page = 1)
+            viewModel.openStage("1001", TONE_STAGE)
+            advanceUntilIdle()
+
+            assertEquals(AudioSource.Remote(TONE_PROMPT), playback.played.single())
+            viewModel.startPracticeRecording()
+            advanceUntilIdle()
+            assertEquals(0, capture.startCalls)
+
+            playback.complete()
+            advanceUntilIdle()
+            viewModel.playPracticeGuide()
+            advanceUntilIdle()
+            assertEquals(AudioSource.Remote(TONE_GUIDE), playback.played.last())
+
+            viewModel.startPracticeRecording()
+            advanceUntilIdle()
+            assertEquals(10_000L, capture.lastConfiguration?.maxDurationMillis)
+            viewModel.stopPracticeRecording()
+            advanceUntilIdle()
+
+            assertEquals(listOf(fileStore.wavFile), voiceAnalyzer.silenceFiles)
+            assertEquals(listOf(fileStore.wavFile), voiceAnalyzer.toneFiles)
+            assertEquals(listOf(fileStore.wavFile), plpExtractor.extractedFrom)
+            assertEquals(1, viewModel.questionState.value.practice.detectedTone)
+            assertEquals(true, viewModel.questionState.value.practice.isToneCorrect)
+            assertEquals(true, viewModel.questionState.value.practice.hasRecorded)
+            assertEquals(AudioSource.Remote(TONE_SUCCESS), playback.played.last())
+            assertEquals(listOf("training-analysis"), fileStore.deletedIds)
+        }
+
+    @Test
+    fun `tone wrong result plays failed feedback and remains eligible for retry`() =
+        runTest(dispatcher) {
+            repository.stageResult = TrainingStageListResult.Success(TONE_CATALOG)
+            viewModel.loadStages("1001", COURSE)
+            advanceUntilIdle()
+            repository.questionResult = toneQuestion(page = 2)
+            viewModel.openStage("1001", TONE_STAGE)
+            advanceUntilIdle()
+            playback.complete()
+            advanceUntilIdle()
+            voiceAnalyzer.toneResult = VoiceAnalysisResult.Success(VoiceTone(1))
+
+            viewModel.startPracticeRecording()
+            advanceUntilIdle()
+            viewModel.stopPracticeRecording()
+            advanceUntilIdle()
+
+            assertEquals(1, viewModel.questionState.value.practice.detectedTone)
+            assertEquals(false, viewModel.questionState.value.practice.isToneCorrect)
+            assertEquals(AudioSource.Remote(TONE_FAILED), playback.played.last())
+        }
+
+    @Test
+    fun `tone requires a fresh analyzed recording on every page and uploads final artifacts once`() =
+        runTest(dispatcher) {
+            repository.stageResult = TrainingStageListResult.Success(TONE_CATALOG)
+            viewModel.loadStages("1001", COURSE)
+            advanceUntilIdle()
+            repository.questionResult = toneQuestion(page = 1)
+            viewModel.openStage("1001", TONE_STAGE)
+            advanceUntilIdle()
+
+            repeat(4) { index ->
+                val page = index + 1
+                playback.complete()
+                advanceUntilIdle()
+                voiceAnalyzer.toneResult = VoiceAnalysisResult.Success(VoiceTone(page))
+                viewModel.startPracticeRecording()
+                advanceUntilIdle()
+                viewModel.stopPracticeRecording()
+                advanceUntilIdle()
+                if (page < 4) {
+                    repository.questionResult = toneQuestion(page = page + 1)
+                    viewModel.nextQuestion("1001")
+                    advanceUntilIdle()
+                    assertEquals(page + 1, viewModel.questionState.value.requestedPage)
+                    assertEquals(false, viewModel.questionState.value.practice.hasRecorded)
+                }
+            }
+            repository.completionResult = TrainingCompletionResult.Success
+
+            viewModel.completePracticeTraining("1001")
+            viewModel.completePracticeTraining("1001")
+            advanceUntilIdle()
+
+            assertEquals(1, repository.toneCompletionCalls)
+            assertEquals(2, repository.stageCalls)
+            assertEquals(TrainingQuestionUiState(), viewModel.questionState.value)
+            assertEquals(4, plpExtractor.deleted.size)
+        }
+
+    @Test
     fun `new breath one records ten seconds detects voice and replays retained wav locally`() =
         runTest(dispatcher) {
             openNewBreathOneQuestion()
@@ -852,6 +957,28 @@ class TrainingViewModelTest {
             ),
         )
 
+    private fun toneQuestion(page: Int) =
+        TrainingQuestionResult.Success(
+            TrainingQuestion(
+                partId = 7 + page,
+                page = page,
+                totalPages = 4,
+                template = StageTemplate.ToneTraining,
+                content =
+                    TrainingQuestionContent.Guided(
+                        title = "点击录音按钮，按照画面中的拼音提示发音",
+                        instruction = "",
+                        imageUrl = "",
+                        posterUrl = "http://10.10.16.135/tone-$page.png",
+                        animationUrl = "http://10.10.16.135/tone-$page.webm",
+                        exampleAudioUrl = TONE_PROMPT,
+                        successAudioUrl = TONE_SUCCESS,
+                        failedAudioUrl = TONE_FAILED,
+                        guideAudioUrl = TONE_GUIDE,
+                    ),
+            ),
+        )
+
     private fun newBreathOneQuestion() =
         TrainingQuestionResult.Success(
             TrainingQuestion(
@@ -1068,6 +1195,21 @@ class TrainingViewModelTest {
                 turn = "123e4567-e89b-12d3-a456-426614174000",
                 stages = listOf(PITCH_STAGE),
             )
+        val TONE_STAGE =
+            TrainingStage(
+                id = 5,
+                title = "声调训练",
+                learnedTimes = 0,
+                isUnlocked = true,
+                totalParts = 4,
+                template = StageTemplate.ToneTraining,
+                lastCompletedAt = "",
+            )
+        val TONE_CATALOG =
+            TrainingStageCatalog(
+                turn = "123e4567-e89b-12d3-a456-426614174000",
+                stages = listOf(TONE_STAGE),
+            )
         val NEW_BREATH_ONE_STAGE =
             TrainingStage(
                 id = 9001,
@@ -1110,6 +1252,10 @@ class TrainingViewModelTest {
         const val DURATION_GUIDE = "http://10.10.16.135/duration-guide.mp3"
         const val PITCH_PROMPT = "http://10.10.16.135/pitch-prompt.mp3"
         const val PITCH_GUIDE = "http://10.10.16.135/pitch-guide.mp3"
+        const val TONE_PROMPT = "http://10.10.16.135/tone-prompt.mp3"
+        const val TONE_GUIDE = "http://10.10.16.135/tone-guide.mp3"
+        const val TONE_SUCCESS = "http://10.10.16.135/tone-success.mp3"
+        const val TONE_FAILED = "http://10.10.16.135/tone-failed.mp3"
     }
 }
 
@@ -1127,6 +1273,7 @@ private class FakeTrainingRepository : TrainingRepository {
     var pitchCompletionCalls = 0
     var newBreathOneCompletionCalls = 0
     var newBreathTwoCompletionCalls = 0
+    var toneCompletionCalls = 0
 
     override suspend fun getOwnedCourses(
         userId: String,
@@ -1217,6 +1364,19 @@ private class FakeTrainingRepository : TrainingRepository {
         finalQuestion: TrainingQuestion,
     ): TrainingCompletionResult {
         newBreathTwoCompletionCalls += 1
+        return completionResult
+    }
+
+    override suspend fun completeToneTraining(
+        userId: String,
+        course: TrainingCourse,
+        catalog: TrainingStageCatalog,
+        stage: TrainingStage,
+        finalQuestion: TrainingQuestion,
+        rawPcm: AudioFile,
+        plp: PlpFeatureFile,
+    ): TrainingCompletionResult {
+        toneCompletionCalls += 1
         return completionResult
     }
 }
@@ -1333,12 +1493,14 @@ private class FakeTrainingVoiceAnalyzer : VoiceAnalyzer {
     val durationFiles = mutableListOf<AudioFile>()
     val pitchFiles = mutableListOf<AudioFile>()
     val silenceFiles = mutableListOf<AudioFile>()
+    val toneFiles = mutableListOf<AudioFile>()
     var durationResult: VoiceAnalysisResult<VoiceDurationSeconds> =
         VoiceAnalysisResult.Success(VoiceDurationSeconds(1.75))
     var silenceResult: VoiceAnalysisResult<SilenceDetection> =
         VoiceAnalysisResult.Success(SilenceDetection(1, true, 0.1f, 0.2f))
     var pitchResult: VoiceAnalysisResult<VoicePitchHz> =
         VoiceAnalysisResult.Success(VoicePitchHz(236.36))
+    var toneResult: VoiceAnalysisResult<VoiceTone> = VoiceAnalysisResult.Success(VoiceTone(1))
     var waitForever = false
     var silenceWaitForever = false
 
@@ -1362,8 +1524,26 @@ private class FakeTrainingVoiceAnalyzer : VoiceAnalyzer {
     override suspend fun detectStrength(wav: AudioFile): VoiceAnalysisResult<VoiceStrength> =
         VoiceAnalysisResult.Failure(VoiceAnalysisError.NativeFailure)
 
-    override suspend fun detectTone(wav: AudioFile): VoiceAnalysisResult<VoiceTone> =
-        VoiceAnalysisResult.Failure(VoiceAnalysisError.NativeFailure)
+    override suspend fun detectTone(wav: AudioFile): VoiceAnalysisResult<VoiceTone> {
+        toneFiles += wav
+        return toneResult
+    }
+}
+
+private class FakeTrainingPlpExtractor : PlpExtractor {
+    val extractedFrom = mutableListOf<AudioFile>()
+    val deleted = mutableListOf<PlpFeatureFile>()
+    val feature = PlpFeatureFile("tone-feature", "/cache/plp-features/plp-tone-feature.plp", 10)
+
+    override suspend fun extract(wav: AudioFile): PlpExtractionResult {
+        extractedFrom += wav
+        return PlpExtractionResult.Success(feature)
+    }
+
+    override suspend fun delete(file: PlpFeatureFile): Boolean {
+        deleted += file
+        return true
+    }
 }
 
 private class FakeTrainingAudioPlayback : AudioPlayback {

@@ -21,6 +21,9 @@ import com.yuanyin.children.core.audio.AudioSource
 import com.yuanyin.children.core.audio.LeveledAudioCapture
 import com.yuanyin.children.core.audio.PcmAudioFormat
 import com.yuanyin.children.core.audio.WavUploadPreparer
+import com.yuanyin.children.core.audio.analysis.PlpExtractionResult
+import com.yuanyin.children.core.audio.analysis.PlpExtractor
+import com.yuanyin.children.core.audio.analysis.PlpFeatureFile
 import com.yuanyin.children.core.audio.analysis.VoiceAnalysisResult
 import com.yuanyin.children.core.audio.analysis.VoiceAnalyzer
 import com.yuanyin.children.core.network.AppError
@@ -82,6 +85,9 @@ data class TrainingPracticeUiState(
     val pitchHz: Double? = null,
     val pitchFeedbackSeconds: Double? = null,
     val pitchFeedbackSequence: Int = 0,
+    val detectedTone: Int? = null,
+    val isToneCorrect: Boolean? = null,
+    val toneFeedbackSequence: Int = 0,
     val message: TrainingPracticeMessage? = null,
 )
 
@@ -129,6 +135,7 @@ class TrainingViewModel(
     private val audioFileStore: AudioFileStore,
     private val wavPreparer: WavUploadPreparer,
     private val voiceAnalyzer: VoiceAnalyzer,
+    private val plpExtractor: PlpExtractor,
 ) : ViewModel() {
     private val mutableCourseState = MutableStateFlow(TrainingCourseUiState())
     private val mutableStageState = MutableStateFlow(TrainingStageUiState())
@@ -143,6 +150,7 @@ class TrainingViewModel(
     private var processingJob: Job? = null
     private var activeRawFile: AudioFile? = null
     private var activeWavFile: AudioFile? = null
+    private var activePlpFile: PlpFeatureFile? = null
     private var activeRecordingTemplate: StageTemplate? = null
     private val restoredPageByStage = mutableMapOf<Int, Int>()
     private val playbackQueue = ArrayDeque<String>()
@@ -344,7 +352,8 @@ class TrainingViewModel(
         if (
             state.isLoading ||
             state.requestedPage >= stage.totalParts ||
-            (stage.template == StageTemplate.NewBreathTwoTraining && !state.practice.hasRecorded)
+            (stage.template == StageTemplate.NewBreathTwoTraining && !state.practice.hasRecorded) ||
+            (stage.template == StageTemplate.ToneTraining && !state.practice.hasRecorded)
         ) {
             return
         }
@@ -478,6 +487,8 @@ class TrainingViewModel(
                                         durationSeconds = null,
                                         pitchHz = null,
                                         pitchFeedbackSeconds = null,
+                                        detectedTone = null,
+                                        isToneCorrect = null,
                                         message = null,
                                     ),
                             )
@@ -620,6 +631,10 @@ class TrainingViewModel(
             stage.template !in RECORDING_PRACTICE_TEMPLATES ||
             (stage.template in NEW_BREATH_TEMPLATES && !state.practice.hasRecorded) ||
             (stage.template == StageTemplate.PitchControl && !state.practice.hasRecorded) ||
+            (
+                stage.template == StageTemplate.ToneTraining &&
+                    (!state.practice.hasRecorded || activeRawFile == null || activePlpFile == null)
+            ) ||
             question.page != stage.totalParts
         ) {
             return
@@ -643,12 +658,24 @@ class TrainingViewModel(
                                 repository.completeNewBreathOneTraining(userId, course, catalog, stage, question)
                             StageTemplate.NewBreathTwoTraining ->
                                 repository.completeNewBreathTwoTraining(userId, course, catalog, stage, question)
+                            StageTemplate.ToneTraining ->
+                                repository.completeToneTraining(
+                                    userId,
+                                    course,
+                                    catalog,
+                                    stage,
+                                    question,
+                                    requireNotNull(activeRawFile),
+                                    requireNotNull(activePlpFile),
+                                )
                             else -> TrainingCompletionResult.InvalidRequest
                         }
                 ) {
                     TrainingCompletionResult.Success -> {
                         restoredPageByStage.remove(stage.id)
-                        cancelActiveRecording()
+                        discardActiveAudioFiles()
+                        activeRecordingTemplate = null
+                        recentInputLevels.clear()
                         mutableQuestionState.value = TrainingQuestionUiState()
                         loadStages(userId, course, force = true)
                     }
@@ -684,7 +711,8 @@ class TrainingViewModel(
         val state = mutableQuestionState.value
         if (
             state.stage?.template != StageTemplate.DurationTraining &&
-            state.stage?.template != StageTemplate.PitchControl ||
+            state.stage?.template != StageTemplate.PitchControl &&
+            state.stage?.template != StageTemplate.ToneTraining ||
             state.isLoading
         ) {
             return null
@@ -744,6 +772,7 @@ class TrainingViewModel(
                             ),
                     )
             TrainingPlaybackPurpose.PracticeGuide -> Unit
+            TrainingPlaybackPurpose.PracticeFeedback -> Unit
             TrainingPlaybackPurpose.PracticeRecording ->
                 mutableQuestionState.value =
                     mutableQuestionState.value.copy(
@@ -780,6 +809,7 @@ class TrainingViewModel(
                             ),
                     )
             TrainingPlaybackPurpose.PracticeGuide -> Unit
+            TrainingPlaybackPurpose.PracticeFeedback -> Unit
             TrainingPlaybackPurpose.PracticeRecording ->
                 mutableQuestionState.value =
                     mutableQuestionState.value.copy(
@@ -923,6 +953,7 @@ class TrainingViewModel(
                     StageTemplate.BreathTraining -> completeBreathRecording(recording)
                     StageTemplate.DurationTraining -> analyzeDurationRecording(recording)
                     StageTemplate.PitchControl -> analyzePitchRecording(recording)
+                    StageTemplate.ToneTraining -> analyzeToneRecording(recording)
                     StageTemplate.NewBreathOneTraining,
                     StageTemplate.NewBreathTwoTraining,
                     -> analyzeNewBreathRecording(recording)
@@ -1097,6 +1128,82 @@ class TrainingViewModel(
         }
     }
 
+    private suspend fun analyzeToneRecording(recording: AudioRecording) {
+        if (recording.file != activeRawFile) return
+        mutableQuestionState.value =
+            mutableQuestionState.value.copy(
+                practice =
+                    mutableQuestionState.value.practice.copy(
+                        isRecording = false,
+                        inputLevelPercent = 0,
+                        isAnalyzing = true,
+                        message = null,
+                    ),
+            )
+        val wav =
+            when (val prepared = wavPreparer.prepare(recording)) {
+                is AudioFileResult.Failure -> {
+                    updatePracticeFailure(prepared.error.toPracticeMessage())
+                    return
+                }
+                is AudioFileResult.Success -> prepared.file
+            }
+        activeWavFile = wav
+        when (val silence = voiceAnalyzer.detectSilence(wav)) {
+            is VoiceAnalysisResult.Failure -> {
+                updatePracticeFailure(TrainingPracticeMessage.AnalysisFailed)
+                return
+            }
+            is VoiceAnalysisResult.Success ->
+                if (!silence.value.voiceDetected) {
+                    updatePracticeFailure(TrainingPracticeMessage.SilenceDetected)
+                    return
+                }
+        }
+        val detectedTone =
+            when (val result = voiceAnalyzer.detectTone(wav)) {
+                is VoiceAnalysisResult.Failure -> {
+                    updatePracticeFailure(TrainingPracticeMessage.AnalysisFailed)
+                    return
+                }
+                is VoiceAnalysisResult.Success -> result.value.value
+            }
+        val plp =
+            when (val result = plpExtractor.extract(wav)) {
+                is PlpExtractionResult.Failure -> {
+                    updatePracticeFailure(TrainingPracticeMessage.AnalysisFailed)
+                    return
+                }
+                is PlpExtractionResult.Success -> result.file
+            }
+        activePlpFile = plp
+        audioFileStore.delete(wav)
+        activeWavFile = null
+        activeRecordingTemplate = null
+        val state = mutableQuestionState.value
+        val question =
+            state.question ?: run {
+                updatePracticeFailure(TrainingPracticeMessage.AnalysisFailed)
+                return
+            }
+        val isCorrect = detectedTone == question.page
+        mutableQuestionState.value =
+            state.copy(
+                practice =
+                    state.practice.copy(
+                        isAnalyzing = false,
+                        hasRecorded = true,
+                        detectedTone = detectedTone,
+                        isToneCorrect = isCorrect,
+                        toneFeedbackSequence = state.practice.toneFeedbackSequence + 1,
+                        message = null,
+                    ),
+            )
+        val content = question.content as? TrainingQuestionContent.Guided ?: return
+        val feedbackUrl = if (isCorrect) content.successAudioUrl else content.failedAudioUrl
+        if (feedbackUrl.isNotBlank()) playAudio(feedbackUrl, TrainingPlaybackPurpose.PracticeFeedback)
+    }
+
     private suspend fun updatePracticeFailure(message: TrainingPracticeMessage) {
         discardActiveAudioFiles()
         recentInputLevels.clear()
@@ -1113,6 +1220,8 @@ class TrainingViewModel(
                         durationSeconds = null,
                         pitchHz = null,
                         pitchFeedbackSeconds = null,
+                        detectedTone = null,
+                        isToneCorrect = null,
                         message = message,
                     ),
             )
@@ -1121,9 +1230,11 @@ class TrainingViewModel(
     private fun cancelActiveRecording() {
         val rawFile = activeRawFile
         val wavFile = activeWavFile
+        val plpFile = activePlpFile
         val wasRecording = mutableQuestionState.value.practice.isRecording
         activeRawFile = null
         activeWavFile = null
+        activePlpFile = null
         activeRecordingTemplate = null
         recentInputLevels.clear()
         recordingJob?.cancel()
@@ -1133,14 +1244,17 @@ class TrainingViewModel(
                 if (wasRecording) audioCapture.cancel()
                 rawFile?.let { audioFileStore.delete(it) }
                 wavFile?.let { audioFileStore.delete(it) }
+                plpFile?.let { plpExtractor.delete(it) }
             }
     }
 
     private suspend fun discardActiveAudioFiles() {
         activeRawFile?.let { audioFileStore.delete(it) }
         activeWavFile?.let { audioFileStore.delete(it) }
+        activePlpFile?.let { plpExtractor.delete(it) }
         activeRawFile = null
         activeWavFile = null
+        activePlpFile = null
     }
 
     companion object {
@@ -1156,6 +1270,7 @@ class TrainingViewModel(
                 StageTemplate.PitchControl,
                 StageTemplate.NewBreathOneTraining,
                 StageTemplate.NewBreathTwoTraining,
+                StageTemplate.ToneTraining,
             )
         private val NEW_BREATH_TEMPLATES =
             setOf(
@@ -1170,6 +1285,7 @@ class TrainingViewModel(
             audioFileStore: AudioFileStore,
             wavPreparer: WavUploadPreparer,
             voiceAnalyzer: VoiceAnalyzer,
+            plpExtractor: PlpExtractor,
         ): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
@@ -1181,6 +1297,7 @@ class TrainingViewModel(
                         audioFileStore,
                         wavPreparer,
                         voiceAnalyzer,
+                        plpExtractor,
                     ) as T
             }
     }
@@ -1195,6 +1312,7 @@ private enum class TrainingPlaybackPurpose {
     IdentificationFeedback,
     PracticePrompt,
     PracticeGuide,
+    PracticeFeedback,
     PracticeRecording,
 }
 

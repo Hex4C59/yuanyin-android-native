@@ -1,6 +1,10 @@
 package com.yuanyin.children.training.data
 
 import com.yuanyin.children.auth.model.UserMode
+import com.yuanyin.children.core.audio.AudioContainer
+import com.yuanyin.children.core.audio.AudioFile
+import com.yuanyin.children.core.audio.AudioFilePurpose
+import com.yuanyin.children.core.audio.analysis.PlpFeatureFile
 import com.yuanyin.children.core.network.AppError
 import com.yuanyin.children.core.network.NetworkResult
 import com.yuanyin.children.core.network.approvedInternalMediaUrlOrNull
@@ -22,8 +26,15 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.put
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.asRequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.File
 import java.net.URI
 import java.text.Normalizer
 import java.util.Locale
@@ -93,6 +104,16 @@ interface TrainingRepository {
         catalog: TrainingStageCatalog,
         stage: TrainingStage,
         finalQuestion: TrainingQuestion,
+    ): TrainingCompletionResult
+
+    suspend fun completeToneTraining(
+        userId: String,
+        course: TrainingCourse,
+        catalog: TrainingStageCatalog,
+        stage: TrainingStage,
+        finalQuestion: TrainingQuestion,
+        rawPcm: AudioFile,
+        plp: PlpFeatureFile,
     ): TrainingCompletionResult
 }
 
@@ -274,6 +295,71 @@ class DefaultTrainingRepository(
         return completeWithoutVoice(userId, course, catalog, stage, finalQuestion)
     }
 
+    override suspend fun completeToneTraining(
+        userId: String,
+        course: TrainingCourse,
+        catalog: TrainingStageCatalog,
+        stage: TrainingStage,
+        finalQuestion: TrainingQuestion,
+        rawPcm: AudioFile,
+        plp: PlpFeatureFile,
+    ): TrainingCompletionResult {
+        if (
+            stage.template != StageTemplate.ToneTraining ||
+            rawPcm.purpose != AudioFilePurpose.Recording ||
+            rawPcm.container != AudioContainer.RawPcm ||
+            !validCompletionRequest(catalog, stage, finalQuestion)
+        ) {
+            return TrainingCompletionResult.InvalidRequest
+        }
+        val upload =
+            withTimeoutOrNull(TONE_UPLOAD_TIMEOUT_MILLIS) {
+                networkCall {
+                    api.uploadToneFeatures(
+                        userId = userId.toRequestBody(TEXT_MEDIA_TYPE),
+                        courseId = course.id.toString().toRequestBody(TEXT_MEDIA_TYPE),
+                        partId = finalQuestion.partId.toString().toRequestBody(TEXT_MEDIA_TYPE),
+                        turn = catalog.turn.toRequestBody(TEXT_MEDIA_TYPE),
+                        pcm =
+                            MultipartBody.Part.createFormData(
+                                "pcm",
+                                "tone.pcm",
+                                File(rawPcm.absolutePath).asRequestBody(BINARY_MEDIA_TYPE),
+                            ),
+                        plp =
+                            MultipartBody.Part.createFormData(
+                                "plp",
+                                "tone.plp",
+                                File(plp.absolutePath).asRequestBody(BINARY_MEDIA_TYPE),
+                            ),
+                    )
+                }
+            } ?: return TrainingCompletionResult.Failure(AppError.Timeout)
+        val response =
+            when (upload) {
+                is NetworkResult.Failure -> return TrainingCompletionResult.Failure(upload.error)
+                is NetworkResult.Success -> upload.value
+            }
+        if (response.result != "success") return TrainingCompletionResult.InvalidResponse
+        val expectedPrefix =
+            "/lansys/local-media/user-generated/training/$userId/${course.id}/${catalog.turn}/${finalQuestion.partId}/"
+        val pcmUrl =
+            response.pcmUrl?.approvedToneFeatureUrl(expectedPrefix, ".pcm")
+                ?: return TrainingCompletionResult.InvalidResponse
+        val plpUrl =
+            response.plpUrl?.approvedToneFeatureUrl(expectedPrefix, ".plp")
+                ?: return TrainingCompletionResult.InvalidResponse
+        val voiceUrl =
+            json.encodeToString(
+                JsonObject.serializer(),
+                buildJsonObject {
+                    put("pcm_URL", pcmUrl)
+                    put("plp_URL", plpUrl)
+                },
+            )
+        return recordCompletion(userId, course, catalog, finalQuestion, voiceUrl)
+    }
+
     private suspend fun completeWithoutVoice(
         userId: String,
         course: TrainingCourse,
@@ -281,15 +367,30 @@ class DefaultTrainingRepository(
         stage: TrainingStage,
         finalQuestion: TrainingQuestion,
     ): TrainingCompletionResult {
-        if (
-            finalQuestion.template != stage.template ||
-            finalQuestion.page != stage.totalParts ||
-            finalQuestion.totalPages != stage.totalParts ||
-            catalog.stages.none { it.id == stage.id } ||
-            !catalog.turn.isUuid()
-        ) {
+        if (!validCompletionRequest(catalog, stage, finalQuestion)) {
             return TrainingCompletionResult.InvalidRequest
         }
+        return recordCompletion(userId, course, catalog, finalQuestion, "")
+    }
+
+    private fun validCompletionRequest(
+        catalog: TrainingStageCatalog,
+        stage: TrainingStage,
+        finalQuestion: TrainingQuestion,
+    ): Boolean =
+        finalQuestion.template == stage.template &&
+            finalQuestion.page == stage.totalParts &&
+            finalQuestion.totalPages == stage.totalParts &&
+            catalog.stages.any { it.id == stage.id } &&
+            catalog.turn.isUuid()
+
+    private suspend fun recordCompletion(
+        userId: String,
+        course: TrainingCourse,
+        catalog: TrainingStageCatalog,
+        finalQuestion: TrainingQuestion,
+        voiceUrl: String,
+    ): TrainingCompletionResult {
         val result =
             withTimeoutOrNull(timeoutMillis) {
                 networkCall {
@@ -297,7 +398,7 @@ class DefaultTrainingRepository(
                         userId = userId,
                         courseId = course.id,
                         partId = finalQuestion.partId,
-                        voiceUrl = "",
+                        voiceUrl = voiceUrl,
                         turn = catalog.turn,
                         status = AUDITORY_CHOICE_COMPLETE_STATUS,
                     )
@@ -508,7 +609,8 @@ class DefaultTrainingRepository(
                     if (
                         template == StageTemplate.BreathTraining ||
                         template == StageTemplate.DurationTraining ||
-                        template == StageTemplate.PitchControl
+                        template == StageTemplate.PitchControl ||
+                        template == StageTemplate.ToneTraining
                     ) {
                         fallbackAudio
                     } else {
@@ -584,9 +686,23 @@ class DefaultTrainingRepository(
 
     private fun String.isUuid(): Boolean = runCatching { UUID.fromString(this) }.isSuccess
 
+    private fun String.approvedToneFeatureUrl(
+        expectedPrefix: String,
+        extension: String,
+    ): String? {
+        val approved = approvedInternalMediaUrlOrNull() ?: return null
+        val uri = runCatching { URI(approved) }.getOrNull() ?: return null
+        return uri.path.takeIf {
+            it == expectedPrefix + "tone" + extension && uri.query == null && uri.fragment == null
+        }
+    }
+
     private companion object {
         const val DEFAULT_TIMEOUT_MILLIS = 5_000L
+        const val TONE_UPLOAD_TIMEOUT_MILLIS = 15_000L
         const val AUDITORY_CHOICE_COMPLETE_STATUS = 2
+        val BINARY_MEDIA_TYPE = "application/octet-stream".toMediaType()
+        val TEXT_MEDIA_TYPE = "text/plain".toMediaType()
         val AUDITORY_CHOICE_TEMPLATES =
             setOf(
                 StageTemplate.AuditoryDiscrimination,

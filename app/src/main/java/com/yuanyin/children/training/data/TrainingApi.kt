@@ -2,9 +2,13 @@ package com.yuanyin.children.training.data
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import okhttp3.MultipartBody
+import okhttp3.RequestBody
 import retrofit2.http.Field
 import retrofit2.http.FormUrlEncoded
+import retrofit2.http.Multipart
 import retrofit2.http.POST
+import retrofit2.http.Part
 
 interface TrainingApi {
     @FormUrlEncoded
@@ -41,6 +45,17 @@ interface TrainingApi {
         @Field("turn") turn: String,
         @Field("status") status: Int,
     ): TrainingRecordResponse
+
+    @Multipart
+    @POST("training/uploadToneFeatures")
+    suspend fun uploadToneFeatures(
+        @Part("userID") userId: RequestBody,
+        @Part("courseID") courseId: RequestBody,
+        @Part("partID") partId: RequestBody,
+        @Part("turn") turn: RequestBody,
+        @Part pcm: MultipartBody.Part,
+        @Part plp: MultipartBody.Part,
+    ): ToneFeatureUploadResponse
 }
 
 @Serializable
@@ -93,4 +108,12 @@ data class TrainingPartDto(
 data class TrainingRecordResponse(
     val result: String? = null,
     val msg: String? = null,
+)
+
+@Serializable
+data class ToneFeatureUploadResponse(
+    val result: String? = null,
+    val msg: String? = null,
+    @SerialName("pcmURL") val pcmUrl: String? = null,
+    @SerialName("plpURL") val plpUrl: String? = null,
 )

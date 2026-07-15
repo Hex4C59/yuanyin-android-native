@@ -291,13 +291,6 @@ private fun TrainingStageList(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            IconButton(onClick = { onRetry(course) }, enabled = !state.isLoading) {
-                if (state.isLoading) {
-                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                } else {
-                    Icon(Icons.Default.Refresh, contentDescription = "刷新训练阶段")
-                }
-            }
         }
         HorizontalDivider()
         when {

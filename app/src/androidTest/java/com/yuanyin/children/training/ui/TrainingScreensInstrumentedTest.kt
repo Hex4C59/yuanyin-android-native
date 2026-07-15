@@ -94,6 +94,7 @@ class TrainingScreensInstrumentedTest {
         composeRule.onNodeWithText("呼吸训练").assertIsDisplayed()
         composeRule.onNodeWithText("可学习").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("已解锁").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("刷新训练阶段").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("返回训练课程").performClick()
         composeRule.onNodeWithText("我的课程").assertIsDisplayed()
         assertEquals(1, courseClicks)
@@ -134,6 +135,7 @@ class TrainingScreensInstrumentedTest {
         val density = composeRule.activity.resources.displayMetrics.density
         composeRule.onNodeWithText("我的课程").assertDoesNotExist()
         composeRule.onNodeWithTag("training-course-card-${course.id}").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("刷新训练阶段").assertDoesNotExist()
         val root = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
         val stageRow = composeRule.onNodeWithTag("training-stage-row-${stage.id}").fetchSemanticsNode().boundsInRoot
 

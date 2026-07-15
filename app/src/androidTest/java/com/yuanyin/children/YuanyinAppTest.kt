@@ -460,6 +460,22 @@ class YuanyinAppTest {
     }
 
     @Test
+    fun centersAuthenticationTitleWithinTheWindow() {
+        showLoginScreen()
+        assertAuthenticationTitleCentered()
+        captureSystemEvidence("p2-login-title-centered-tablet.png")
+
+        showLoginScreen(
+            LoginUiState(
+                isRestoringSession = false,
+                page = com.yuanyin.children.auth.ui.AuthPage.Registration,
+            ),
+        )
+        composeRule.onNodeWithContentDescription("返回登录").assertIsDisplayed()
+        assertAuthenticationTitleCentered()
+    }
+
+    @Test
     fun exposesAnExplicitRememberPasswordChoice() {
         var remembered: Boolean? = null
         composeRule.activity.setContent {
@@ -1702,6 +1718,17 @@ class YuanyinAppTest {
                 )
             }
         }
+    }
+
+    private fun assertAuthenticationTitleCentered() {
+        composeRule.waitForIdle()
+        val root = composeRule.onRoot(useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val title =
+            composeRule
+                .onNodeWithTag("auth-page-title", useUnmergedTree = true)
+                .fetchSemanticsNode()
+                .boundsInRoot
+        assertEquals(root.center.x, title.center.x, 1f)
     }
 
     private fun showProfileDashboard(

@@ -1,5 +1,7 @@
 package com.yuanyin.children.ui
 
+import android.annotation.SuppressLint
+import android.view.LayoutInflater
 import android.view.ViewGroup
 import android.view.WindowManager
 import androidx.compose.foundation.background
@@ -50,6 +52,7 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
+import com.yuanyin.children.R
 import com.yuanyin.children.core.network.approvedInternalMediaUrlOrNull
 import kotlinx.coroutines.delay
 import okhttp3.OkHttpClient
@@ -204,6 +207,7 @@ fun InternalMediaVideo(
 
 @Composable
 @androidx.annotation.OptIn(UnstableApi::class)
+@SuppressLint("InflateParams")
 private fun InternalMediaPlayerView(
     videoPlayer: ExoPlayer,
     mediaDescription: String,
@@ -215,7 +219,7 @@ private fun InternalMediaPlayerView(
 ) {
     AndroidView(
         factory = { context ->
-            PlayerView(context).apply {
+            (LayoutInflater.from(context).inflate(R.layout.internal_media_player_view, null) as PlayerView).apply {
                 layoutParams =
                     ViewGroup.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,

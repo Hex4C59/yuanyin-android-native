@@ -73,7 +73,7 @@ class InternalMediaVideoInstrumentedTest {
     }
 
     @Test
-    fun sharedPlaybackActionsStayInsideTheBottomControlBar() {
+    fun singleVideoPlaybackActionsStayInsideTheBottomControlBar() {
         composeRule.activity.setContent {
             CompositionLocalProvider(LocalAuthenticatedMediaHttpClient provides OkHttpClient()) {
                 YuanyinTheme {
@@ -101,11 +101,9 @@ class InternalMediaVideoInstrumentedTest {
         val bottomBar = composeRule.activity.findViewById<View>(androidx.media3.ui.R.id.exo_bottom_bar)
         val playbackActions =
             listOf(
-                androidx.media3.ui.R.id.exo_prev,
                 androidx.media3.ui.R.id.exo_rew_with_amount,
                 androidx.media3.ui.R.id.exo_play_pause,
                 androidx.media3.ui.R.id.exo_ffwd_with_amount,
-                androidx.media3.ui.R.id.exo_next,
                 androidx.media3.ui.R.id.exo_settings,
             ).map { viewId -> composeRule.activity.findViewById<View>(viewId) }
 
@@ -126,6 +124,14 @@ class InternalMediaVideoInstrumentedTest {
         assertNull(
             "The shared controller must not recreate center playback controls",
             composeRule.activity.findViewById<View>(androidx.media3.ui.R.id.exo_center_controls),
+        )
+        assertNull(
+            "Single-video playback must not show a previous-item action",
+            composeRule.activity.findViewById<View>(androidx.media3.ui.R.id.exo_prev),
+        )
+        assertNull(
+            "Single-video playback must not show a next-item action",
+            composeRule.activity.findViewById<View>(androidx.media3.ui.R.id.exo_next),
         )
     }
 }

@@ -56,13 +56,6 @@
             android:gravity="center_vertical"
             android:layoutDirection="ltr">
 
-            <ImageButton
-                android:id="@id/exo_prev"
-                style="@style/ExoStyledControls.Button.Center.Previous"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                tools:ignore="ContentDescription" />
-
             <Button
                 android:id="@id/exo_rew_with_amount"
                 style="@style/ExoStyledControls.Button.Center.RewWithAmount"
@@ -83,13 +76,6 @@
                 android:layout_width="44dp"
                 android:layout_height="44dp"
                 android:singleLine="false" />
-
-            <ImageButton
-                android:id="@id/exo_next"
-                style="@style/ExoStyledControls.Button.Center.Next"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                tools:ignore="ContentDescription" />
 
             <ImageButton
                 android:id="@id/exo_settings"

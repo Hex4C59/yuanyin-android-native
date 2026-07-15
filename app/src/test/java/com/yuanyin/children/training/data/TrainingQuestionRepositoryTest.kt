@@ -141,6 +141,18 @@ class TrainingQuestionRepositoryTest {
             assertEquals("", pronounce.guideAudioUrl)
             assertEquals("http://10.10.16.135:5000/lansys/local-media/action.webm", pronounce.animationUrl)
             assertEquals("http://10.10.16.135:5000/lansys/local-media/success.mp3", pronounce.successAudioUrl)
+
+            api.response = response(pronunciation("bá"))
+            val syllable =
+                expect<TrainingQuestionContent.Guided>(
+                    expect<TrainingQuestionResult.Success>(
+                        repository.getQuestion("1001", COURSE, stage(StageTemplate.SyllablePronunciation), 1),
+                    ).question.content,
+                )
+            assertEquals("", syllable.exampleAudioUrl)
+            assertEquals("", syllable.guideAudioUrl)
+            assertEquals("http://10.10.16.135:5000/lansys/local-media/action.webm", syllable.animationUrl)
+            assertEquals("http://10.10.16.135:5000/lansys/local-media/success.mp3", syllable.successAudioUrl)
         }
 
     @Test

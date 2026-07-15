@@ -669,6 +669,14 @@ class TrainingViewModel(
                                 repository.completeNewBreathTwoTraining(userId, course, catalog, stage, question)
                             StageTemplate.PronounceTraining ->
                                 repository.completePronounceTraining(userId, course, catalog, stage, question)
+                            StageTemplate.SyllablePronunciation ->
+                                repository.completeSyllablePronunciationTraining(
+                                    userId,
+                                    course,
+                                    catalog,
+                                    stage,
+                                    question,
+                                )
                             StageTemplate.ToneTraining ->
                                 repository.completeToneTraining(
                                     userId,
@@ -968,6 +976,7 @@ class TrainingViewModel(
                     StageTemplate.NewBreathOneTraining,
                     StageTemplate.NewBreathTwoTraining,
                     StageTemplate.PronounceTraining,
+                    StageTemplate.SyllablePronunciation,
                     -> analyzeLocalPlaybackRecording(recording)
                     else -> updatePracticeFailure(TrainingPracticeMessage.RecordingUnavailable)
                 }
@@ -1308,6 +1317,7 @@ class TrainingViewModel(
                 StageTemplate.NewBreathOneTraining,
                 StageTemplate.NewBreathTwoTraining,
                 StageTemplate.PronounceTraining,
+                StageTemplate.SyllablePronunciation,
                 StageTemplate.ToneTraining,
             )
         private val NEW_BREATH_TEMPLATES =
@@ -1316,11 +1326,14 @@ class TrainingViewModel(
                 StageTemplate.NewBreathTwoTraining,
             )
         private val LOCAL_RECORDING_PLAYBACK_TEMPLATES =
-            NEW_BREATH_TEMPLATES + StageTemplate.PronounceTraining
+            NEW_BREATH_TEMPLATES +
+                StageTemplate.PronounceTraining +
+                StageTemplate.SyllablePronunciation
         private val FRESH_RECORDING_PER_PAGE_TEMPLATES =
             setOf(
                 StageTemplate.NewBreathTwoTraining,
                 StageTemplate.PronounceTraining,
+                StageTemplate.SyllablePronunciation,
                 StageTemplate.ToneTraining,
             )
         private val RECORDING_REQUIRED_TEMPLATES =

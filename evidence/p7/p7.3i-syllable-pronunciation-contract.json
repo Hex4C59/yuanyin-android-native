@@ -1,0 +1,48 @@
+{
+  "date": "2026-07-15",
+  "task": "P7.3i",
+  "widgetEvidence": {
+    "template": "Syllable_pronunciation",
+    "frmSha256": "52DFC6B6B4C03A60E098AECCEAE862B0798239B5B67E709E1A47197E6AAC68C6",
+    "winSha256": "32EF5D1AB87CDAC9C5916E606B99971702090C177A9C4790C250069D1FB3C4F1"
+  },
+  "realMapping": {
+    "courseId": 1,
+    "templateId": 6,
+    "stageId": 6,
+    "parts": [
+      { "partId": 12, "label": "bá", "videoDurationSeconds": 12.808 },
+      { "partId": 13, "label": "bǐ", "videoDurationSeconds": 18.141 },
+      { "partId": 14, "label": "pá", "videoDurationSeconds": 16.087 },
+      { "partId": 15, "label": "pō", "videoDurationSeconds": 16.207 }
+    ]
+  },
+  "mediaContract": {
+    "standardDemonstration": "user-started VP8 WebM guide video with Opus audio",
+    "independentAudioFields": [],
+    "successAndFailedFields": "generic feedback audio; not pronunciation guidance"
+  },
+  "androidBehavior": {
+    "recording": "fresh 16000 Hz mono signed 16-bit PCM per page; maximum 10 seconds",
+    "analysis": "standard WAV conversion and local silence gate",
+    "playback": "optional local WAV replay",
+    "completion": "part 15, empty voiceURL, status 2, one final record, no upload",
+    "cleanup": "re-record, page change, leave, failure and completion remove private recordings"
+  },
+  "verification": {
+    "device": "Huawei MRO-W00, Android 12",
+    "realFlow": "four-page voiced guide video, recording, silence gate, local replay and completion passed",
+    "realBackendRollback": {
+      "trainingRowsAfter": 0,
+      "courseStageRowsAfter": 0
+    },
+    "devicePrivateAudioFilesAfter": 0,
+    "qualityGateTasks": 175,
+    "jvmTestsPerVariant": 204,
+    "screenshot": {
+      "path": "evidence/p7/p7.3i-real-syllable-tablet.png",
+      "sha256": "050E5CC0C470551E320BE303F73C667245A3BF4F81C0168CF013ECDAF9311B1E"
+    }
+  },
+  "remainingGate": "ADR-056 deferred external audio-device scenarios; P7.3i remains IN_PROGRESS"
+}

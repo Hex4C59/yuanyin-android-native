@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -403,16 +404,18 @@ private fun TrainingQuestionScreen(
     val isPitchControl = stage.template == StageTemplate.PitchControl
     val isToneTraining = stage.template == StageTemplate.ToneTraining
     val isPronounceTraining = stage.template == StageTemplate.PronounceTraining
+    val isSyllablePronunciation = stage.template == StageTemplate.SyllablePronunciation
     val isNewBreathOne = stage.template == StageTemplate.NewBreathOneTraining
     val isNewBreathTwo = stage.template == StageTemplate.NewBreathTwoTraining
     val isNewBreath = isNewBreathOne || isNewBreathTwo
-    val isLocalRecordingPlayback = isNewBreath || isPronounceTraining
+    val isLocalRecordingPlayback = isNewBreath || isPronounceTraining || isSyllablePronunciation
     val isRecordingPractice =
         isBreathTraining ||
             isDurationTraining ||
             isPitchControl ||
             isToneTraining ||
             isPronounceTraining ||
+            isSyllablePronunciation ||
             isNewBreath
     val hasPracticePrompt =
         (state.question?.content as? TrainingQuestionContent.Guided)?.exampleAudioUrl?.isNotBlank() == true
@@ -439,6 +442,9 @@ private fun TrainingQuestionScreen(
     }
     if (showHelp && isPronounceTraining) {
         PronounceTrainingHelp(onDismiss = { showHelp = false })
+    }
+    if (showHelp && isSyllablePronunciation) {
+        SyllablePronunciationHelp(onDismiss = { showHelp = false })
     }
     if (showHelp && isNewBreath) {
         NewBreathTrainingHelp(onDismiss = { showHelp = false })
@@ -670,12 +676,14 @@ private fun TrainingQuestionScreen(
                                 state.practice.isRecording && isPitchControl -> "停止音高录音"
                                 state.practice.isRecording && isToneTraining -> "停止声调录音"
                                 state.practice.isRecording && isPronounceTraining -> "停止发音录音"
+                                state.practice.isRecording && isSyllablePronunciation -> "停止音节录音"
                                 state.practice.isRecording -> "停止音长录音"
                                 isBreathTraining -> "开始呼吸录音"
                                 isNewBreath -> "开始呼吸动作录音"
                                 isPitchControl -> "开始音高录音"
                                 isToneTraining -> "开始声调录音"
                                 isPronounceTraining -> "开始发音录音"
+                                isSyllablePronunciation -> "开始音节录音"
                                 else -> "开始音长录音"
                             },
                     )
@@ -711,7 +719,8 @@ private fun TrainingQuestionScreen(
                             (!isNewBreath || state.practice.hasRecorded) &&
                             (!isPitchControl || state.practice.hasRecorded) &&
                             (!isToneTraining || state.practice.hasRecorded) &&
-                            (!isPronounceTraining || state.practice.hasRecorded),
+                            (!isPronounceTraining || state.practice.hasRecorded) &&
+                            (!isSyllablePronunciation || state.practice.hasRecorded),
                 ) {
                     if (state.isCompleting) {
                         CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -726,6 +735,7 @@ private fun TrainingQuestionScreen(
                                     isPitchControl -> "完成音高控制训练"
                                     isToneTraining -> "完成声调训练"
                                     isPronounceTraining -> "完成发音训练"
+                                    isSyllablePronunciation -> "完成音节发音训练"
                                     else -> "完成音长训练"
                                 },
                         )
@@ -742,6 +752,7 @@ private fun TrainingQuestionScreen(
                             (!isPitchControl || state.practice.hasRecorded) &&
                             (!isToneTraining || state.practice.hasRecorded) &&
                             (!isPronounceTraining || state.practice.hasRecorded) &&
+                            (!isSyllablePronunciation || state.practice.hasRecorded) &&
                             state.requestedPage < stage.totalParts,
                 ) {
                     Icon(Icons.Default.SkipNext, contentDescription = "下一题")
@@ -888,13 +899,17 @@ private fun QuestionContent(
             val isPitch = template == StageTemplate.PitchControl
             val isTone = template == StageTemplate.ToneTraining
             val isPronounce = template == StageTemplate.PronounceTraining
+            val isSyllable = template == StageTemplate.SyllablePronunciation
+            val isPronunciationPractice = isPronounce || isSyllable
             LaunchedEffect(practice.isRecording) {
-                if (practice.isRecording && isPronounce) guideVideoStarted = false
+                if (practice.isRecording && isPronunciationPractice) guideVideoStarted = false
             }
             val hasImageGuideAudio = isDuration || isPitch || isTone
             val primaryPrompt =
                 if (isPronounce) {
                     "发音 ${content.title}"
+                } else if (isSyllable) {
+                    "音节 ${content.title}"
                 } else if (hasImageGuideAudio) {
                     content.title
                         .substringBefore("，点击图片播放标准音")
@@ -946,9 +961,10 @@ private fun QuestionContent(
                     }
                 }
                 item {
-                    if (isPronounce) {
-                        PronounceGuideMedia(
+                    if (isPronunciationPractice) {
+                        PronunciationGuideMedia(
                             content = content,
+                            syllable = isSyllable,
                             videoStarted = guideVideoStarted,
                             videoEnabled = !practice.isRecording && !practice.isAnalyzing,
                             onStartVideo = { guideVideoStarted = true },
@@ -1077,6 +1093,7 @@ private fun QuestionContent(
                     template == StageTemplate.PitchControl ||
                     template == StageTemplate.ToneTraining ||
                     template == StageTemplate.PronounceTraining ||
+                    template == StageTemplate.SyllablePronunciation ||
                     template in NEW_BREATH_TEMPLATES
                 ) {
                     item {
@@ -1105,6 +1122,7 @@ private fun QuestionContent(
                                     when {
                                         template in NEW_BREATH_TEMPLATES -> "正在检测有效声音..."
                                         template == StageTemplate.PronounceTraining -> "正在检测有效声音..."
+                                        template == StageTemplate.SyllablePronunciation -> "正在检测有效声音..."
                                         template == StageTemplate.PitchControl -> "正在分析音高..."
                                         template == StageTemplate.ToneTraining -> "正在分析声调..."
                                         else -> "正在分析音长..."
@@ -1132,6 +1150,8 @@ private fun QuestionContent(
                             template == StageTemplate.BreathTraining -> Text("点击麦克风并持续吹气")
                             template in NEW_BREATH_TEMPLATES -> Text("点击麦克风开始录音")
                             template == StageTemplate.PronounceTraining -> Text("观看指导视频后，点击麦克风练习发音")
+                            template == StageTemplate.SyllablePronunciation ->
+                                Text("观看指导视频后，点击麦克风练习音节发音")
                             template == StageTemplate.PitchControl -> Text("点击麦克风并发音 ba")
                             template == StageTemplate.ToneTraining -> Text("点击麦克风，按照图片中的拼音发音")
                             else -> Text("点击麦克风并尽可能持续发音")
@@ -1144,23 +1164,32 @@ private fun QuestionContent(
 }
 
 @Composable
-private fun PronounceGuideMedia(
+private fun PronunciationGuideMedia(
     content: TrainingQuestionContent.Guided,
+    syllable: Boolean,
     videoStarted: Boolean,
     videoEnabled: Boolean,
     onStartVideo: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    BoxWithConstraints(modifier.testTag("pronounce-guide-media")) {
+    val tagPrefix = if (syllable) "syllable" else "pronounce"
+    val videoDescription = if (syllable) "音节指导视频" else "发音指导视频"
+    BoxWithConstraints(modifier.testTag("$tagPrefix-guide-media")) {
         if (maxWidth >= 700.dp) {
             val paneHeight = (maxWidth * 0.4f).coerceIn(240.dp, 360.dp)
             Row(
                 modifier = Modifier.fillMaxWidth().height(paneHeight),
                 horizontalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),
             ) {
-                PronounceImagePane(content, Modifier.weight(1f).fillMaxSize())
-                PronounceVideoPane(
+                if (syllable) {
+                    SyllableTextPane(content, Modifier.weight(1f).fillMaxSize())
+                } else {
+                    PronounceImagePane(content, Modifier.weight(1f).fillMaxSize())
+                }
+                PronunciationVideoPane(
                     content = content,
+                    tagPrefix = tagPrefix,
+                    videoDescription = videoDescription,
                     videoStarted = videoStarted,
                     videoEnabled = videoEnabled,
                     onStartVideo = onStartVideo,
@@ -1172,9 +1201,15 @@ private fun PronounceGuideMedia(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),
             ) {
-                PronounceImagePane(content, Modifier.fillMaxWidth().aspectRatio(4f / 3f))
-                PronounceVideoPane(
+                if (syllable) {
+                    SyllableTextPane(content, Modifier.fillMaxWidth().aspectRatio(4f / 3f))
+                } else {
+                    PronounceImagePane(content, Modifier.fillMaxWidth().aspectRatio(4f / 3f))
+                }
+                PronunciationVideoPane(
                     content = content,
+                    tagPrefix = tagPrefix,
+                    videoDescription = videoDescription,
                     videoStarted = videoStarted,
                     videoEnabled = videoEnabled,
                     onStartVideo = onStartVideo,
@@ -1182,6 +1217,28 @@ private fun PronounceGuideMedia(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun SyllableTextPane(
+    content: TrainingQuestionContent.Guided,
+    modifier: Modifier,
+) {
+    Box(
+        modifier =
+            modifier
+                .clip(RoundedCornerShape(6.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .testTag("syllable-text"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = content.title,
+            style = MaterialTheme.typography.displayLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary,
+        )
     }
 }
 
@@ -1201,18 +1258,20 @@ private fun PronounceImagePane(
 }
 
 @Composable
-private fun PronounceVideoPane(
+private fun PronunciationVideoPane(
     content: TrainingQuestionContent.Guided,
+    tagPrefix: String,
+    videoDescription: String,
     videoStarted: Boolean,
     videoEnabled: Boolean,
     onStartVideo: () -> Unit,
     modifier: Modifier,
 ) {
-    Box(modifier.clip(RoundedCornerShape(6.dp)).testTag("pronounce-video")) {
+    Box(modifier.clip(RoundedCornerShape(6.dp)).testTag("$tagPrefix-video")) {
         if (videoStarted) {
             InternalMediaVideo(
                 videoUrl = content.animationUrl,
-                mediaDescription = "发音指导视频",
+                mediaDescription = videoDescription,
                 modifier = Modifier.fillMaxSize(),
                 muted = false,
                 repeat = false,
@@ -1221,7 +1280,7 @@ private fun PronounceVideoPane(
         } else {
             InternalMediaImage(
                 imageUrl = content.posterUrl.ifBlank { content.imageUrl },
-                contentDescription = "发音指导视频封面",
+                contentDescription = "${videoDescription}封面",
                 modifier = Modifier.fillMaxSize(),
                 contentScale = androidx.compose.ui.layout.ContentScale.Fit,
             )
@@ -1232,7 +1291,7 @@ private fun PronounceVideoPane(
             ) {
                 Icon(
                     Icons.Default.PlayArrow,
-                    contentDescription = "播放发音指导视频",
+                    contentDescription = "播放$videoDescription",
                     modifier = Modifier.size(40.dp),
                     tint = MaterialTheme.colorScheme.primary,
                 )
@@ -1321,6 +1380,22 @@ private fun PronounceTrainingHelp(onDismiss: () -> Unit) {
     )
 }
 
+@Composable
+private fun SyllablePronunciationHelp(onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("帮助") },
+        text = {
+            Text(
+                "根据带声音节指导视频学习画面中的音节，点击视频上的播放按钮可听取标准发音。\n\n" +
+                    "点击麦克风开始录音，可手动停止；未手动停止时，录音将在10秒后自动结束。\n\n" +
+                    "录音结束后会检测有效声音，检测通过后可播放本地录音。每一题都需要重新录制。",
+            )
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("知道了") } },
+    )
+}
+
 private fun Int.chineseToneOrdinal(): String =
     when (this) {
         1 -> "一"
@@ -1353,7 +1428,9 @@ private val NEW_BREATH_TEMPLATES =
     )
 
 private val LOCAL_RECORDING_PLAYBACK_TEMPLATES =
-    NEW_BREATH_TEMPLATES + StageTemplate.PronounceTraining
+    NEW_BREATH_TEMPLATES +
+        StageTemplate.PronounceTraining +
+        StageTemplate.SyllablePronunciation
 
 @Composable
 private fun AuditoryChoiceHelp(

@@ -408,6 +408,43 @@ class TrainingRepositoryTest {
         }
 
     @Test
+    fun `syllable completion sends final part 15 with empty voice and rejects other templates`() =
+        runTest {
+            val api = FakeTrainingApi()
+            val repository = DefaultTrainingRepository(api)
+            val stage = syllableStage()
+            val catalog = TrainingStageCatalog(TURN, listOf(stage))
+
+            assertEquals(
+                TrainingCompletionResult.InvalidRequest,
+                repository.completeSyllablePronunciationTraining(
+                    "1001",
+                    course(),
+                    catalog,
+                    pronounceStage(),
+                    syllableQuestion(),
+                ),
+            )
+            assertEquals(0, api.recordCalls)
+
+            assertEquals(
+                TrainingCompletionResult.Success,
+                repository.completeSyllablePronunciationTraining(
+                    "1001",
+                    course(),
+                    catalog,
+                    stage,
+                    syllableQuestion(),
+                ),
+            )
+            assertEquals(1, api.recordCalls)
+            assertEquals(15, api.recordPartId)
+            assertEquals("", api.recordVoiceUrl)
+            assertEquals(TURN, api.recordTurn)
+            assertEquals(2, api.recordStatus)
+        }
+
+    @Test
     fun `tone completion uploads pcm and plp pair before recording approved urls`() =
         runTest {
             val api = FakeTrainingApi()
@@ -772,6 +809,36 @@ class TrainingRepositoryTest {
                     imageUrl = "http://10.10.16.135/ba4.png",
                     posterUrl = "http://10.10.16.135/preview.png",
                     animationUrl = "http://10.10.16.135/ba4.webm",
+                    exampleAudioUrl = "",
+                    successAudioUrl = "http://10.10.16.135/success.mp3",
+                    failedAudioUrl = "http://10.10.16.135/failed.mp3",
+                ),
+        )
+
+    private fun syllableStage() =
+        TrainingStage(
+            id = 6,
+            title = "音节发音训练",
+            learnedTimes = 0,
+            isUnlocked = true,
+            totalParts = 4,
+            template = StageTemplate.SyllablePronunciation,
+            lastCompletedAt = "",
+        )
+
+    private fun syllableQuestion() =
+        TrainingQuestion(
+            partId = 15,
+            page = 4,
+            totalPages = 4,
+            template = StageTemplate.SyllablePronunciation,
+            content =
+                TrainingQuestionContent.Guided(
+                    title = "pō",
+                    instruction = "坡：双唇闭合后送气发音。",
+                    imageUrl = "http://10.10.16.135/po.png",
+                    posterUrl = "http://10.10.16.135/preview.png",
+                    animationUrl = "http://10.10.16.135/po.webm",
                     exampleAudioUrl = "",
                     successAudioUrl = "http://10.10.16.135/success.mp3",
                     failedAudioUrl = "http://10.10.16.135/failed.mp3",

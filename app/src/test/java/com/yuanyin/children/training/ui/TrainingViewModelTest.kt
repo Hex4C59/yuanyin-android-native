@@ -949,6 +949,59 @@ class TrainingViewModelTest {
             assertEquals(4, voiceAnalyzer.silenceFiles.size)
         }
 
+    @Test
+    fun `syllable records ten seconds detects voice replays locally and requires a fresh recording per page`() =
+        runTest(dispatcher) {
+            openSyllableQuestion(page = 1)
+
+            assertEquals(true, viewModel.questionState.value.practice.isPromptCompleted)
+            assertEquals(emptyList<AudioSource>(), playback.played)
+            viewModel.nextQuestion("1001")
+            advanceUntilIdle()
+            assertEquals(1, repository.questionCalls)
+
+            repeat(4) { index ->
+                val page = index + 1
+                if (page == 4) {
+                    viewModel.completePracticeTraining("1001")
+                    advanceUntilIdle()
+                    assertEquals(0, repository.syllableCompletionCalls)
+                }
+                viewModel.startPracticeRecording()
+                advanceUntilIdle()
+                assertEquals(10_000L, capture.lastConfiguration?.maxDurationMillis)
+                viewModel.stopPracticeRecording()
+                advanceUntilIdle()
+
+                assertEquals(true, viewModel.questionState.value.practice.hasRecorded)
+                if (page == 1) {
+                    assertEquals(listOf(fileStore.rawFile), wavPreparer.recordings.map { it.file })
+                    assertEquals(listOf(fileStore.wavFile), voiceAnalyzer.silenceFiles)
+                    viewModel.togglePracticeRecordingPlayback()
+                    advanceUntilIdle()
+                    assertEquals(AudioSource.Local(fileStore.wavFile), playback.played.single())
+                }
+                if (page < 4) {
+                    repository.questionResult = syllableQuestion(page = page + 1)
+                    viewModel.nextQuestion("1001")
+                    advanceUntilIdle()
+                    assertEquals(page + 1, viewModel.questionState.value.requestedPage)
+                    assertEquals(false, viewModel.questionState.value.practice.hasRecorded)
+                }
+            }
+            repository.completionResult = TrainingCompletionResult.Success
+
+            viewModel.completePracticeTraining("1001")
+            viewModel.completePracticeTraining("1001")
+            advanceUntilIdle()
+
+            assertEquals(1, repository.syllableCompletionCalls)
+            assertEquals(2, repository.stageCalls)
+            assertEquals(TrainingQuestionUiState(), viewModel.questionState.value)
+            assertEquals(4, wavPreparer.recordings.size)
+            assertEquals(4, voiceAnalyzer.silenceFiles.size)
+        }
+
     private suspend fun TestScope.openDurationQuestion() {
         repository.stageResult = TrainingStageListResult.Success(DURATION_CATALOG)
         viewModel.loadStages("1001", COURSE)
@@ -984,6 +1037,15 @@ class TrainingViewModelTest {
         advanceUntilIdle()
         repository.questionResult = pronounceQuestion(page)
         viewModel.openStage("1001", PRONOUNCE_STAGE)
+        advanceUntilIdle()
+    }
+
+    private suspend fun TestScope.openSyllableQuestion(page: Int) {
+        repository.stageResult = TrainingStageListResult.Success(SYLLABLE_CATALOG)
+        viewModel.loadStages("1001", COURSE)
+        advanceUntilIdle()
+        repository.questionResult = syllableQuestion(page)
+        viewModel.openStage("1001", SYLLABLE_STAGE)
         advanceUntilIdle()
     }
 
@@ -1109,6 +1171,27 @@ class TrainingViewModelTest {
                         imageUrl = "http://10.10.16.135/pronounce-$page.png",
                         posterUrl = "http://10.10.16.135/preview.png",
                         animationUrl = "http://10.10.16.135/pronounce-$page.webm",
+                        exampleAudioUrl = "",
+                        successAudioUrl = "http://10.10.16.135/success.mp3",
+                        failedAudioUrl = "http://10.10.16.135/failed.mp3",
+                    ),
+            ),
+        )
+
+    private fun syllableQuestion(page: Int) =
+        TrainingQuestionResult.Success(
+            TrainingQuestion(
+                partId = 11 + page,
+                page = page,
+                totalPages = 4,
+                template = StageTemplate.SyllablePronunciation,
+                content =
+                    TrainingQuestionContent.Guided(
+                        title = if (page == 1) "bá" else "pō",
+                        instruction = "拔：先紧闭双唇，使小团气流突破双唇阻碍。",
+                        imageUrl = "http://10.10.16.135/syllable-$page.png",
+                        posterUrl = "http://10.10.16.135/preview.png",
+                        animationUrl = "http://10.10.16.135/syllable-$page.webm",
                         exampleAudioUrl = "",
                         successAudioUrl = "http://10.10.16.135/success.mp3",
                         failedAudioUrl = "http://10.10.16.135/failed.mp3",
@@ -1350,6 +1433,21 @@ class TrainingViewModelTest {
                 turn = "123e4567-e89b-12d3-a456-426614174000",
                 stages = listOf(PRONOUNCE_STAGE),
             )
+        val SYLLABLE_STAGE =
+            TrainingStage(
+                id = 6,
+                title = "音节发音训练",
+                learnedTimes = 0,
+                isUnlocked = true,
+                totalParts = 4,
+                template = StageTemplate.SyllablePronunciation,
+                lastCompletedAt = "",
+            )
+        val SYLLABLE_CATALOG =
+            TrainingStageCatalog(
+                turn = "123e4567-e89b-12d3-a456-426614174000",
+                stages = listOf(SYLLABLE_STAGE),
+            )
         const val PROMPT_AUDIO = "http://10.10.16.135/prompt.mp3"
         const val WRONG_OPTION_AUDIO = "http://10.10.16.135/po.mp3"
         const val CORRECT_OPTION_AUDIO = "http://10.10.16.135/pa.mp3"
@@ -1384,6 +1482,7 @@ private class FakeTrainingRepository : TrainingRepository {
     var newBreathOneCompletionCalls = 0
     var newBreathTwoCompletionCalls = 0
     var pronounceCompletionCalls = 0
+    var syllableCompletionCalls = 0
     var toneCompletionCalls = 0
 
     override suspend fun getOwnedCourses(
@@ -1486,6 +1585,17 @@ private class FakeTrainingRepository : TrainingRepository {
         finalQuestion: TrainingQuestion,
     ): TrainingCompletionResult {
         pronounceCompletionCalls += 1
+        return completionResult
+    }
+
+    override suspend fun completeSyllablePronunciationTraining(
+        userId: String,
+        course: TrainingCourse,
+        catalog: TrainingStageCatalog,
+        stage: TrainingStage,
+        finalQuestion: TrainingQuestion,
+    ): TrainingCompletionResult {
+        syllableCompletionCalls += 1
         return completionResult
     }
 

@@ -169,6 +169,10 @@ fun YuanyinApp(
                         historyViewModel = historyViewModel,
                         rehabViewModel = rehabViewModel,
                         settingsViewModel = settingsViewModel,
+                        onUserModeChange = loginViewModel::selectUserMode,
+                        isSelectingUserMode = loginUiState.isSelectingUserMode,
+                        userModeSelectionFailed = loginUiState.userModeSelectionFailed,
+                        onDismissUserModeSelectionFailure = loginViewModel::dismissUserModeSelectionFailure,
                         onLogout = loginViewModel::logout,
                         isSigningOut = loginUiState.isSigningOut,
                     )
@@ -209,6 +213,10 @@ private fun AuthenticatedApp(
     historyViewModel: HistoryViewModel,
     rehabViewModel: RehabViewModel,
     settingsViewModel: SettingsViewModel,
+    onUserModeChange: (UserMode) -> Unit,
+    isSelectingUserMode: Boolean,
+    userModeSelectionFailed: Boolean,
+    onDismissUserModeSelectionFailure: () -> Unit,
     onLogout: () -> Unit,
     isSigningOut: Boolean,
     navController: NavHostController = rememberNavController(),
@@ -230,6 +238,16 @@ private fun AuthenticatedApp(
     val evaluationHistoryUiState by historyViewModel.evaluationState.collectAsState()
     val rehabUiState by rehabViewModel.uiState.collectAsState()
     val settingsUiState by settingsViewModel.uiState.collectAsState()
+    var previousUserMode by remember(userId) { mutableStateOf(userMode) }
+
+    LaunchedEffect(userId, userMode) {
+        if (previousUserMode != userMode) {
+            trainingViewModel.clearSelectedCourse()
+            trainingViewModel.loadCourses(userId, userMode, force = true)
+            courseViewModel.loadCourses(userId, userMode, force = true)
+            previousUserMode = userMode
+        }
+    }
 
     LaunchedEffect(coursePurchaseUiState.completedPurchaseCount) {
         if (coursePurchaseUiState.completedPurchaseCount > 0) {
@@ -312,6 +330,10 @@ private fun AuthenticatedApp(
                 onLearningHistoryClick = { navController.navigate(LearningHistoryRoute) },
                 onEvaluationHistoryClick = { navController.navigate(EvaluationHistoryRoute) },
                 onSettingsClick = { navController.navigate(SettingsRoute) },
+                onUserModeChange = onUserModeChange,
+                isSelectingUserMode = isSelectingUserMode,
+                userModeSelectionFailed = userModeSelectionFailed,
+                onDismissUserModeSelectionFailure = onDismissUserModeSelectionFailure,
                 onLogout = onLogout,
                 isSigningOut = isSigningOut,
             )
@@ -559,6 +581,10 @@ fun YuanyinMainShell(
     onLearningHistoryClick: () -> Unit = {},
     onEvaluationHistoryClick: () -> Unit = {},
     onSettingsClick: () -> Unit = {},
+    onUserModeChange: (UserMode) -> Unit = {},
+    isSelectingUserMode: Boolean = false,
+    userModeSelectionFailed: Boolean = false,
+    onDismissUserModeSelectionFailure: () -> Unit = {},
     onLogout: () -> Unit = {},
     isSigningOut: Boolean = false,
 ) {
@@ -568,6 +594,7 @@ fun YuanyinMainShell(
     var selectedCourseId by rememberSaveable { mutableStateOf<Int?>(null) }
     var selectedNewsId by rememberSaveable { mutableStateOf<Int?>(null) }
     var previousDestination by remember { mutableStateOf(selectedDestination) }
+    var previousShellUserMode by remember { mutableStateOf(userMode) }
     val isTrainingSubpage =
         selectedDestination == TopLevelDestination.Training &&
             (trainingStageState?.course != null || trainingQuestionState?.stage != null)
@@ -586,6 +613,13 @@ fun YuanyinMainShell(
             onRehabLeave()
         }
         previousDestination = selectedDestination
+    }
+
+    LaunchedEffect(userMode) {
+        if (previousShellUserMode != userMode) {
+            selectedCourseId = null
+            previousShellUserMode = userMode
+        }
     }
 
     NavigationSuiteScaffold(
@@ -688,6 +722,10 @@ fun YuanyinMainShell(
             onLearningHistoryClick = onLearningHistoryClick,
             onEvaluationHistoryClick = onEvaluationHistoryClick,
             onSettingsClick = onSettingsClick,
+            onUserModeChange = onUserModeChange,
+            isSelectingUserMode = isSelectingUserMode,
+            userModeSelectionFailed = userModeSelectionFailed,
+            onDismissUserModeSelectionFailure = onDismissUserModeSelectionFailure,
             onLogout = onLogout,
             isSigningOut = isSigningOut,
         )
@@ -766,6 +804,10 @@ private fun DestinationScreen(
     onLearningHistoryClick: () -> Unit,
     onEvaluationHistoryClick: () -> Unit,
     onSettingsClick: () -> Unit,
+    onUserModeChange: (UserMode) -> Unit,
+    isSelectingUserMode: Boolean,
+    userModeSelectionFailed: Boolean,
+    onDismissUserModeSelectionFailure: () -> Unit,
     onLogout: () -> Unit,
     isSigningOut: Boolean,
 ) {
@@ -967,6 +1009,10 @@ private fun DestinationScreen(
                             onLearningHistoryClick = onLearningHistoryClick,
                             onEvaluationHistoryClick = onEvaluationHistoryClick,
                             onSettingsClick = onSettingsClick,
+                            onUserModeChange = onUserModeChange,
+                            isSelectingUserMode = isSelectingUserMode,
+                            userModeSelectionFailed = userModeSelectionFailed,
+                            onDismissUserModeSelectionFailure = onDismissUserModeSelectionFailure,
                             onLogout = onLogout,
                             isSigningOut = isSigningOut,
                         )

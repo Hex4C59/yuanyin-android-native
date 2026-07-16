@@ -38,6 +38,13 @@ interface AuthApi {
         @Path("id") userId: String,
     ): SessionUserResponse
 
+    @FormUrlEncoded
+    @POST("user/{id}")
+    suspend fun updateUserMode(
+        @Path("id") userId: String,
+        @Field("userType") userType: String,
+    ): SimpleResponse
+
     @POST("user/logout")
     suspend fun logout(): SimpleResponse
 }

@@ -10,6 +10,7 @@ import com.yuanyin.children.auth.data.RegistrationCodeResult
 import com.yuanyin.children.auth.data.RegistrationRequest
 import com.yuanyin.children.auth.data.RegistrationResult
 import com.yuanyin.children.auth.data.SessionRestoreResult
+import com.yuanyin.children.auth.data.UserModeSelectionResult
 import com.yuanyin.children.auth.model.UserMode
 import com.yuanyin.children.core.network.AppError
 import kotlinx.coroutines.Dispatchers
@@ -301,6 +302,32 @@ class LoginViewModelTest {
         }
 
     @Test
+    fun switchesTheConfirmedUserModeOnceAndExposesSelectionFailure() =
+        runTest(dispatcher) {
+            repository.restoreResult = SessionRestoreResult.Authenticated("1001", UserMode.Child)
+            repository.setAuthenticatedUser("1001", UserMode.Child)
+            val authenticated =
+                LoginViewModel(repository, InMemoryRememberedCredentialsStorage(), dispatcher)
+            advanceUntilIdle()
+
+            authenticated.selectUserMode(UserMode.Elder)
+            authenticated.selectUserMode(UserMode.Elder)
+            advanceUntilIdle()
+
+            assertEquals(1, repository.modeSelectionCallCount)
+            assertEquals(UserMode.Elder, authenticated.uiState.value.userMode)
+            assertFalse(authenticated.uiState.value.isSelectingUserMode)
+            assertFalse(authenticated.uiState.value.userModeSelectionFailed)
+
+            repository.modeSelectionResult = UserModeSelectionResult.InvalidResponse
+            authenticated.selectUserMode(UserMode.Child)
+            advanceUntilIdle()
+
+            assertEquals(UserMode.Elder, authenticated.uiState.value.userMode)
+            assertTrue(authenticated.uiState.value.userModeSelectionFailed)
+        }
+
+    @Test
     fun logoutAndServerExpiryReturnToLoginWithoutRetainingIdentity() =
         runTest(dispatcher) {
             repository.result = AuthResult.Success("1001", UserMode.Child)
@@ -416,6 +443,8 @@ private class FakeAuthRepository : AuthRepository {
     var registrationCodeCallCount = 0
     var registrationCallCount = 0
     var registrationRequest: RegistrationRequest? = null
+    var modeSelectionResult: UserModeSelectionResult = UserModeSelectionResult.Success
+    var modeSelectionCallCount = 0
 
     override suspend fun signIn(
         phoneNumber: String,
@@ -449,6 +478,15 @@ private class FakeAuthRepository : AuthRepository {
     }
 
     override suspend fun restoreSession(): SessionRestoreResult = restoreResult
+
+    override suspend fun selectUserMode(userMode: UserMode): UserModeSelectionResult {
+        modeSelectionCallCount += 1
+        return modeSelectionResult.also {
+            if (it == UserModeSelectionResult.Success) {
+                mutableAuthenticatedUserMode.value = userMode
+            }
+        }
+    }
 
     override suspend fun logout(): LogoutResult =
         logoutResult.also {

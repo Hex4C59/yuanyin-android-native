@@ -67,6 +67,25 @@ class SessionManager(
             }
         }
 
+    fun updateUserMode(userMode: UserMode): Boolean =
+        synchronized(lock) {
+            val currentSessionId = sessionId
+            val currentUserId = mutableAuthenticatedUserId.value
+            if (currentSessionId.isNullOrBlank() || currentUserId.isNullOrBlank()) {
+                false
+            } else {
+                val persisted =
+                    PersistedSession(
+                        userId = currentUserId,
+                        sessionId = currentSessionId,
+                        userType = userMode.apiValue,
+                    )
+                runCatching { storage.write(persisted) }
+                    .onSuccess { mutableAuthenticatedUserMode.value = userMode }
+                    .isSuccess
+            }
+        }
+
     fun clear() {
         synchronized(lock) {
             clearLocked()

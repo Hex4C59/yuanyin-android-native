@@ -29,6 +29,8 @@ import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -38,9 +40,18 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -78,9 +89,24 @@ fun ProfileHomeScreen(
     onLearningHistoryClick: () -> Unit,
     onEvaluationHistoryClick: () -> Unit,
     onSettingsClick: () -> Unit,
+    onUserModeChange: (UserMode) -> Unit = {},
+    isSelectingUserMode: Boolean = false,
+    userModeSelectionFailed: Boolean = false,
+    onDismissUserModeSelectionFailure: () -> Unit = {},
     onLogout: () -> Unit,
     isSigningOut: Boolean,
 ) {
+    var isModeDialogVisible by remember { mutableStateOf(false) }
+    var requestedMode by remember(userMode, isModeDialogVisible) { mutableStateOf(userMode) }
+    var hasSubmittedMode by remember(isModeDialogVisible) { mutableStateOf(false) }
+
+    LaunchedEffect(userMode, isSelectingUserMode, hasSubmittedMode) {
+        if (hasSubmittedMode && !isSelectingUserMode && requestedMode == userMode) {
+            isModeDialogVisible = false
+            hasSubmittedMode = false
+        }
+    }
+
     when {
         uiState.isLoading || (uiState.profile == null && uiState.message == null) -> ProfileLoadingState(modifier)
         uiState.message != null -> ProfileMessageState(uiState.message, onRetry, modifier)
@@ -92,10 +118,38 @@ fun ProfileHomeScreen(
                 onLearningHistoryClick = onLearningHistoryClick,
                 onEvaluationHistoryClick = onEvaluationHistoryClick,
                 onSettingsClick = onSettingsClick,
+                onUserModeClick = {
+                    onDismissUserModeSelectionFailure()
+                    isModeDialogVisible = true
+                },
                 onLogout = onLogout,
                 isSigningOut = isSigningOut,
                 modifier = modifier,
             )
+    }
+
+    if (isModeDialogVisible) {
+        UserModeSelectionDialog(
+            currentMode = userMode,
+            requestedMode = requestedMode,
+            isSaving = isSelectingUserMode,
+            hasFailed = userModeSelectionFailed,
+            onModeSelected = {
+                requestedMode = it
+                hasSubmittedMode = false
+                onDismissUserModeSelectionFailure()
+            },
+            onConfirm = {
+                hasSubmittedMode = true
+                onUserModeChange(requestedMode)
+            },
+            onDismiss = {
+                if (!isSelectingUserMode) {
+                    isModeDialogVisible = false
+                    onDismissUserModeSelectionFailure()
+                }
+            },
+        )
     }
 }
 
@@ -107,6 +161,7 @@ private fun ProfileHomeContent(
     onLearningHistoryClick: () -> Unit,
     onEvaluationHistoryClick: () -> Unit,
     onSettingsClick: () -> Unit,
+    onUserModeClick: () -> Unit,
     onLogout: () -> Unit,
     isSigningOut: Boolean,
     modifier: Modifier,
@@ -128,6 +183,7 @@ private fun ProfileHomeContent(
                             userMode = userMode,
                             expanded = true,
                             onClick = onProfileClick,
+                            onUserModeClick = onUserModeClick,
                             modifier = Modifier.fillMaxWidth().weight(1f),
                             fillsHeight = true,
                         )
@@ -160,6 +216,7 @@ private fun ProfileHomeContent(
                                 userMode = userMode,
                                 expanded = true,
                                 onClick = onProfileClick,
+                                onUserModeClick = onUserModeClick,
                             )
                             Spacer(Modifier.height(20.dp))
                             ProfileLogoutButton(
@@ -190,6 +247,7 @@ private fun ProfileHomeContent(
                         userMode = userMode,
                         expanded = false,
                         onClick = onProfileClick,
+                        onUserModeClick = onUserModeClick,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(20.dp))
@@ -225,6 +283,7 @@ private fun ProfileHomeContent(
                     userMode = userMode,
                     expanded = false,
                     onClick = onProfileClick,
+                    onUserModeClick = onUserModeClick,
                     modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth(),
                 )
                 Spacer(Modifier.height(16.dp))
@@ -253,6 +312,7 @@ private fun ProfileSummaryCard(
     userMode: UserMode,
     expanded: Boolean,
     onClick: () -> Unit,
+    onUserModeClick: () -> Unit,
     modifier: Modifier = Modifier,
     fillsHeight: Boolean = false,
 ) {
@@ -291,7 +351,11 @@ private fun ProfileSummaryCard(
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
                 )
-                ProfileModeLabel(userMode, Modifier.padding(top = 10.dp))
+                ProfileModeLabel(
+                    userMode = userMode,
+                    onClick = onUserModeClick,
+                    modifier = Modifier.padding(top = 10.dp),
+                )
                 if (summary.isNotBlank()) {
                     Text(
                         text = summary,
@@ -329,7 +393,11 @@ private fun ProfileSummaryCard(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    ProfileModeLabel(userMode, Modifier.padding(top = 6.dp))
+                    ProfileModeLabel(
+                        userMode = userMode,
+                        onClick = onUserModeClick,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
                     if (summary.isNotBlank()) {
                         Text(
                             text = summary,
@@ -354,20 +422,82 @@ private fun ProfileSummaryCard(
 @Composable
 private fun ProfileModeLabel(
     userMode: UserMode,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(
+        onClick = onClick,
         modifier = modifier,
         shape = RoundedCornerShape(4.dp),
         color = Color.White.copy(alpha = 0.18f),
         contentColor = Color.White,
     ) {
-        Text(
-            text = userMode.modeLabel,
+        Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-            style = MaterialTheme.typography.labelLarge,
-        )
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(text = userMode.modeLabel, style = MaterialTheme.typography.labelLarge)
+            Icon(
+                imageVector = Icons.Outlined.SwapHoriz,
+                contentDescription = "切换使用模式",
+                modifier = Modifier.padding(start = 6.dp).size(18.dp),
+            )
+        }
     }
+}
+
+@Composable
+private fun UserModeSelectionDialog(
+    currentMode: UserMode,
+    requestedMode: UserMode,
+    isSaving: Boolean,
+    hasFailed: Boolean,
+    onModeSelected: (UserMode) -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("切换使用模式") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text("切换后，课程和训练内容会按所选模式刷新。")
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    UserMode.entries.forEachIndexed { index, mode ->
+                        SegmentedButton(
+                            selected = requestedMode == mode,
+                            onClick = { onModeSelected(mode) },
+                            enabled = !isSaving,
+                            shape = SegmentedButtonDefaults.itemShape(index, UserMode.entries.size),
+                            label = { Text(mode.modeLabel) },
+                        )
+                    }
+                }
+                if (hasFailed) {
+                    Text(
+                        text = "模式切换未生效，请稍后重试。",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm,
+                enabled = !isSaving && requestedMode != currentMode,
+            ) {
+                if (isSaving) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                } else {
+                    Text("确认切换")
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !isSaving) { Text("取消") }
+        },
+    )
 }
 
 @Composable

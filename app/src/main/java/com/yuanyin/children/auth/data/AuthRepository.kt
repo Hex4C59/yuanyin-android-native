@@ -28,6 +28,8 @@ interface AuthRepository {
 
     suspend fun restoreSession(): SessionRestoreResult
 
+    suspend fun selectUserMode(userMode: UserMode): UserModeSelectionResult
+
     suspend fun logout(): LogoutResult
 }
 
@@ -115,6 +117,18 @@ sealed interface LogoutResult {
     data class Failure(
         val error: AppError,
     ) : LogoutResult
+}
+
+sealed interface UserModeSelectionResult {
+    data object Success : UserModeSelectionResult
+
+    data object InvalidResponse : UserModeSelectionResult
+
+    data object PersistenceFailure : UserModeSelectionResult
+
+    data class Failure(
+        val error: AppError,
+    ) : UserModeSelectionResult
 }
 
 class DefaultAuthRepository(
@@ -226,16 +240,16 @@ class DefaultAuthRepository(
                     result.value.userId
                         ?.jsonPrimitive
                         ?.contentOrNull
-                val userMode = UserMode.fromApiValue(result.value.userType)
+                val backendUserMode = UserMode.fromApiValue(result.value.userType)
                 if (
                     responseUserId == userId &&
-                    userMode != null &&
+                    backendUserMode != null &&
                     sessionManager.markAuthenticated(
                         userId = userId,
-                        userMode = userMode,
+                        userMode = backendUserMode,
                     )
                 ) {
-                    SessionRestoreResult.Authenticated(userId, userMode)
+                    SessionRestoreResult.Authenticated(userId, backendUserMode)
                 } else {
                     sessionManager.clear()
                     SessionRestoreResult.SignedOut
@@ -250,6 +264,46 @@ class DefaultAuthRepository(
                     SessionRestoreResult.Unavailable(error)
                 }
             }
+        }
+    }
+
+    override suspend fun selectUserMode(userMode: UserMode): UserModeSelectionResult {
+        val userId = authenticatedUserId.value ?: return UserModeSelectionResult.PersistenceFailure
+        val updateResult =
+            withTimeoutOrNull(signInTimeoutMillis) {
+                networkCall { authApi.updateUserMode(userId, userMode.apiValue) }
+            } ?: return UserModeSelectionResult.Failure(AppError.Timeout)
+        when (updateResult) {
+            is NetworkResult.Failure -> return UserModeSelectionResult.Failure(updateResult.error)
+            is NetworkResult.Success ->
+                if (updateResult.value.msg != "ok") {
+                    return UserModeSelectionResult.InvalidResponse
+                }
+        }
+
+        val verificationResult =
+            withTimeoutOrNull(signInTimeoutMillis) {
+                networkCall { authApi.getUser(userId) }
+            } ?: return UserModeSelectionResult.Failure(AppError.Timeout)
+        when (verificationResult) {
+            is NetworkResult.Failure -> return UserModeSelectionResult.Failure(verificationResult.error)
+            is NetworkResult.Success -> {
+                val verifiedUserId =
+                    verificationResult.value.userId
+                        ?.jsonPrimitive
+                        ?.contentOrNull
+                val verifiedUserMode = UserMode.fromApiValue(verificationResult.value.userType)
+                if (verifiedUserId != userId || verifiedUserMode != userMode) {
+                    return UserModeSelectionResult.InvalidResponse
+                }
+            }
+        }
+
+        return if (sessionManager.updateUserMode(userMode)) {
+            UserModeSelectionResult.Success
+        } else {
+            sessionManager.clear()
+            UserModeSelectionResult.PersistenceFailure
         }
     }
 

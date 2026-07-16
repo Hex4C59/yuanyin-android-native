@@ -241,6 +241,61 @@ class AuthRepositoryTest {
         }
 
     @Test
+    fun restoresTheBackendModeWhenThePersistedModeIsStale() =
+        runTest {
+            val storage = FakeSessionStorage(PersistedSession("1001", "session-value", "elder"))
+            val manager = SessionManager(BASE_URL, storage)
+            val api = FakeAuthApi(SignInResponse())
+            api.userResponse = SessionUserResponse(JsonPrimitive(1001), userType = "child")
+            val repository = DefaultAuthRepository(api, manager)
+
+            assertEquals(
+                SessionRestoreResult.Authenticated("1001", UserMode.Child),
+                repository.restoreSession(),
+            )
+            assertEquals(PersistedSession("1001", "session-value", "child"), storage.session)
+        }
+
+    @Test
+    fun persistsAUserModeOnlyAfterTheBackendConfirmsTheChange() =
+        runTest {
+            val storage = FakeSessionStorage(PersistedSession("1001", "session-value", "child"))
+            val manager = SessionManager(BASE_URL, storage)
+            val api = FakeAuthApi(SignInResponse())
+            api.userResponse = SessionUserResponse(JsonPrimitive(1001), userType = "elder")
+            val repository = DefaultAuthRepository(api, manager)
+
+            assertEquals(UserModeSelectionResult.Success, repository.selectUserMode(UserMode.Elder))
+
+            assertEquals(UserMode.Elder, manager.authenticatedUserMode.value)
+            assertEquals(PersistedSession("1001", "session-value", "elder"), storage.session)
+            assertEquals(1, api.userModeUpdateCallCount)
+            assertEquals("1001", api.userModeUpdateUserId)
+            assertEquals("elder", api.updatedUserType)
+            assertEquals(1, api.getUserCallCount)
+        }
+
+    @Test
+    fun keepsTheCurrentModeWhenTheBackendDoesNotApplyTheChange() =
+        runTest {
+            val storage = FakeSessionStorage(PersistedSession("1001", "session-value", "child"))
+            val manager = SessionManager(BASE_URL, storage)
+            val api = FakeAuthApi(SignInResponse())
+            api.userResponse = SessionUserResponse(JsonPrimitive(1001), userType = "child")
+            val repository = DefaultAuthRepository(api, manager)
+
+            assertEquals(
+                UserModeSelectionResult.InvalidResponse,
+                repository.selectUserMode(UserMode.Elder),
+            )
+
+            assertEquals(UserMode.Child, manager.authenticatedUserMode.value)
+            assertEquals(PersistedSession("1001", "session-value", "child"), storage.session)
+            assertEquals(1, api.userModeUpdateCallCount)
+            assertEquals(1, api.getUserCallCount)
+        }
+
+    @Test
     fun keepsSessionOnTemporaryRestoreFailureButClearsItOnUnauthorized() =
         runTest {
             val storage = FakeSessionStorage(PersistedSession("1001", "session-value"))
@@ -307,6 +362,12 @@ private class FakeAuthApi(
     var signInCallCount = 0
     var userResponse = SessionUserResponse()
     var userFailure: Exception? = null
+    var getUserCallCount = 0
+    var userModeUpdateResponse = SimpleResponse("ok")
+    var userModeUpdateFailure: Exception? = null
+    var userModeUpdateCallCount = 0
+    var userModeUpdateUserId: String? = null
+    var updatedUserType: String? = null
     var logoutResponse = SimpleResponse("ok")
     var logoutFailure: Exception? = null
     var onSuccessfulSignIn: (() -> Unit)? = null
@@ -344,8 +405,20 @@ private class FakeAuthApi(
     }
 
     override suspend fun getUser(userId: String): SessionUserResponse {
+        getUserCallCount += 1
         userFailure?.let { throw it }
         return userResponse
+    }
+
+    override suspend fun updateUserMode(
+        userId: String,
+        userType: String,
+    ): SimpleResponse {
+        userModeUpdateCallCount += 1
+        userModeUpdateUserId = userId
+        updatedUserType = userType
+        userModeUpdateFailure?.let { throw it }
+        return userModeUpdateResponse
     }
 
     override suspend fun logout(): SimpleResponse {

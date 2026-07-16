@@ -37,6 +37,31 @@ class SessionManagerTest {
     }
 
     @Test
+    fun persistsAVerifiedUserModeWithoutChangingTheAuthenticatedIdentity() {
+        val storage = RecordingSessionStorage(PersistedSession("1001", "session-value", "child"))
+        val manager = SessionManager(baseUrl, storage)
+
+        assertTrue(manager.updateUserMode(UserMode.Elder))
+
+        assertEquals(PersistedSession("1001", "session-value", "elder"), storage.session)
+        assertEquals("1001", manager.authenticatedUserId.value)
+        assertEquals(UserMode.Elder, manager.authenticatedUserMode.value)
+        assertEquals(UserMode.Elder, SessionManager(baseUrl, storage).authenticatedUserMode.value)
+    }
+
+    @Test
+    fun keepsThePreviousModeWhenEncryptedSessionPersistenceFails() {
+        val storage = RecordingSessionStorage(PersistedSession("1001", "session-value", "child"))
+        val manager = SessionManager(baseUrl, storage)
+        storage.failWrites = true
+
+        assertFalse(manager.updateUserMode(UserMode.Elder))
+
+        assertEquals(PersistedSession("1001", "session-value", "child"), storage.session)
+        assertEquals(UserMode.Child, manager.authenticatedUserMode.value)
+    }
+
+    @Test
     fun rejectsCookiesAndRequestsOutsideFrozenBackendScope() {
         val storage = RecordingSessionStorage()
         val manager = SessionManager(baseUrl, storage)
@@ -121,10 +146,12 @@ private class RecordingSessionStorage(
 ) : SessionStorage {
     @Volatile
     var session: PersistedSession? = initial
+    var failWrites: Boolean = false
 
     override fun read(): PersistedSession? = session
 
     override fun write(session: PersistedSession) {
+        if (failWrites) error("encrypted session write failed")
         this.session = session
     }
 

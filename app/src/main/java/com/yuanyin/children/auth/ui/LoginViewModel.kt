@@ -13,6 +13,7 @@ import com.yuanyin.children.auth.data.RegistrationCodeResult
 import com.yuanyin.children.auth.data.RegistrationRequest
 import com.yuanyin.children.auth.data.RegistrationResult
 import com.yuanyin.children.auth.data.SessionRestoreResult
+import com.yuanyin.children.auth.data.UserModeSelectionResult
 import com.yuanyin.children.auth.model.UserMode
 import com.yuanyin.children.core.network.AppError
 import kotlinx.coroutines.CoroutineDispatcher
@@ -35,6 +36,8 @@ data class LoginUiState(
     val isAuthenticated: Boolean = false,
     val userId: String? = null,
     val userMode: UserMode? = null,
+    val isSelectingUserMode: Boolean = false,
+    val userModeSelectionFailed: Boolean = false,
     val message: LoginMessage? = null,
     val page: AuthPage = AuthPage.SignIn,
     val registration: RegistrationUiState = RegistrationUiState(),
@@ -140,6 +143,14 @@ class LoginViewModel(
                 val state = mutableUiState.value
                 if (!state.isRestoringSession && state.isAuthenticated && userId == null) {
                     mutableUiState.value = signedOutState(LoginMessage.SessionExpired)
+                }
+            }
+        }
+        viewModelScope.launch {
+            authRepository.authenticatedUserMode.collect { userMode ->
+                val state = mutableUiState.value
+                if (!state.isRestoringSession && state.isAuthenticated && userMode != null) {
+                    mutableUiState.update { it.copy(userMode = userMode) }
                 }
             }
         }
@@ -347,6 +358,50 @@ class LoginViewModel(
                     if (result is LogoutResult.Failure) LoginMessage.LogoutNotConfirmed else null,
                 )
         }
+    }
+
+    fun selectUserMode(userMode: UserMode) {
+        val state = mutableUiState.value
+        if (
+            !state.isAuthenticated ||
+            state.userId == null ||
+            state.userMode == userMode ||
+            state.isSelectingUserMode
+        ) {
+            return
+        }
+        mutableUiState.update {
+            it.copy(isSelectingUserMode = true, userModeSelectionFailed = false)
+        }
+        viewModelScope.launch(ioDispatcher) {
+            val result = authRepository.selectUserMode(userMode)
+            mutableUiState.update {
+                when (result) {
+                    UserModeSelectionResult.Success ->
+                        it.copy(
+                            userMode = userMode,
+                            isSelectingUserMode = false,
+                            userModeSelectionFailed = false,
+                        )
+                    UserModeSelectionResult.PersistenceFailure ->
+                        it.copy(
+                            isSelectingUserMode = false,
+                            userModeSelectionFailed = true,
+                        )
+                    UserModeSelectionResult.InvalidResponse,
+                    is UserModeSelectionResult.Failure,
+                    ->
+                        it.copy(
+                            isSelectingUserMode = false,
+                            userModeSelectionFailed = true,
+                        )
+                }
+            }
+        }
+    }
+
+    fun dismissUserModeSelectionFailure() {
+        mutableUiState.update { it.copy(userModeSelectionFailed = false) }
     }
 
     private fun finishWith(message: LoginMessage) {

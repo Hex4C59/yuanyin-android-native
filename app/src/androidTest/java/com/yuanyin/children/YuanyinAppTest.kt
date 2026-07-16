@@ -452,6 +452,34 @@ class YuanyinAppTest {
     }
 
     @Test
+    fun changesTheClientModeFromTheProfileSummaryAfterConfirmation() {
+        var selectedMode: UserMode? = null
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                ProfileHomeScreen(
+                    uiState = ProfileUiState(userId = "1001", profile = sampleProfile()),
+                    userMode = UserMode.Child,
+                    onRetry = {},
+                    onProfileClick = {},
+                    onLearningHistoryClick = {},
+                    onEvaluationHistoryClick = {},
+                    onSettingsClick = {},
+                    onUserModeChange = { selectedMode = it },
+                    onLogout = {},
+                    isSigningOut = false,
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("儿童模式").performClick()
+        composeRule.onNodeWithText("切换使用模式").assertIsDisplayed()
+        composeRule.onNodeWithText("老人模式").performClick()
+        composeRule.onNodeWithText("确认切换").performClick()
+
+        assertEquals(UserMode.Elder, selectedMode)
+    }
+
+    @Test
     fun showsPasswordLoginAndTheRestoredRegistrationEntry() {
         showLoginScreen()
 

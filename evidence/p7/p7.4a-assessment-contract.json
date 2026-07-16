@@ -1,6 +1,6 @@
 {
   "date": "2026-07-16",
-  "task": "P7.4a",
+  "task": "P7.4a/P7.4a1",
   "source": "public HTTPS backend with ignored synthetic child and elder accounts",
   "endpoints": {
     "templates": "/lansys/evaluation/getEvaluations",
@@ -15,11 +15,20 @@
     "cognitiveQuestionCounts": [22, 22, 27]
   },
   "uiHierarchy": {
-    "childRootEntries": 1,
-    "childCollectionStages": 6,
-    "childDuplicatesStagesAtRoot": false,
+    "childRootEntries": 7,
+    "childCollectionVisible": false,
+    "childDirectEvaluationEntries": 6,
+    "childResultEntries": 1,
+    "childSectionHeadingsVisible": false,
+    "childResultContentAvailable": false,
     "elderUsesDirectSpeechEntries": true,
     "detailHidesTopLevelNavigation": true
+  },
+  "childCollectionContract": {
+    "executionStages": 5,
+    "resultStages": 1,
+    "includesClarityEvaluation": false,
+    "includesFluencyEvaluation": false
   },
   "cognitiveCorpus": {
     "totalQuestions": 71,

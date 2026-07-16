@@ -211,7 +211,16 @@ class YuanyinAppTest {
     }
 
     @Test
-    fun childSystemEvaluationShowsCollectionWithoutDuplicatingItsStages() {
+    fun childSystemEvaluationShowsSixDirectEvaluationsAndResultWithoutCollection() {
+        val directEvaluationNames =
+            listOf(
+                "声强评估",
+                "持续音长评估",
+                "音高控制评估",
+                "嗓音质量评估",
+                "发音清晰度评估",
+                "流利度评估",
+            )
         composeRule.activity.setContent {
             YuanyinTheme {
                 YuanyinMainShell(
@@ -230,13 +239,15 @@ class YuanyinAppTest {
                                         false,
                                         isCollection = true,
                                     ),
-                                    EvaluationTemplate(
-                                        9501,
-                                        "声强评估",
-                                        "https://emotionannotation.siat.ac.cn/lansys/local-media/sound.png",
-                                        false,
-                                    ),
-                                ),
+                                ) +
+                                    directEvaluationNames.mapIndexed { index, name ->
+                                        EvaluationTemplate(
+                                            9501 + index,
+                                            name,
+                                            "https://emotionannotation.siat.ac.cn/lansys/local-media/sound.png",
+                                            false,
+                                        )
+                                    },
                         ),
                     evaluationStageState = EvaluationStageUiState(),
                     cognitiveState = CognitiveUiState(),
@@ -246,8 +257,12 @@ class YuanyinAppTest {
 
         composeRule.onNodeWithText("系统评估").performClick()
 
-        composeRule.onNodeWithText("课程评估").assertIsDisplayed()
-        composeRule.onNodeWithText("声强评估").assertDoesNotExist()
+        composeRule.onNodeWithText("综合评估").assertDoesNotExist()
+        composeRule.onNodeWithText("单项评估").assertDoesNotExist()
+        composeRule.onNodeWithText("课程评估").assertDoesNotExist()
+        directEvaluationNames.forEach { name -> composeRule.onNodeWithText(name).assertIsDisplayed() }
+        composeRule.onNodeWithTag("evaluation-result").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("评估结果").assertIsDisplayed()
     }
 
     @Test

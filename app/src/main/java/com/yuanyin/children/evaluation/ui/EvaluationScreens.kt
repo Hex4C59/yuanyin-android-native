@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -126,12 +125,13 @@ private fun EvaluationCatalogScreen(
     modifier: Modifier,
 ) {
     val collectionTemplates = state.templates.filter(EvaluationTemplate::isCollection)
-    val visibleTemplates = collectionTemplates.ifEmpty { state.templates }
+    val directTemplates = state.templates.filterNot(EvaluationTemplate::isCollection)
+    val resultSource = collectionTemplates.firstOrNull()
     when {
         !state.hasLoaded || (state.isLoading && state.templates.isEmpty() && state.cognitiveGroups.isEmpty()) ->
             LoadingState(modifier)
         state.message != null -> MessageState(state.message, onRetry, modifier)
-        visibleTemplates.isEmpty() && state.cognitiveGroups.isEmpty() -> CenteredText("暂无可用评估。", modifier)
+        state.templates.isEmpty() && state.cognitiveGroups.isEmpty() -> CenteredText("暂无可用评估。", modifier)
         else ->
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(340.dp),
@@ -140,40 +140,35 @@ private fun EvaluationCatalogScreen(
                 horizontalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),
                 verticalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),
             ) {
-                if (visibleTemplates.isNotEmpty()) {
-                    item(span = {
-                        androidx.compose.foundation.lazy.grid
-                            .GridItemSpan(maxLineSpan)
-                    }) {
-                        SectionTitle("发音评估")
+                if (directTemplates.isNotEmpty()) {
+                    if (collectionTemplates.isEmpty()) {
+                        item(span = {
+                            androidx.compose.foundation.lazy.grid
+                                .GridItemSpan(maxLineSpan)
+                        }) {
+                            SectionTitle("发音评估")
+                        }
                     }
                     items(
-                        items = visibleTemplates,
+                        items = directTemplates,
                         key = { "speech-${it.id}" },
-                        span = { template ->
-                            GridItemSpan(if (template.isCollection) maxLineSpan else 1)
-                        },
                     ) { template ->
-                        Box(
-                            modifier = Modifier.fillMaxWidth(),
-                            contentAlignment =
-                                if (template.isCollection) {
-                                    Alignment.Center
-                                } else {
-                                    Alignment.CenterStart
-                                },
-                        ) {
-                            EvaluationTemplateCard(
-                                template = template,
-                                onClick = { onTemplateClick(template) },
-                                modifier =
-                                    if (template.isCollection) {
-                                        Modifier.widthIn(max = 720.dp)
-                                    } else {
-                                        Modifier
-                                    },
-                            )
-                        }
+                        EvaluationTemplateCard(
+                            template = template,
+                            onClick = { onTemplateClick(template) },
+                        )
+                    }
+                }
+                if (resultSource != null) {
+                    item(key = "evaluation-result") {
+                        EvaluationTemplateCard(
+                            template = resultSource,
+                            title = "评估结果",
+                            description = "完成评估后查看结果",
+                            statusText = if (resultSource.isCompleted) "已生成" else "尚未生成",
+                            onClick = null,
+                            testTag = "evaluation-result",
+                        )
                     }
                 }
                 if (state.cognitiveGroups.isNotEmpty()) {
@@ -204,52 +199,85 @@ private fun SectionTitle(text: String) {
 @Composable
 private fun EvaluationTemplateCard(
     template: EvaluationTemplate,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    title: String = template.name,
+    description: String = "发音能力单项评估",
+    statusText: String = if (template.isCompleted) "已评估" else "未评估",
+    testTag: String = "evaluation-template-${template.id}",
 ) {
-    Card(
-        onClick = onClick,
-        modifier = modifier.fillMaxWidth().height(136.dp).testTag("evaluation-template-${template.id}"),
-        shape = RoundedCornerShape(6.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxSize(),
-            verticalAlignment = Alignment.CenterVertically,
+    val cardModifier = modifier.fillMaxWidth().height(136.dp).testTag(testTag)
+    val content: @Composable () -> Unit = {
+        EvaluationTemplateCardContent(
+            template = template,
+            title = title,
+            description = description,
+            statusText = statusText,
+        )
+    }
+    if (onClick == null) {
+        Card(
+            modifier = cardModifier,
+            shape = RoundedCornerShape(6.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         ) {
-            InternalMediaImage(
-                imageUrl = template.imageUrl,
-                contentDescription = template.name,
-                modifier = Modifier.width(176.dp).fillMaxHeight(),
-                contentScale = ContentScale.Fit,
+            content()
+        }
+    } else {
+        Card(
+            onClick = onClick,
+            modifier = cardModifier,
+            shape = RoundedCornerShape(6.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        ) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun EvaluationTemplateCardContent(
+    template: EvaluationTemplate,
+    title: String,
+    description: String,
+    statusText: String,
+) {
+    Row(
+        modifier = Modifier.fillMaxSize(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        InternalMediaImage(
+            imageUrl = template.imageUrl,
+            contentDescription = title,
+            modifier = Modifier.width(176.dp).fillMaxHeight(),
+            contentScale = ContentScale.Fit,
+        )
+        Column(
+            modifier = Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            Column(
-                modifier = Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    template.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    if (template.isCollection) "六项发音能力综合评估" else "发音能力单项评估",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Text(
-                    if (template.isCompleted) "已评估" else "未评估",
-                    color =
-                        if (template.isCompleted) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                    style = MaterialTheme.typography.labelMedium,
-                )
-            }
+            Text(
+                description,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(
+                statusText,
+                color =
+                    if (template.isCompleted) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                style = MaterialTheme.typography.labelMedium,
+            )
         }
     }
 }

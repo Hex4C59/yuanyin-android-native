@@ -1,0 +1,57 @@
+{
+  "date": "2026-07-16",
+  "task": "P7.4a",
+  "source": "public HTTPS backend with ignored synthetic child and elder accounts",
+  "endpoints": {
+    "templates": "/lansys/evaluation/getEvaluations",
+    "stages": "/lansys/evaluation/getEvaLists",
+    "cognitiveGroups": "/lansys/cognitive/groups",
+    "cognitiveQuestions": "/lansys/cognitive/questions"
+  },
+  "catalog": {
+    "childSpeechTemplates": 7,
+    "elderSpeechTemplates": 6,
+    "elderCognitiveGroups": 3,
+    "cognitiveQuestionCounts": [22, 22, 27]
+  },
+  "uiHierarchy": {
+    "childRootEntries": 1,
+    "childCollectionStages": 6,
+    "childDuplicatesStagesAtRoot": false,
+    "elderUsesDirectSpeechEntries": true,
+    "detailHidesTopLevelNavigation": true
+  },
+  "cognitiveCorpus": {
+    "totalQuestions": 71,
+    "imageQuestions": 14,
+    "drawQuestions": 3,
+    "questionAudio": 71,
+    "titleAudio": 3,
+    "audioOnlyOrBlankCanvasQuestions": 5
+  },
+  "responseContracts": {
+    "stageEnvelope": ["result", "turn", "stages"],
+    "questionEnvelope": ["result", "groupID", "groupName", "estimatedMinutes", "questions"],
+    "questionFields": [
+      "questionID",
+      "groupID",
+      "title",
+      "questionType",
+      "questionContent",
+      "questionSoundFile",
+      "titleSoundFile",
+      "testGoal",
+      "description",
+      "questionRemark",
+      "titleRemark",
+      "answerTimes",
+      "showTimes",
+      "weight"
+    ]
+  },
+  "constraints": {
+    "cognitiveSubmissionEndpoint": false,
+    "cognitiveScoringEndpoint": false,
+    "clientInventsScore": false
+  }
+}

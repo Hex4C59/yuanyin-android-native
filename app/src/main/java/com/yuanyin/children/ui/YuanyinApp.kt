@@ -18,6 +18,9 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.ExperimentalMaterial3AdaptiveNavigationSuiteApi
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
@@ -52,6 +55,13 @@ import com.yuanyin.children.course.ui.CourseListUiState
 import com.yuanyin.children.course.ui.CoursePurchaseUiState
 import com.yuanyin.children.course.ui.CourseViewModel
 import com.yuanyin.children.course.ui.ExpandedCourseBrowser
+import com.yuanyin.children.evaluation.model.CognitiveGroup
+import com.yuanyin.children.evaluation.model.EvaluationTemplate
+import com.yuanyin.children.evaluation.ui.CognitiveUiState
+import com.yuanyin.children.evaluation.ui.EvaluationCatalogUiState
+import com.yuanyin.children.evaluation.ui.EvaluationScreen
+import com.yuanyin.children.evaluation.ui.EvaluationStageUiState
+import com.yuanyin.children.evaluation.ui.EvaluationViewModel
 import com.yuanyin.children.history.ui.EvaluationHistoryScreen
 import com.yuanyin.children.history.ui.HistoryViewModel
 import com.yuanyin.children.history.ui.LearningHistoryScreen
@@ -91,6 +101,13 @@ import kotlinx.serialization.Serializable
 import okhttp3.OkHttpClient
 
 private val LegacyLogoutCoral = Color(0xFFF96D73)
+
+private enum class TrainingHubSection(
+    val label: String,
+) {
+    Courses("训练课程"),
+    Evaluation("系统评估"),
+}
 
 @Serializable
 private data object MainShellRoute
@@ -142,6 +159,7 @@ private data object AboutRoute
 fun YuanyinApp(
     loginViewModel: LoginViewModel,
     trainingViewModel: TrainingViewModel,
+    evaluationViewModel: EvaluationViewModel,
     courseViewModel: CourseViewModel,
     newsViewModel: NewsViewModel,
     profileViewModel: ProfileViewModel,
@@ -163,6 +181,7 @@ fun YuanyinApp(
                         userId = userId,
                         userMode = userMode,
                         trainingViewModel = trainingViewModel,
+                        evaluationViewModel = evaluationViewModel,
                         courseViewModel = courseViewModel,
                         newsViewModel = newsViewModel,
                         profileViewModel = profileViewModel,
@@ -207,6 +226,7 @@ private fun AuthenticatedApp(
     userId: String,
     userMode: UserMode,
     trainingViewModel: TrainingViewModel,
+    evaluationViewModel: EvaluationViewModel,
     courseViewModel: CourseViewModel,
     newsViewModel: NewsViewModel,
     profileViewModel: ProfileViewModel,
@@ -225,6 +245,9 @@ private fun AuthenticatedApp(
     val trainingStageState by trainingViewModel.stageState.collectAsState()
     val trainingQuestionState by trainingViewModel.questionState.collectAsState()
     val trainingPlaybackState by trainingViewModel.playbackState.collectAsState()
+    val evaluationCatalogState by evaluationViewModel.catalogState.collectAsState()
+    val evaluationStageState by evaluationViewModel.stageState.collectAsState()
+    val cognitiveState by evaluationViewModel.cognitiveState.collectAsState()
     val courseListUiState by courseViewModel.listUiState.collectAsState()
     val courseDetailUiState by courseViewModel.detailUiState.collectAsState()
     val coursePurchaseUiState by courseViewModel.purchaseUiState.collectAsState()
@@ -244,6 +267,8 @@ private fun AuthenticatedApp(
         if (previousUserMode != userMode) {
             trainingViewModel.clearSelectedCourse()
             trainingViewModel.loadCourses(userId, userMode, force = true)
+            evaluationViewModel.leaveEvaluation()
+            evaluationViewModel.loadCatalog(userId, userMode, force = true)
             courseViewModel.loadCourses(userId, userMode, force = true)
             previousUserMode = userMode
         }
@@ -263,6 +288,9 @@ private fun AuthenticatedApp(
                 trainingStageState = trainingStageState,
                 trainingQuestionState = trainingQuestionState,
                 trainingPlaybackState = trainingPlaybackState,
+                evaluationCatalogState = evaluationCatalogState,
+                evaluationStageState = evaluationStageState,
+                cognitiveState = cognitiveState,
                 onTrainingVisible = { trainingViewModel.loadCourses(userId, userMode) },
                 onTrainingCourseClick = { course -> trainingViewModel.loadStages(userId, course) },
                 onTrainingCourseBack = trainingViewModel::clearSelectedCourse,
@@ -286,6 +314,21 @@ private fun AuthenticatedApp(
                 onTrainingPermissionDenied = trainingViewModel::reportTrainingPermissionDenied,
                 onTrainingCompletePractice = { trainingViewModel.completePracticeTraining(userId) },
                 onTrainingLeave = trainingViewModel::clearQuestion,
+                onEvaluationVisible = { evaluationViewModel.loadCatalog(userId, userMode) },
+                onEvaluationRetry = { evaluationViewModel.loadCatalog(userId, userMode, force = true) },
+                onEvaluationTemplateClick = { template -> evaluationViewModel.openTemplate(userId, template) },
+                onEvaluationTemplateBack = evaluationViewModel::closeTemplate,
+                onEvaluationTemplateRetry = { template ->
+                    evaluationViewModel.openTemplate(userId, template, force = true)
+                },
+                onCognitiveGroupClick = { group -> evaluationViewModel.openCognitiveGroup(userId, group) },
+                onCognitiveBack = evaluationViewModel::closeCognitiveGroup,
+                onCognitiveRetry = { group -> evaluationViewModel.openCognitiveGroup(userId, group, force = true) },
+                onCognitivePrevious = evaluationViewModel::previousQuestion,
+                onCognitiveNext = evaluationViewModel::nextQuestion,
+                onCognitivePlayTitleAudio = evaluationViewModel::playTitleAudio,
+                onCognitivePlayQuestionAudio = evaluationViewModel::playQuestionAudio,
+                onEvaluationLeave = evaluationViewModel::leaveEvaluation,
                 rehabUiState = rehabUiState,
                 onRehabDemoCompleted = rehabViewModel::markDemoCompleted,
                 onRehabVowelSelected = rehabViewModel::selectVowel,
@@ -521,6 +564,9 @@ fun YuanyinMainShell(
     trainingStageState: TrainingStageUiState? = null,
     trainingQuestionState: TrainingQuestionUiState? = null,
     trainingPlaybackState: TrainingPlaybackUiState? = null,
+    evaluationCatalogState: EvaluationCatalogUiState? = null,
+    evaluationStageState: EvaluationStageUiState? = null,
+    cognitiveState: CognitiveUiState? = null,
     onTrainingVisible: () -> Unit = {},
     onTrainingCourseClick: (TrainingCourse) -> Unit = {},
     onTrainingCourseBack: () -> Unit = {},
@@ -544,6 +590,19 @@ fun YuanyinMainShell(
     onTrainingPermissionDenied: () -> Unit = {},
     onTrainingCompletePractice: () -> Unit = {},
     onTrainingLeave: () -> Unit = {},
+    onEvaluationVisible: () -> Unit = {},
+    onEvaluationRetry: () -> Unit = {},
+    onEvaluationTemplateClick: (EvaluationTemplate) -> Unit = {},
+    onEvaluationTemplateBack: () -> Unit = {},
+    onEvaluationTemplateRetry: (EvaluationTemplate) -> Unit = {},
+    onCognitiveGroupClick: (CognitiveGroup) -> Unit = {},
+    onCognitiveBack: () -> Unit = {},
+    onCognitiveRetry: (CognitiveGroup) -> Unit = {},
+    onCognitivePrevious: () -> Unit = {},
+    onCognitiveNext: () -> Unit = {},
+    onCognitivePlayTitleAudio: () -> Unit = {},
+    onCognitivePlayQuestionAudio: () -> Unit = {},
+    onEvaluationLeave: () -> Unit = {},
     rehabUiState: RehabUiState? = null,
     onRehabDemoCompleted: () -> Unit = {},
     onRehabVowelSelected: (RehabVowel) -> Unit = {},
@@ -593,11 +652,16 @@ fun YuanyinMainShell(
     }
     var selectedCourseId by rememberSaveable { mutableStateOf<Int?>(null) }
     var selectedNewsId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var selectedTrainingSection by rememberSaveable { mutableStateOf(TrainingHubSection.Courses) }
     var previousDestination by remember { mutableStateOf(selectedDestination) }
     var previousShellUserMode by remember { mutableStateOf(userMode) }
-    val isTrainingSubpage =
+    val isTrainingCourseSubpage =
         selectedDestination == TopLevelDestination.Training &&
             (trainingStageState?.course != null || trainingQuestionState?.stage != null)
+    val isEvaluationSubpage =
+        selectedDestination == TopLevelDestination.Training &&
+            (evaluationStageState?.template != null || cognitiveState?.group != null)
+    val isTrainingSubpage = isTrainingCourseSubpage || isEvaluationSubpage
 
     LaunchedEffect(selectedDestination) {
         if (
@@ -605,6 +669,7 @@ fun YuanyinMainShell(
             selectedDestination != TopLevelDestination.Training
         ) {
             onTrainingLeave()
+            onEvaluationLeave()
         }
         if (
             previousDestination == TopLevelDestination.Rehabilitation &&
@@ -654,6 +719,17 @@ fun YuanyinMainShell(
             trainingStageState = trainingStageState,
             trainingQuestionState = trainingQuestionState,
             trainingPlaybackState = trainingPlaybackState,
+            evaluationCatalogState = evaluationCatalogState,
+            evaluationStageState = evaluationStageState,
+            cognitiveState = cognitiveState,
+            selectedTrainingSection = selectedTrainingSection,
+            onTrainingSectionChange = { section ->
+                if (section != selectedTrainingSection) {
+                    onTrainingLeave()
+                    onEvaluationLeave()
+                    selectedTrainingSection = section
+                }
+            },
             onTrainingVisible = onTrainingVisible,
             onTrainingCourseClick = onTrainingCourseClick,
             onTrainingCourseBack = onTrainingCourseBack,
@@ -676,6 +752,18 @@ fun YuanyinMainShell(
             onTrainingPlayPracticeGuide = onTrainingPlayPracticeGuide,
             onTrainingPermissionDenied = onTrainingPermissionDenied,
             onTrainingCompletePractice = onTrainingCompletePractice,
+            onEvaluationVisible = onEvaluationVisible,
+            onEvaluationRetry = onEvaluationRetry,
+            onEvaluationTemplateClick = onEvaluationTemplateClick,
+            onEvaluationTemplateBack = onEvaluationTemplateBack,
+            onEvaluationTemplateRetry = onEvaluationTemplateRetry,
+            onCognitiveGroupClick = onCognitiveGroupClick,
+            onCognitiveBack = onCognitiveBack,
+            onCognitiveRetry = onCognitiveRetry,
+            onCognitivePrevious = onCognitivePrevious,
+            onCognitiveNext = onCognitiveNext,
+            onCognitivePlayTitleAudio = onCognitivePlayTitleAudio,
+            onCognitivePlayQuestionAudio = onCognitivePlayQuestionAudio,
             rehabUiState = rehabUiState,
             onRehabDemoCompleted = onRehabDemoCompleted,
             onRehabVowelSelected = onRehabVowelSelected,
@@ -733,6 +821,25 @@ fun YuanyinMainShell(
 }
 
 @Composable
+private fun TrainingHubSelector(
+    selected: TrainingHubSection,
+    onSelected: (TrainingHubSection) -> Unit,
+) {
+    SingleChoiceSegmentedButtonRow(
+        modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth().padding(vertical = 8.dp),
+    ) {
+        TrainingHubSection.entries.forEachIndexed { index, section ->
+            SegmentedButton(
+                selected = section == selected,
+                onClick = { onSelected(section) },
+                shape = SegmentedButtonDefaults.itemShape(index, TrainingHubSection.entries.size),
+                label = { Text(section.label) },
+            )
+        }
+    }
+}
+
+@Composable
 private fun DestinationScreen(
     destination: TopLevelDestination,
     userMode: UserMode,
@@ -740,6 +847,11 @@ private fun DestinationScreen(
     trainingStageState: TrainingStageUiState?,
     trainingQuestionState: TrainingQuestionUiState?,
     trainingPlaybackState: TrainingPlaybackUiState?,
+    evaluationCatalogState: EvaluationCatalogUiState?,
+    evaluationStageState: EvaluationStageUiState?,
+    cognitiveState: CognitiveUiState?,
+    selectedTrainingSection: TrainingHubSection,
+    onTrainingSectionChange: (TrainingHubSection) -> Unit,
     onTrainingVisible: () -> Unit,
     onTrainingCourseClick: (TrainingCourse) -> Unit,
     onTrainingCourseBack: () -> Unit,
@@ -762,6 +874,18 @@ private fun DestinationScreen(
     onTrainingPlayPracticeGuide: () -> Unit,
     onTrainingPermissionDenied: () -> Unit,
     onTrainingCompletePractice: () -> Unit,
+    onEvaluationVisible: () -> Unit,
+    onEvaluationRetry: () -> Unit,
+    onEvaluationTemplateClick: (EvaluationTemplate) -> Unit,
+    onEvaluationTemplateBack: () -> Unit,
+    onEvaluationTemplateRetry: (EvaluationTemplate) -> Unit,
+    onCognitiveGroupClick: (CognitiveGroup) -> Unit,
+    onCognitiveBack: () -> Unit,
+    onCognitiveRetry: (CognitiveGroup) -> Unit,
+    onCognitivePrevious: () -> Unit,
+    onCognitiveNext: () -> Unit,
+    onCognitivePlayTitleAudio: () -> Unit,
+    onCognitivePlayQuestionAudio: () -> Unit,
     rehabUiState: RehabUiState?,
     onRehabDemoCompleted: () -> Unit,
     onRehabVowelSelected: (RehabVowel) -> Unit,
@@ -849,35 +973,72 @@ private fun DestinationScreen(
                     destination == TopLevelDestination.Training &&
                         trainingCourseState != null &&
                         trainingStageState != null -> {
-                        TrainingCatalogScreen(
-                            courseState = trainingCourseState,
-                            stageState = trainingStageState,
-                            questionState = trainingQuestionState ?: TrainingQuestionUiState(),
-                            playbackState = trainingPlaybackState ?: TrainingPlaybackUiState(),
-                            expanded = useListDetail,
-                            onCoursesVisible = onTrainingVisible,
-                            onCourseClick = onTrainingCourseClick,
-                            onCourseBack = onTrainingCourseBack,
-                            onCourseRetry = onTrainingCourseRetry,
-                            onStageRetry = onTrainingStageRetry,
-                            onStageClick = onTrainingStageClick,
-                            onQuestionBack = onTrainingQuestionBack,
-                            onQuestionPrevious = onTrainingQuestionPrevious,
-                            onQuestionNext = onTrainingQuestionNext,
-                            onQuestionRetry = onTrainingQuestionRetry,
-                            onChoiceAudioClick = onTrainingChoiceAudioClick,
-                            onToggleSequence = onTrainingToggleSequence,
-                            onToggleIdentificationPrompt = onTrainingToggleIdentificationPrompt,
-                            onIdentificationChoice = onTrainingIdentificationChoice,
-                            onCompleteAuditoryChoice = onTrainingCompleteAuditoryChoice,
-                            onTogglePracticePrompt = onTrainingTogglePracticePrompt,
-                            onStartPracticeRecording = onTrainingStartPracticeRecording,
-                            onStopPracticeRecording = onTrainingStopPracticeRecording,
-                            onTogglePracticeRecordingPlayback = onTrainingTogglePracticeRecordingPlayback,
-                            onPlayPracticeGuide = onTrainingPlayPracticeGuide,
-                            onTrainingPermissionDenied = onTrainingPermissionDenied,
-                            onCompletePracticeTraining = onTrainingCompletePractice,
-                        )
+                        val showTrainingDetail =
+                            trainingStageState.course != null || trainingQuestionState?.stage != null
+                        val showEvaluationDetail =
+                            evaluationStageState?.template != null || cognitiveState?.group != null
+                        Column(Modifier.fillMaxSize()) {
+                            if (!showTrainingDetail && !showEvaluationDetail) {
+                                TrainingHubSelector(
+                                    selected = selectedTrainingSection,
+                                    onSelected = onTrainingSectionChange,
+                                )
+                            }
+                            when {
+                                showTrainingDetail || selectedTrainingSection == TrainingHubSection.Courses ->
+                                    TrainingCatalogScreen(
+                                        courseState = trainingCourseState,
+                                        stageState = trainingStageState,
+                                        questionState = trainingQuestionState ?: TrainingQuestionUiState(),
+                                        playbackState = trainingPlaybackState ?: TrainingPlaybackUiState(),
+                                        expanded = useListDetail,
+                                        onCoursesVisible = onTrainingVisible,
+                                        onCourseClick = onTrainingCourseClick,
+                                        onCourseBack = onTrainingCourseBack,
+                                        onCourseRetry = onTrainingCourseRetry,
+                                        onStageRetry = onTrainingStageRetry,
+                                        onStageClick = onTrainingStageClick,
+                                        onQuestionBack = onTrainingQuestionBack,
+                                        onQuestionPrevious = onTrainingQuestionPrevious,
+                                        onQuestionNext = onTrainingQuestionNext,
+                                        onQuestionRetry = onTrainingQuestionRetry,
+                                        onChoiceAudioClick = onTrainingChoiceAudioClick,
+                                        onToggleSequence = onTrainingToggleSequence,
+                                        onToggleIdentificationPrompt = onTrainingToggleIdentificationPrompt,
+                                        onIdentificationChoice = onTrainingIdentificationChoice,
+                                        onCompleteAuditoryChoice = onTrainingCompleteAuditoryChoice,
+                                        onTogglePracticePrompt = onTrainingTogglePracticePrompt,
+                                        onStartPracticeRecording = onTrainingStartPracticeRecording,
+                                        onStopPracticeRecording = onTrainingStopPracticeRecording,
+                                        onTogglePracticeRecordingPlayback = onTrainingTogglePracticeRecordingPlayback,
+                                        onPlayPracticeGuide = onTrainingPlayPracticeGuide,
+                                        onTrainingPermissionDenied = onTrainingPermissionDenied,
+                                        onCompletePracticeTraining = onTrainingCompletePractice,
+                                        modifier = Modifier.fillMaxWidth().weight(1f),
+                                    )
+                                evaluationCatalogState != null &&
+                                    evaluationStageState != null &&
+                                    cognitiveState != null ->
+                                    EvaluationScreen(
+                                        catalogState = evaluationCatalogState,
+                                        stageState = evaluationStageState,
+                                        cognitiveState = cognitiveState,
+                                        onVisible = onEvaluationVisible,
+                                        onRetryCatalog = onEvaluationRetry,
+                                        onTemplateClick = onEvaluationTemplateClick,
+                                        onTemplateBack = onEvaluationTemplateBack,
+                                        onTemplateRetry = onEvaluationTemplateRetry,
+                                        onCognitiveClick = onCognitiveGroupClick,
+                                        onCognitiveBack = onCognitiveBack,
+                                        onCognitiveRetry = onCognitiveRetry,
+                                        onPreviousQuestion = onCognitivePrevious,
+                                        onNextQuestion = onCognitiveNext,
+                                        onPlayTitleAudio = onCognitivePlayTitleAudio,
+                                        onPlayQuestionAudio = onCognitivePlayQuestionAudio,
+                                        modifier = Modifier.fillMaxWidth().weight(1f),
+                                    )
+                            }
+                        }
                     }
                     destination == TopLevelDestination.Rehabilitation && rehabUiState != null -> {
                         RehabScreen(

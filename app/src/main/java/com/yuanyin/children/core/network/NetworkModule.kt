@@ -5,6 +5,7 @@ import com.yuanyin.children.auth.session.InMemorySessionStorage
 import com.yuanyin.children.auth.session.SessionExpiryInterceptor
 import com.yuanyin.children.auth.session.SessionManager
 import com.yuanyin.children.course.data.CourseApi
+import com.yuanyin.children.evaluation.data.EvaluationApi
 import com.yuanyin.children.history.data.HistoryApi
 import com.yuanyin.children.news.data.NewsApi
 import com.yuanyin.children.profile.data.ProfileApi
@@ -69,6 +70,7 @@ class NetworkModule(
     val backendHealthApi: BackendHealthApi = retrofit.create(BackendHealthApi::class.java)
     val authApi: AuthApi = retrofit.create(AuthApi::class.java)
     val courseApi: CourseApi = retrofit.create(CourseApi::class.java)
+    val evaluationApi: EvaluationApi = retrofit.create(EvaluationApi::class.java)
     val newsApi: NewsApi = retrofit.create(NewsApi::class.java)
     val profileApi: ProfileApi = retrofit.create(ProfileApi::class.java)
     val historyApi: HistoryApi = retrofit.create(HistoryApi::class.java)

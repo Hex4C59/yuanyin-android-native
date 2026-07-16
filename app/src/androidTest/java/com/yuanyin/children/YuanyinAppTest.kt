@@ -59,6 +59,13 @@ import com.yuanyin.children.course.ui.CourseMessage
 import com.yuanyin.children.course.ui.CoursePurchaseMessage
 import com.yuanyin.children.course.ui.CoursePurchaseUiState
 import com.yuanyin.children.course.ui.ExpandedCourseBrowser
+import com.yuanyin.children.evaluation.model.CognitiveGroup
+import com.yuanyin.children.evaluation.model.CognitiveQuestion
+import com.yuanyin.children.evaluation.model.CognitiveQuestionSet
+import com.yuanyin.children.evaluation.model.EvaluationTemplate
+import com.yuanyin.children.evaluation.ui.CognitiveUiState
+import com.yuanyin.children.evaluation.ui.EvaluationCatalogUiState
+import com.yuanyin.children.evaluation.ui.EvaluationStageUiState
 import com.yuanyin.children.history.model.EvaluationHistoryItem
 import com.yuanyin.children.history.model.LearningHistoryItem
 import com.yuanyin.children.history.ui.EvaluationHistoryScreen
@@ -149,6 +156,98 @@ class YuanyinAppTest {
             composeRule.onAllNodesWithText(label).assertCountEquals(2)
             composeRule.onNodeWithText(emptyLabel).assertIsDisplayed()
         }
+    }
+
+    @Test
+    fun opensSystemEvaluationAndHidesBottomNavigationInsideCognitiveQuestions() {
+        val group = CognitiveGroup(4, "MoCA", 10, 2, "量表总分30分")
+        val questionSet =
+            CognitiveQuestionSet(
+                groupId = 4,
+                groupName = "MoCA",
+                estimatedMinutes = 10,
+                questions = listOf(CognitiveQuestion(1, 4, "按序连线", "text", contentText = "请按顺序连线")),
+            )
+        val cognitiveState = mutableStateOf(CognitiveUiState())
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                YuanyinMainShell(
+                    userMode = UserMode.Elder,
+                    trainingCourseState = TrainingCourseUiState(hasLoaded = true),
+                    trainingStageState = TrainingStageUiState(),
+                    evaluationCatalogState =
+                        EvaluationCatalogUiState(
+                            hasLoaded = true,
+                            templates =
+                                listOf(
+                                    EvaluationTemplate(
+                                        9401,
+                                        "声强评估",
+                                        "https://emotionannotation.siat.ac.cn/lansys/local-media/evaluation.png",
+                                        false,
+                                    ),
+                                ),
+                            cognitiveGroups = listOf(group),
+                        ),
+                    evaluationStageState = EvaluationStageUiState(),
+                    cognitiveState = cognitiveState.value,
+                    onCognitiveGroupClick = {
+                        cognitiveState.value = CognitiveUiState(group = group, questionSet = questionSet)
+                    },
+                    onCognitiveBack = { cognitiveState.value = CognitiveUiState() },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("系统评估").performClick()
+        composeRule.onNodeWithText("发音评估").assertIsDisplayed()
+        composeRule.onNodeWithText("认知评估").assertIsDisplayed()
+        composeRule.onNodeWithTag("cognitive-group-4").performClick()
+        composeRule.onNodeWithTag("cognitive-question-screen").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("康复").assertDoesNotExist()
+
+        composeRule.onNodeWithContentDescription("返回").performClick()
+        composeRule.onNodeWithContentDescription("康复").assertIsDisplayed()
+    }
+
+    @Test
+    fun childSystemEvaluationShowsCollectionWithoutDuplicatingItsStages() {
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                YuanyinMainShell(
+                    userMode = UserMode.Child,
+                    trainingCourseState = TrainingCourseUiState(hasLoaded = true),
+                    trainingStageState = TrainingStageUiState(),
+                    evaluationCatalogState =
+                        EvaluationCatalogUiState(
+                            hasLoaded = true,
+                            templates =
+                                listOf(
+                                    EvaluationTemplate(
+                                        4,
+                                        "课程评估",
+                                        "https://emotionannotation.siat.ac.cn/lansys/local-media/course.png",
+                                        false,
+                                        isCollection = true,
+                                    ),
+                                    EvaluationTemplate(
+                                        9501,
+                                        "声强评估",
+                                        "https://emotionannotation.siat.ac.cn/lansys/local-media/sound.png",
+                                        false,
+                                    ),
+                                ),
+                        ),
+                    evaluationStageState = EvaluationStageUiState(),
+                    cognitiveState = CognitiveUiState(),
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("系统评估").performClick()
+
+        composeRule.onNodeWithText("课程评估").assertIsDisplayed()
+        composeRule.onNodeWithText("声强评估").assertDoesNotExist()
     }
 
     @Test

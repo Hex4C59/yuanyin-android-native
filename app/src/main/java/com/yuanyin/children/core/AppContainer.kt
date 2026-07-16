@@ -37,6 +37,8 @@ import com.yuanyin.children.core.network.NoOpNetworkLogSink
 import com.yuanyin.children.core.network.WifiOnlyInterceptor
 import com.yuanyin.children.course.data.CourseRepository
 import com.yuanyin.children.course.data.DefaultCourseRepository
+import com.yuanyin.children.evaluation.data.DefaultEvaluationRepository
+import com.yuanyin.children.evaluation.data.EvaluationRepository
 import com.yuanyin.children.history.data.DefaultHistoryRepository
 import com.yuanyin.children.history.data.HistoryRepository
 import com.yuanyin.children.news.data.DefaultNewsRepository
@@ -130,6 +132,7 @@ class AppContainer(
     val rememberedCredentialsStorage: RememberedCredentialsStorage =
         AndroidKeystoreRememberedCredentialsStorage(context)
     val courseRepository: CourseRepository = DefaultCourseRepository(networkModule.courseApi)
+    val evaluationRepository: EvaluationRepository = DefaultEvaluationRepository(networkModule.evaluationApi)
     val newsRepository: NewsRepository = DefaultNewsRepository(networkModule.newsApi)
     val profileRepository: ProfileRepository = DefaultProfileRepository(networkModule.profileApi)
     val avatarImageProcessor: AvatarImageProcessor = AndroidAvatarImageProcessor(context)

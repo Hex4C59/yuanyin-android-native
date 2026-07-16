@@ -10,6 +10,7 @@ import com.yuanyin.children.auth.ui.LoginViewModel
 import com.yuanyin.children.core.audio.VisibleAudioCaptureBoundary
 import com.yuanyin.children.core.audio.VisibleAudioPlaybackBoundary
 import com.yuanyin.children.course.ui.CourseViewModel
+import com.yuanyin.children.evaluation.ui.EvaluationViewModel
 import com.yuanyin.children.history.ui.HistoryViewModel
 import com.yuanyin.children.news.ui.NewsViewModel
 import com.yuanyin.children.profile.ui.ProfileViewModel
@@ -52,6 +53,11 @@ class MainActivity : ComponentActivity() {
             )
         }
     }
+    private val evaluationViewModel: EvaluationViewModel by viewModels {
+        (application as YuanyinApplication).appContainer.let { container ->
+            EvaluationViewModel.factory(container.evaluationRepository, container.audioPlayback)
+        }
+    }
     private val newsViewModel: NewsViewModel by viewModels {
         NewsViewModel.factory((application as YuanyinApplication).appContainer.newsRepository)
     }
@@ -90,6 +96,7 @@ class MainActivity : ComponentActivity() {
             YuanyinApp(
                 loginViewModel,
                 trainingViewModel,
+                evaluationViewModel,
                 courseViewModel,
                 newsViewModel,
                 profileViewModel,

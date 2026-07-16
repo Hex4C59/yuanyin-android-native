@@ -13,23 +13,181 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import androidx.media3.common.C
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
 import androidx.media3.ui.PlayerView
 import androidx.test.espresso.Espresso.pressBack
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yuanyin.children.MainActivity
 import com.yuanyin.children.R
+import com.yuanyin.children.rehab.model.RehabVowel
 import com.yuanyin.children.ui.theme.YuanyinTheme
 import okhttp3.OkHttpClient
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 
 @RunWith(AndroidJUnit4::class)
 class InternalMediaVideoInstrumentedTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun allPublicRehabReferenceVideosReachEndedWithAudio() {
+        RehabVowel.entries.forEach { vowel ->
+            val endedCount = AtomicInteger()
+            val playbackError = AtomicReference<PlaybackException?>()
+            composeRule.activity.setContent {
+                CompositionLocalProvider(LocalAuthenticatedMediaHttpClient provides OkHttpClient()) {
+                    YuanyinTheme {
+                        Box(Modifier.fillMaxSize().padding(64.dp)) {
+                            InternalMediaVideo(
+                                videoUrl = vowel.referenceVideoUrl,
+                                mediaDescription = "${vowel.displayLabel}元音公网示范视频",
+                                modifier = Modifier.fillMaxSize(),
+                                muted = false,
+                                repeat = false,
+                                showControls = true,
+                                autoPlay = true,
+                            )
+                        }
+                    }
+                }
+            }
+
+            composeRule.waitUntil(timeoutMillis = 5_000) {
+                composeRule.activity.findViewById<PlayerView>(R.id.internal_media_player_view)?.player != null
+            }
+            composeRule.runOnIdle {
+                val player =
+                    requireNotNull(
+                        composeRule.activity.findViewById<PlayerView>(R.id.internal_media_player_view).player,
+                    )
+                player.addListener(
+                    object : Player.Listener {
+                        override fun onPlaybackStateChanged(playbackState: Int) {
+                            if (playbackState == Player.STATE_ENDED) endedCount.incrementAndGet()
+                        }
+
+                        override fun onPlayerError(error: PlaybackException) {
+                            playbackError.set(error)
+                        }
+                    },
+                )
+            }
+
+            composeRule.waitUntil(timeoutMillis = 20_000) {
+                endedCount.get() >= 1 || playbackError.get() != null
+            }
+            assertNull("${vowel.displayLabel}元音播放失败", playbackError.get())
+            composeRule.runOnIdle {
+                val player =
+                    requireNotNull(
+                        composeRule.activity.findViewById<PlayerView>(R.id.internal_media_player_view).player,
+                    )
+                assertEquals(Player.STATE_ENDED, player.playbackState)
+                assertTrue(player.currentTracks.groups.any { it.type == C.TRACK_TYPE_AUDIO && it.isSelected })
+                assertTrue(player.volume > 0f)
+            }
+        }
+    }
+
+    @Test
+    fun publicRehabReferenceVideoCompletesAfterSeekAndReplayWithAudio() {
+        val endedCount = AtomicInteger()
+        val lastSeekPositionMillis = AtomicLong(-1L)
+        val playbackError = AtomicReference<PlaybackException?>()
+        composeRule.activity.setContent {
+            CompositionLocalProvider(LocalAuthenticatedMediaHttpClient provides OkHttpClient()) {
+                YuanyinTheme {
+                    Box(Modifier.fillMaxSize().padding(64.dp)) {
+                        InternalMediaVideo(
+                            videoUrl =
+                                "https://emotionannotation.siat.ac.cn/lansys/local-media/ai/" +
+                                    "reference_video_by_vowel/current_reference/a/" +
+                                    "speaker00012_M_s1_stn00004_profile_trajectory_with_audio.mp4",
+                            mediaDescription = "a元音公网示范视频",
+                            modifier = Modifier.fillMaxSize(),
+                            muted = false,
+                            repeat = false,
+                            showControls = true,
+                            autoPlay = true,
+                        )
+                    }
+                }
+            }
+        }
+
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.activity.findViewById<PlayerView>(R.id.internal_media_player_view)?.player != null
+        }
+        lateinit var player: Player
+        composeRule.runOnIdle {
+            player =
+                requireNotNull(
+                    composeRule.activity.findViewById<PlayerView>(R.id.internal_media_player_view).player,
+                )
+            player.addListener(
+                object : Player.Listener {
+                    override fun onPlaybackStateChanged(playbackState: Int) {
+                        if (playbackState == Player.STATE_ENDED) endedCount.incrementAndGet()
+                    }
+
+                    override fun onPositionDiscontinuity(
+                        oldPosition: Player.PositionInfo,
+                        newPosition: Player.PositionInfo,
+                        reason: Int,
+                    ) {
+                        if (reason == Player.DISCONTINUITY_REASON_SEEK) {
+                            lastSeekPositionMillis.set(newPosition.positionMs)
+                        }
+                    }
+
+                    override fun onPlayerError(error: PlaybackException) {
+                        playbackError.set(error)
+                    }
+                },
+            )
+        }
+
+        composeRule.waitUntil(timeoutMillis = 20_000) {
+            endedCount.get() >= 1 || playbackError.get() != null
+        }
+        assertNull(playbackError.get())
+        composeRule.runOnIdle {
+            assertEquals(Player.STATE_ENDED, player.playbackState)
+            assertTrue(player.currentTracks.groups.any { it.type == C.TRACK_TYPE_AUDIO && it.isSelected })
+            assertTrue(player.volume > 0f)
+            player.seekTo(1_200L)
+            player.play()
+        }
+
+        composeRule.waitUntil(timeoutMillis = 20_000) {
+            endedCount.get() >= 2 || playbackError.get() != null
+        }
+        assertNull(playbackError.get())
+        assertTrue(lastSeekPositionMillis.get() in 1_150L..1_250L)
+        composeRule.runOnIdle {
+            assertEquals(Player.STATE_ENDED, player.playbackState)
+            player.seekToDefaultPosition()
+            player.play()
+        }
+
+        composeRule.waitUntil(timeoutMillis = 20_000) {
+            endedCount.get() >= 3 || playbackError.get() != null
+        }
+        assertNull(playbackError.get())
+        composeRule.runOnIdle {
+            assertEquals(Player.STATE_ENDED, player.playbackState)
+        }
+    }
 
     @Test
     fun sharedVideoEntersAndExitsFullscreenWithoutLeavingTheScreen() {

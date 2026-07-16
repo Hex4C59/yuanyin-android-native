@@ -60,6 +60,28 @@ import android.graphics.Color as AndroidColor
 
 val LocalAuthenticatedMediaHttpClient = compositionLocalOf<OkHttpClient?> { null }
 
+private const val PUBLIC_MEDIA_HOST = "emotionannotation.siat.ac.cn"
+private const val REHAB_REFERENCE_PATH_PREFIX =
+    "/lansys/local-media/ai/reference_video_by_vowel/current_reference/"
+
+private fun OkHttpClient.withRehabReferenceRangeWorkaround(): OkHttpClient =
+    newBuilder()
+        .addNetworkInterceptor { chain ->
+            val request = chain.request()
+            val stripsBrokenPublicRange =
+                request.header("Range") != null &&
+                    request.url.host == PUBLIC_MEDIA_HOST &&
+                    request.url.encodedPath.startsWith(REHAB_REFERENCE_PATH_PREFIX)
+            // 公网代理会给 Range 响应转发完整文件；改用 200 后由 Media3 自行跳过目标偏移。
+            chain.proceed(
+                if (stripsBrokenPublicRange) {
+                    request.newBuilder().removeHeader("Range").build()
+                } else {
+                    request
+                },
+            )
+        }.build()
+
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 fun InternalMediaVideo(
@@ -83,8 +105,9 @@ fun InternalMediaVideo(
     val currentOnPlaybackError by rememberUpdatedState(onPlaybackError)
     var videoState by remember(approvedUrl) { mutableStateOf(InternalVideoState.Loading) }
     var isFullscreen by remember(approvedUrl) { mutableStateOf(false) }
+    val mediaHttpClient = remember(okHttpClient) { okHttpClient.withRehabReferenceRangeWorkaround() }
     val videoPlayer =
-        remember(context, approvedUrl, okHttpClient, muted, repeat, autoPlay) {
+        remember(context, approvedUrl, mediaHttpClient, muted, repeat, autoPlay) {
             ExoPlayer
                 .Builder(context)
                 .build()
@@ -97,7 +120,7 @@ fun InternalMediaVideo(
                         }
                     volume = if (muted) 0f else 1f
                     setMediaSource(
-                        DefaultMediaSourceFactory(OkHttpDataSource.Factory(okHttpClient))
+                        DefaultMediaSourceFactory(OkHttpDataSource.Factory(mediaHttpClient))
                             .createMediaSource(MediaItem.fromUri(approvedUrl)),
                     )
                     addListener(

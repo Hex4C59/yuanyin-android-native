@@ -111,6 +111,7 @@
 | 2026-07-15 | P2登录/注册标题布局纠偏 | 将共享认证标题从宽行内左对齐改为窗口中心叠层，注册返回按钮独立锚定左侧且不挤动标题 | 先失败后通过的双页面几何契约、登录/注册定向仪器5项、`debugGate`99任务；`evidence/p2/p2-login-title-centered-tablet.png` |
 | 2026-07-15 | L1视觉反馈耗时治理 | 将用户观测到的30分23秒单点视觉任务复盘为墙钟3-8分钟快速路径，限制单项Gradle/设备轮次并把完整收口延后到视觉批次结束 | `AGENTS.md`、`docs/guides/development-loop.md`、`docs/QUALITY.md`；ADR-083待下一批L1实际墙钟验证 |
 | 2026-07-16 | P1.9公网HTTPS接入 | 三变体API、媒体和会话统一切换批准HTTPS域名，移除内网明文例外并兼容规范化旧媒体来源 | `qualityGate --rerun-tasks`175项、华为Android 12覆盖安装/会话恢复/动态媒体、共享视频仪器2项；Debug APK SHA-256 `6EC0D572...A83A16AD`；ADR-084、R-014 |
+| 2026-07-16 | 康复标准示范Media3兼容 | 六元音MP4无损faststart重封装并保留可恢复原件；客户端仅对该批准公网目录绕过损坏的边缘Range转发 | 六文件公网哈希/ffprobe/完整解码、华为Android 12 Media3 1.10.1六元音`STATE_ENDED`及a元音seek/重播、`qualityGate --rerun-tasks`175项；ADR-085、R-021 |
 
 ## 下一步（严格顺序）
 
@@ -135,6 +136,22 @@
 未完成：
 下一步：
 提交：<hash；提交前记录可写“见包含本记录的提交”，完成报告必须给出实际hash>
+```
+
+```text
+日期：2026-07-16
+任务：康复标准示范视频与Media3 1.10.1兼容
+状态：VERIFIED
+修改：将服务器`/home/aimsl/resources/yuanyin/local-media/ai/reference_video_by_vowel/current_reference/{a,o,e,i,u,v}`下APP实际引用的六个`*_profile_trajectory_with_audio.mp4`逐一复制到`/home/aimsl/resources/yuanyin/local-media.backup-20260716-media3-remux/`后，以`ffmpeg -v error -i input.mp4 -map 0 -c copy -movflags +faststart output.tmp.mp4`无损重封装、验证并同目录原子替换。客户端共享视频只对批准域名及该六元音目录移除Range请求，让Media3在完整200响应中自行跳过偏移；接口、URL、响应结构、Cookie、其他媒体Range、依赖和权限均不变
+验证：a原件83319字节、SHA-256 `fb09438c...4323`，H.264 High/900x900/81帧/2.700000秒及AAC LC/44.1kHz双声道/119帧/2.718005秒；无损重封装后参数和大小完全相同，SHA-256为`37488db8...c27e`。六个公网文件均为HTTP 200 `video/mp4`，下载哈希与服务器新文件逐一一致，ffprobe保持原视频/音频轨、时长、900x900和帧数，`ffmpeg -v error -xerror -map 0 -f null -`全部通过。公网Range头为206/正确Content-Range但实际发送全文件，内网同请求只发送目标1024字节；路径兼容后华为`MRO-W00` Android 12上的Media3 1.10.1六元音逐一进入`STATE_ENDED`、AAC轨选中且音量非零，a元音从头结束、seek到1200ms结束、从头重播结束三阶段通过，Logcat无`Invalid NAL length`、Parser、Playback或解码器错误。完整`qualityGate --rerun-tasks`175任务全部实际执行并通过
+清理：未保留失败的重编码或fragmented MP4作为生产文件；诊断与公网下载临时文件移入`/home/aimsl/trash/yuanyin-media3-compat-20260716/`，测试包已卸载，质量门禁产出的最终Debug APK覆盖安装并冷启动`MainActivity`成功。原六文件备份保留用于精确恢复；未修改Java后端、数据库、接口、Secret或用户正在进行的P3.16改动
+计划偏差：用户提供的初始证据指向普通MP4样本依赖推断；无损重封装确实使首次播放进入结束态，但seek继续失败。进一步对比发现公网代理剥离上游Range且转发超出206长度的全文件，HTTP/2报协议错误，HTTP/1.1 keep-alive把残留二进制当状态行；强制HTTP/1.1、H.264 Main/AAC重编码和fragmented MP4均不能修复该传输违规，因此最终恢复无损版本并增加精确客户端兼容
+计划调整：完成单文件完整播放/seek/重播后才批量处理其余五元音；公网代理永久修复独立进入R-021，不阻塞当前六元音标准示范，但兼容不得扩大到其他媒体或提前删除
+决策：新增ADR-085并标记VERIFIED；保留ADR-084公网HTTPS入口与ADR-081共享播放器边界
+风险：R-021保持IN_PROGRESS；自动化证明AAC轨被选择、播放器音量非零且无解码错误，但不把机器断言冒充人工主观听感。公网代理修复前，标准示范以完整文件响应换取正确seek，小文件额外传输量可控
+未完成：公网边缘代理自身的Range转发尚未修复；其余P5延期硬件项和P7.3g真实完成副作用仍按原路线继续
+下一步：由公网代理管理员修复Range头转发和响应体裁剪；Android迁移继续补齐P7.3g真实`recordTraining`副作用核验与精确回滚
+提交：见包含本记录的本地Git提交
 ```
 
 ```text

@@ -62,6 +62,8 @@ import com.yuanyin.children.course.ui.ExpandedCourseBrowser
 import com.yuanyin.children.evaluation.model.CognitiveGroup
 import com.yuanyin.children.evaluation.model.CognitiveQuestion
 import com.yuanyin.children.evaluation.model.CognitiveQuestionSet
+import com.yuanyin.children.evaluation.model.EvaluationExercise
+import com.yuanyin.children.evaluation.model.EvaluationStage
 import com.yuanyin.children.evaluation.model.EvaluationTemplate
 import com.yuanyin.children.evaluation.ui.CognitiveUiState
 import com.yuanyin.children.evaluation.ui.EvaluationCatalogUiState
@@ -263,6 +265,70 @@ class YuanyinAppTest {
         directEvaluationNames.forEach { name -> composeRule.onNodeWithText(name).assertIsDisplayed() }
         composeRule.onNodeWithTag("evaluation-result").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("评估结果").assertIsDisplayed()
+    }
+
+    @Test
+    fun speechEvaluationCardOpensExecutableQuestionWithoutDuplicateStagePage() {
+        val template =
+            EvaluationTemplate(
+                9501,
+                "声强评估",
+                "https://emotionannotation.siat.ac.cn/lansys/local-media/evaluation.png",
+                false,
+            )
+        val exercise =
+            EvaluationExercise(
+                templateId = template.id,
+                turn = "turn-1",
+                stage =
+                    EvaluationStage(
+                        9501,
+                        "声强评估",
+                        template.imageUrl,
+                        1,
+                        StageTemplate.SoundEvaluation,
+                        0,
+                        "",
+                    ),
+                partId = 9501,
+                instruction = "点击录音并持续发音bā",
+                sampleAudioUrl = "https://emotionannotation.siat.ac.cn/lansys/local-media/ba.mp3",
+            )
+        val execution = mutableStateOf(EvaluationStageUiState())
+        var sampleClicks = 0
+        composeRule.activity.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(
+                LocalAuthenticatedMediaHttpClient provides OkHttpClient(),
+            ) {
+                YuanyinTheme {
+                    YuanyinMainShell(
+                        userMode = UserMode.Child,
+                        trainingCourseState = TrainingCourseUiState(hasLoaded = true),
+                        trainingStageState = TrainingStageUiState(),
+                        evaluationCatalogState =
+                            EvaluationCatalogUiState(
+                                hasLoaded = true,
+                                templates = listOf(template),
+                            ),
+                        evaluationStageState = execution.value,
+                        cognitiveState = CognitiveUiState(),
+                        onEvaluationTemplateClick = {
+                            execution.value = EvaluationStageUiState(template = template, exercise = exercise)
+                        },
+                        onEvaluationPlaySample = { sampleClicks += 1 },
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("系统评估").performClick()
+        composeRule.onNodeWithTag("evaluation-template-9501").performClick()
+
+        composeRule.onNodeWithTag("evaluation-execution-screen").assertIsDisplayed()
+        composeRule.onNodeWithText("点击录音并持续发音bā").assertIsDisplayed()
+        composeRule.onNodeWithTag("evaluation-stage-screen").assertDoesNotExist()
+        composeRule.onNodeWithText("播放标准音").performClick()
+        assertEquals(1, sampleClicks)
     }
 
     @Test

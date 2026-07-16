@@ -1,19 +1,52 @@
 package com.yuanyin.children.evaluation.ui
 
 import com.yuanyin.children.auth.model.UserMode
+import com.yuanyin.children.core.audio.AudioCaptureConfiguration
+import com.yuanyin.children.core.audio.AudioCaptureEvent
+import com.yuanyin.children.core.audio.AudioCaptureState
+import com.yuanyin.children.core.audio.AudioCleanupResult
+import com.yuanyin.children.core.audio.AudioContainer
+import com.yuanyin.children.core.audio.AudioError
+import com.yuanyin.children.core.audio.AudioFile
+import com.yuanyin.children.core.audio.AudioFileInfoResult
+import com.yuanyin.children.core.audio.AudioFilePurpose
+import com.yuanyin.children.core.audio.AudioFileResult
+import com.yuanyin.children.core.audio.AudioFileStore
 import com.yuanyin.children.core.audio.AudioOperationResult
 import com.yuanyin.children.core.audio.AudioPlayback
 import com.yuanyin.children.core.audio.AudioPlaybackEvent
 import com.yuanyin.children.core.audio.AudioPlaybackState
+import com.yuanyin.children.core.audio.AudioRecording
 import com.yuanyin.children.core.audio.AudioSource
+import com.yuanyin.children.core.audio.LeveledAudioCapture
+import com.yuanyin.children.core.audio.PcmAudioFormat
+import com.yuanyin.children.core.audio.WavUploadPreparer
+import com.yuanyin.children.core.audio.analysis.PlpExtractionError
+import com.yuanyin.children.core.audio.analysis.PlpExtractionResult
+import com.yuanyin.children.core.audio.analysis.PlpExtractor
+import com.yuanyin.children.core.audio.analysis.PlpFeatureFile
+import com.yuanyin.children.core.audio.analysis.SilenceDetection
+import com.yuanyin.children.core.audio.analysis.VoiceAnalysisError
+import com.yuanyin.children.core.audio.analysis.VoiceAnalysisResult
+import com.yuanyin.children.core.audio.analysis.VoiceAnalyzer
+import com.yuanyin.children.core.audio.analysis.VoiceDurationSeconds
+import com.yuanyin.children.core.audio.analysis.VoicePitchHz
+import com.yuanyin.children.core.audio.analysis.VoiceStrength
+import com.yuanyin.children.core.audio.analysis.VoiceTone
+import com.yuanyin.children.core.stage.StageTemplate
 import com.yuanyin.children.evaluation.data.CognitiveQuestionsResult
 import com.yuanyin.children.evaluation.data.EvaluationCatalogResult
+import com.yuanyin.children.evaluation.data.EvaluationExerciseResult
 import com.yuanyin.children.evaluation.data.EvaluationRepository
 import com.yuanyin.children.evaluation.data.EvaluationStagesResult
+import com.yuanyin.children.evaluation.data.EvaluationSubmissionResult
+import com.yuanyin.children.evaluation.data.EvaluationUploadFile
+import com.yuanyin.children.evaluation.data.EvaluationUploadFormat
 import com.yuanyin.children.evaluation.model.CognitiveGroup
 import com.yuanyin.children.evaluation.model.CognitiveQuestion
 import com.yuanyin.children.evaluation.model.CognitiveQuestionSet
-import com.yuanyin.children.evaluation.model.EvaluationStageCatalog
+import com.yuanyin.children.evaluation.model.EvaluationExercise
+import com.yuanyin.children.evaluation.model.EvaluationStage
 import com.yuanyin.children.evaluation.model.EvaluationTemplate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -36,6 +69,10 @@ class EvaluationViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private lateinit var repository: FakeEvaluationRepository
     private lateinit var playback: FakeEvaluationPlayback
+    private lateinit var capture: FakeEvaluationCapture
+    private lateinit var fileStore: FakeEvaluationFileStore
+    private lateinit var wavPreparer: FakeWavPreparer
+    private lateinit var analyzer: FakeVoiceAnalyzer
     private lateinit var viewModel: EvaluationViewModel
 
     @Before
@@ -43,7 +80,20 @@ class EvaluationViewModelTest {
         Dispatchers.setMain(dispatcher)
         repository = FakeEvaluationRepository()
         playback = FakeEvaluationPlayback()
-        viewModel = EvaluationViewModel(repository, playback)
+        capture = FakeEvaluationCapture()
+        fileStore = FakeEvaluationFileStore()
+        wavPreparer = FakeWavPreparer()
+        analyzer = FakeVoiceAnalyzer()
+        viewModel =
+            EvaluationViewModel(
+                repository,
+                playback,
+                capture,
+                fileStore,
+                wavPreparer,
+                analyzer,
+                FakePlpExtractor(),
+            )
     }
 
     @After
@@ -78,20 +128,15 @@ class EvaluationViewModelTest {
         }
 
     @Test
-    fun `opens and closes speech assessment stages`() =
+    fun `opens executable speech assessment directly and closes to catalog`() =
         runTest(dispatcher) {
-            repository.stagesResult =
-                EvaluationStagesResult.Success(EvaluationStageCatalog(TEMPLATE.id, "turn-1", emptyList()))
+            repository.exerciseResult = EvaluationExerciseResult.Success(EXERCISE)
 
             viewModel.openTemplate("2002", TEMPLATE)
             advanceUntilIdle()
 
             assertEquals(TEMPLATE, viewModel.stageState.value.template)
-            assertEquals(
-                "turn-1",
-                viewModel.stageState.value.catalog
-                    ?.turn,
-            )
+            assertEquals(EXERCISE, viewModel.stageState.value.exercise)
 
             viewModel.closeTemplate()
             assertEquals(EvaluationStageUiState(), viewModel.stageState.value)
@@ -120,13 +165,36 @@ class EvaluationViewModelTest {
             assertEquals(CognitiveUiState(), viewModel.cognitiveState.value)
             assertEquals(3, playback.stopCalls)
         }
+
+    @Test
+    fun `records analyzes and submits sound assessment`() =
+        runTest(dispatcher) {
+            repository.exerciseResult = EvaluationExerciseResult.Success(EXERCISE)
+            viewModel.openTemplate("2002", TEMPLATE)
+            advanceUntilIdle()
+
+            viewModel.startEvaluationRecording()
+            advanceUntilIdle()
+            assertEquals(true, viewModel.stageState.value.isRecording)
+
+            capture.completeRecording()
+            advanceUntilIdle()
+
+            assertEquals(true, viewModel.stageState.value.isCompleted)
+            assertEquals(10f, viewModel.stageState.value.score)
+            assertEquals(EvaluationUploadFormat.Pcm, repository.submittedUpload?.format)
+            assertEquals(10f, repository.submittedScore)
+        }
 }
 
 private class FakeEvaluationRepository : EvaluationRepository {
     var catalogResult: EvaluationCatalogResult = EvaluationCatalogResult.Empty
     var stagesResult: EvaluationStagesResult = EvaluationStagesResult.Empty
     var questionsResult: CognitiveQuestionsResult = CognitiveQuestionsResult.Empty
+    var exerciseResult: EvaluationExerciseResult = EvaluationExerciseResult.Empty
     var catalogCalls = 0
+    var submittedUpload: EvaluationUploadFile? = null
+    var submittedScore: Float? = null
 
     override suspend fun getCatalog(
         userId: String,
@@ -141,10 +209,114 @@ private class FakeEvaluationRepository : EvaluationRepository {
         templateId: Int,
     ): EvaluationStagesResult = stagesResult
 
+    override suspend fun getExercise(
+        userId: String,
+        templateId: Int,
+    ): EvaluationExerciseResult = exerciseResult
+
+    override suspend fun submitRecording(
+        userId: String,
+        exercise: EvaluationExercise,
+        upload: EvaluationUploadFile,
+        score: Float,
+    ): EvaluationSubmissionResult {
+        submittedUpload = upload
+        submittedScore = score
+        return EvaluationSubmissionResult.Success
+    }
+
     override suspend fun getCognitiveQuestions(
         userId: String,
         groupId: Int,
     ): CognitiveQuestionsResult = questionsResult
+}
+
+private class FakeEvaluationCapture : LeveledAudioCapture {
+    override val state = MutableStateFlow<AudioCaptureState>(AudioCaptureState.Idle)
+    override val events = MutableSharedFlow<AudioCaptureEvent>()
+    override val inputLevelPercent = MutableStateFlow(0)
+    override val inputLevelSamples = MutableSharedFlow<Int>()
+    private var target: AudioFile? = null
+
+    override suspend fun start(
+        target: AudioFile,
+        configuration: AudioCaptureConfiguration,
+    ): AudioOperationResult {
+        this.target = target
+        state.value = AudioCaptureState.Recording(target, 1L)
+        return AudioOperationResult.Accepted
+    }
+
+    override suspend fun stop() = AudioOperationResult.Accepted
+
+    override suspend fun cancel() = AudioOperationResult.Accepted
+
+    override suspend fun interrupt(error: AudioError) = AudioOperationResult.Accepted
+
+    suspend fun completeRecording() {
+        val recording = AudioRecording.fromBytes(requireNotNull(target), PcmAudioFormat.SpeechAnalysis, 32_000)
+        state.value = AudioCaptureState.Idle
+        events.emit(AudioCaptureEvent.Completed(recording))
+    }
+}
+
+private class FakeEvaluationFileStore : AudioFileStore {
+    private var nextId = 0
+
+    override suspend fun createTemporary(
+        purpose: AudioFilePurpose,
+        container: AudioContainer,
+    ): AudioFileResult {
+        nextId += 1
+        val extension = if (container == AudioContainer.Wav) "wav" else "pcm"
+        return AudioFileResult.Success(
+            AudioFile("file$nextId", "/managed/file$nextId.$extension", purpose, container),
+        )
+    }
+
+    override suspend fun inspect(file: AudioFile) = AudioFileInfoResult.Failure(AudioError.FileIo)
+
+    override suspend fun delete(file: AudioFile) = AudioOperationResult.Accepted
+
+    override suspend fun clearExpired(
+        purpose: AudioFilePurpose,
+        createdBeforeEpochMillis: Long,
+    ) = AudioCleanupResult(0, 0, 0)
+}
+
+private class FakeWavPreparer : WavUploadPreparer {
+    override suspend fun prepare(recording: AudioRecording) =
+        AudioFileResult.Success(
+            AudioFile(
+                "wav",
+                "/managed/analysis.wav",
+                AudioFilePurpose.AlgorithmIntermediate,
+                AudioContainer.Wav,
+            ),
+        )
+}
+
+private class FakeVoiceAnalyzer : VoiceAnalyzer {
+    override suspend fun detectSilence(wav: AudioFile): VoiceAnalysisResult<SilenceDetection> = failedAnalysis()
+
+    override suspend fun detectPitch(wav: AudioFile): VoiceAnalysisResult<VoicePitchHz> = failedAnalysis()
+
+    override suspend fun detectDuration(wav: AudioFile): VoiceAnalysisResult<VoiceDurationSeconds> = failedAnalysis()
+
+    override suspend fun detectStrength(wav: AudioFile): VoiceAnalysisResult<VoiceStrength> =
+        VoiceAnalysisResult.Success(VoiceStrength(70.0))
+
+    override suspend fun detectTone(wav: AudioFile): VoiceAnalysisResult<VoiceTone> = failedAnalysis()
+
+    private fun <T> failedAnalysis(): VoiceAnalysisResult<T> =
+        VoiceAnalysisResult.Failure(VoiceAnalysisError.NativeFailure)
+}
+
+private class FakePlpExtractor : PlpExtractor {
+    override suspend fun extract(wav: AudioFile): PlpExtractionResult =
+        PlpExtractionResult.Failure(PlpExtractionError.ProcessingFailure)
+
+    override suspend fun delete(file: PlpFeatureFile) = true
 }
 
 private class FakeEvaluationPlayback : AudioPlayback {
@@ -180,6 +352,25 @@ private class FakeEvaluationPlayback : AudioPlayback {
 
 private val TEMPLATE =
     EvaluationTemplate(9401, "声强评估", "https://emotionannotation.siat.ac.cn/lansys/local-media/e.jpg", false)
+private val EXERCISE =
+    EvaluationExercise(
+        templateId = TEMPLATE.id,
+        turn = "turn-1",
+        stage =
+            EvaluationStage(
+                id = 9401,
+                name = "声强评估",
+                imageUrl = TEMPLATE.imageUrl,
+                totalParts = 1,
+                template = StageTemplate.SoundEvaluation,
+                evaluationCount = 0,
+                lastEvaluatedAt = "",
+            ),
+        partId = 9401,
+        instruction = "点击录音并持续发音bā",
+        posterUrl = "https://emotionannotation.siat.ac.cn/lansys/local-media/sound.png",
+        sampleAudioUrl = "https://emotionannotation.siat.ac.cn/lansys/local-media/ba.mp3",
+    )
 private val GROUP = CognitiveGroup(4, "MoCA", 10, 2, "量表总分30分")
 private val QUESTION_SET =
     CognitiveQuestionSet(

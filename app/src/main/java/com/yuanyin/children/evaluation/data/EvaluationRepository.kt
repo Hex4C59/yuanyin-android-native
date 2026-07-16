@@ -11,10 +11,23 @@ import com.yuanyin.children.core.stage.StageTemplateResolution
 import com.yuanyin.children.evaluation.model.CognitiveGroup
 import com.yuanyin.children.evaluation.model.CognitiveQuestion
 import com.yuanyin.children.evaluation.model.CognitiveQuestionSet
+import com.yuanyin.children.evaluation.model.EvaluationExercise
+import com.yuanyin.children.evaluation.model.EvaluationPromptOption
 import com.yuanyin.children.evaluation.model.EvaluationStage
 import com.yuanyin.children.evaluation.model.EvaluationStageCatalog
 import com.yuanyin.children.evaluation.model.EvaluationTemplate
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.asRequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.File
 import java.net.URI
 
 interface EvaluationRepository {
@@ -27,6 +40,18 @@ interface EvaluationRepository {
         userId: String,
         templateId: Int,
     ): EvaluationStagesResult
+
+    suspend fun getExercise(
+        userId: String,
+        templateId: Int,
+    ): EvaluationExerciseResult
+
+    suspend fun submitRecording(
+        userId: String,
+        exercise: EvaluationExercise,
+        upload: EvaluationUploadFile,
+        score: Float,
+    ): EvaluationSubmissionResult
 
     suspend fun getCognitiveQuestions(
         userId: String,
@@ -63,6 +88,51 @@ sealed interface EvaluationStagesResult {
     ) : EvaluationStagesResult
 }
 
+sealed interface EvaluationExerciseResult {
+    data class Success(
+        val exercise: EvaluationExercise,
+    ) : EvaluationExerciseResult
+
+    data object Empty : EvaluationExerciseResult
+
+    data object InvalidResponse : EvaluationExerciseResult
+
+    data class Failure(
+        val error: AppError,
+    ) : EvaluationExerciseResult
+}
+
+enum class EvaluationUploadFormat(
+    val extension: String,
+) {
+    Pcm("pcm"),
+    Plp("plp"),
+}
+
+data class EvaluationUploadFile(
+    val absolutePath: String,
+    val format: EvaluationUploadFormat,
+) {
+    init {
+        require(
+            (absolutePath.startsWith('/') || File(absolutePath).isAbsolute) &&
+                ".." !in absolutePath.replace('\\', '/').split('/'),
+        )
+    }
+}
+
+sealed interface EvaluationSubmissionResult {
+    data object Success : EvaluationSubmissionResult
+
+    data object InvalidRequest : EvaluationSubmissionResult
+
+    data object InvalidResponse : EvaluationSubmissionResult
+
+    data class Failure(
+        val error: AppError,
+    ) : EvaluationSubmissionResult
+}
+
 sealed interface CognitiveQuestionsResult {
     data class Success(
         val questionSet: CognitiveQuestionSet,
@@ -80,6 +150,7 @@ sealed interface CognitiveQuestionsResult {
 class DefaultEvaluationRepository(
     private val api: EvaluationApi,
     private val timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS,
+    private val json: Json = Json { ignoreUnknownKeys = true },
 ) : EvaluationRepository {
     override suspend fun getCatalog(
         userId: String,
@@ -117,6 +188,89 @@ class DefaultEvaluationRepository(
         return when (val result = timedCall { api.getStages(userId, templateId) }) {
             is NetworkResult.Failure -> EvaluationStagesResult.Failure(result.error)
             is NetworkResult.Success -> result.value.toModel(templateId)
+        }
+    }
+
+    override suspend fun getExercise(
+        userId: String,
+        templateId: Int,
+    ): EvaluationExerciseResult {
+        val catalog =
+            when (val result = getStages(userId, templateId)) {
+                is EvaluationStagesResult.Success -> result.catalog
+                EvaluationStagesResult.Empty -> return EvaluationExerciseResult.Empty
+                EvaluationStagesResult.InvalidResponse -> return EvaluationExerciseResult.InvalidResponse
+                is EvaluationStagesResult.Failure -> return EvaluationExerciseResult.Failure(result.error)
+            }
+        val stage = catalog.stages.singleOrNull() ?: return EvaluationExerciseResult.InvalidResponse
+        if (stage.totalParts != 1) return EvaluationExerciseResult.InvalidResponse
+        return when (val result = timedCall { api.getPart(userId, stage.id, 1) }) {
+            is NetworkResult.Failure -> EvaluationExerciseResult.Failure(result.error)
+            is NetworkResult.Success -> result.value.toExercise(catalog, stage)
+        }
+    }
+
+    override suspend fun submitRecording(
+        userId: String,
+        exercise: EvaluationExercise,
+        upload: EvaluationUploadFile,
+        score: Float,
+    ): EvaluationSubmissionResult {
+        val policy = exercise.stage.template.submissionPolicy() ?: return EvaluationSubmissionResult.InvalidRequest
+        if (
+            userId.isBlank() ||
+            exercise.partId <= 0 ||
+            !score.isFinite() ||
+            upload.format != policy.format ||
+            !File(upload.absolutePath).isFile
+        ) {
+            return EvaluationSubmissionResult.InvalidRequest
+        }
+        val uploadResult =
+            withTimeoutOrNull(SUBMISSION_TIMEOUT_MILLIS) {
+                networkCall {
+                    api.uploadVoice(
+                        userId = userId.toRequestBody(TEXT_MEDIA_TYPE),
+                        partId = exercise.partId.toString().toRequestBody(TEXT_MEDIA_TYPE),
+                        turn = exercise.turn.toRequestBody(TEXT_MEDIA_TYPE),
+                        file =
+                            MultipartBody.Part.createFormData(
+                                "file",
+                                "evaluation.${upload.format.extension}",
+                                File(upload.absolutePath).asRequestBody(BINARY_MEDIA_TYPE),
+                            ),
+                    )
+                }
+            } ?: return EvaluationSubmissionResult.Failure(AppError.Timeout)
+        val uploadResponse =
+            when (uploadResult) {
+                is NetworkResult.Failure -> return EvaluationSubmissionResult.Failure(uploadResult.error)
+                is NetworkResult.Success -> uploadResult.value
+            }
+        if (uploadResponse.result != "success") return EvaluationSubmissionResult.InvalidResponse
+        val voiceUrl =
+            uploadResponse.voiceUrl?.trim().approvedEvaluationVoiceUrl(userId, exercise)
+                ?: return EvaluationSubmissionResult.InvalidResponse
+        return when (
+            val record =
+                timedCall {
+                    api.recordEvaluation(
+                        userId = userId,
+                        partId = exercise.partId,
+                        voiceUrl = voiceUrl,
+                        score = score,
+                        turn = exercise.turn,
+                        status = policy.status,
+                    )
+                }
+        ) {
+            is NetworkResult.Failure -> EvaluationSubmissionResult.Failure(record.error)
+            is NetworkResult.Success ->
+                if (record.value.result == "success") {
+                    EvaluationSubmissionResult.Success
+                } else {
+                    EvaluationSubmissionResult.InvalidResponse
+                }
         }
     }
 
@@ -214,6 +368,64 @@ class DefaultEvaluationRepository(
         return EvaluationStagesResult.Success(catalog)
     }
 
+    private fun EvaluationPartResponse.toExercise(
+        catalog: EvaluationStageCatalog,
+        stage: EvaluationStage,
+    ): EvaluationExerciseResult {
+        if (result != "success") return EvaluationExerciseResult.InvalidResponse
+        val id = partId?.takeIf { it > 0 } ?: return EvaluationExerciseResult.InvalidResponse
+        val root =
+            runCatching { json.parseToJsonElement(data.orEmpty()).jsonObject }.getOrNull()
+                ?: return EvaluationExerciseResult.InvalidResponse
+        val instruction =
+            root.text("text").takeIf(String::isNotBlank)
+                ?: return EvaluationExerciseResult.InvalidResponse
+        val pictures = root["pictures"] as? JsonObject
+        val nestedOptions =
+            ((pictures?.get("picture_url") as? JsonArray).orEmpty()).mapNotNull { element ->
+                val option = element as? JsonObject ?: return@mapNotNull null
+                val image = option.media("picture_url") ?: return@mapNotNull null
+                EvaluationPromptOption(option.text("text"), image)
+            }
+        val singlePicture = pictures?.media("picture_url").orEmpty()
+        val promptText = pictures?.text("text").orEmpty().replace("<br>", "\n", ignoreCase = true)
+        val sampleAudio =
+            root.media("sound_url")
+                ?: root.media("sound_Url")
+                ?: pictures?.media("sound_Url")
+                ?: ""
+        val poster = root.media("poster_url") ?: singlePicture
+        val options =
+            if (nestedOptions.isNotEmpty()) {
+                nestedOptions
+            } else {
+                pictures
+                    ?.filterValues { it is kotlinx.serialization.json.JsonPrimitive }
+                    ?.mapNotNull { (label, value) ->
+                        val image =
+                            value.jsonPrimitive.content.approvedInternalMediaUrlOrNull() ?: return@mapNotNull null
+                        EvaluationPromptOption(label, image)
+                    }.orEmpty()
+            }
+        return runCatching {
+            EvaluationExercise(
+                templateId = catalog.templateId,
+                turn = catalog.turn,
+                stage = stage,
+                partId = id,
+                instruction = instruction,
+                promptText = promptText,
+                posterUrl = poster,
+                animationUrl = root.media("animation_url").orEmpty(),
+                sampleAudioUrl = sampleAudio,
+                options = options,
+            )
+        }.fold(
+            onSuccess = { EvaluationExerciseResult.Success(it) },
+            onFailure = { EvaluationExerciseResult.InvalidResponse },
+        )
+    }
+
     private fun CognitiveQuestionsResponse.toModel(expectedGroupId: Int): CognitiveQuestionsResult {
         if (result != "success" || (groupId != null && groupId != expectedGroupId)) {
             return CognitiveQuestionsResult.InvalidResponse
@@ -272,6 +484,42 @@ class DefaultEvaluationRepository(
         return trim().approvedInternalMediaUrlOrNull()
     }
 
+    private fun JsonObject.text(key: String): String = (this[key] as? JsonPrimitive)?.content.orEmpty().trim()
+
+    private fun JsonObject.media(key: String): String? =
+        text(key).takeIf(String::isNotBlank)?.approvedInternalMediaUrlOrNull()
+
+    private fun String?.approvedEvaluationVoiceUrl(
+        userId: String,
+        exercise: EvaluationExercise,
+    ): String? {
+        val raw = this?.takeIf(String::isNotBlank) ?: return null
+        val approved = raw.approvedInternalMediaUrlOrNull() ?: return null
+        val path = runCatching { URI(approved).path }.getOrNull() ?: return null
+        val prefix = "/lansys/local-media/user-generated/evaluation/$userId/${exercise.turn}/${exercise.partId}/"
+        return raw.takeIf { path.startsWith(prefix) }
+    }
+
+    private data class SubmissionPolicy(
+        val format: EvaluationUploadFormat,
+        val status: Int,
+    )
+
+    private fun com.yuanyin.children.core.stage.StageTemplate.submissionPolicy(): SubmissionPolicy? =
+        when (this) {
+            com.yuanyin.children.core.stage.StageTemplate.SoundEvaluation,
+            com.yuanyin.children.core.stage.StageTemplate.DurationEvaluation,
+            com.yuanyin.children.core.stage.StageTemplate.PitchEvaluation,
+            -> SubmissionPolicy(EvaluationUploadFormat.Pcm, 2)
+            com.yuanyin.children.core.stage.StageTemplate.QualityEvaluationUp,
+            com.yuanyin.children.core.stage.StageTemplate.QualityEvaluationDown,
+            -> SubmissionPolicy(EvaluationUploadFormat.Plp, 0)
+            com.yuanyin.children.core.stage.StageTemplate.ClearEvaluation,
+            com.yuanyin.children.core.stage.StageTemplate.FluencyEvaluation,
+            -> SubmissionPolicy(EvaluationUploadFormat.Pcm, 0)
+            else -> null
+        }
+
     private fun String.isImageReference(): Boolean {
         val path = runCatching { URI(this).path }.getOrNull() ?: return false
         return IMAGE_EXTENSIONS.any { path.endsWith(it, ignoreCase = true) }
@@ -295,7 +543,10 @@ class DefaultEvaluationRepository(
 
     private companion object {
         const val DEFAULT_TIMEOUT_MILLIS = 5_000L
+        const val SUBMISSION_TIMEOUT_MILLIS = 65_000L
         const val COURSE_EVALUATION_TEMPLATE_ID = 4
         val IMAGE_EXTENSIONS = listOf(".png", ".jpg", ".jpeg", ".gif", ".webp")
+        val TEXT_MEDIA_TYPE = "text/plain".toMediaType()
+        val BINARY_MEDIA_TYPE = "application/octet-stream".toMediaType()
     }
 }

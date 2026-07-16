@@ -55,7 +55,15 @@ class MainActivity : ComponentActivity() {
     }
     private val evaluationViewModel: EvaluationViewModel by viewModels {
         (application as YuanyinApplication).appContainer.let { container ->
-            EvaluationViewModel.factory(container.evaluationRepository, container.audioPlayback)
+            EvaluationViewModel.factory(
+                repository = container.evaluationRepository,
+                audioPlayback = container.audioPlayback,
+                audioCapture = container.audioCapture,
+                audioFileStore = container.audioFileStore,
+                wavUploadPreparer = container.wavUploadPreparer,
+                voiceAnalyzer = container.voiceAnalyzer,
+                plpExtractor = container.plpExtractor,
+            )
         }
     }
     private val newsViewModel: NewsViewModel by viewModels {

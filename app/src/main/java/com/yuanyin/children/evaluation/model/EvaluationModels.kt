@@ -45,6 +45,29 @@ data class EvaluationStageCatalog(
     }
 }
 
+data class EvaluationPromptOption(
+    val label: String,
+    val imageUrl: String,
+)
+
+data class EvaluationExercise(
+    val templateId: Int,
+    val turn: String,
+    val stage: EvaluationStage,
+    val partId: Int,
+    val instruction: String,
+    val promptText: String = "",
+    val posterUrl: String = "",
+    val animationUrl: String = "",
+    val sampleAudioUrl: String = "",
+    val options: List<EvaluationPromptOption> = emptyList(),
+) {
+    init {
+        require(templateId > 0 && turn.isNotBlank() && partId > 0)
+        require(instruction.isNotBlank())
+    }
+}
+
 data class CognitiveGroup(
     val id: Int,
     val name: String,

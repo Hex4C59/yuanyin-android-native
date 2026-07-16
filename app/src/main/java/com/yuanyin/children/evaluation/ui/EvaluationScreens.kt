@@ -1,5 +1,9 @@
 package com.yuanyin.children.evaluation.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -32,6 +36,8 @@ import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -39,6 +45,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,16 +62,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.yuanyin.children.evaluation.model.CognitiveGroup
 import com.yuanyin.children.evaluation.model.CognitiveQuestion
-import com.yuanyin.children.evaluation.model.EvaluationStage
 import com.yuanyin.children.evaluation.model.EvaluationTemplate
 import com.yuanyin.children.ui.InternalMediaImage
 import com.yuanyin.children.ui.YuanyinLayout
+import kotlin.math.roundToInt
 
 @Composable
 fun EvaluationScreen(
@@ -76,6 +85,11 @@ fun EvaluationScreen(
     onTemplateClick: (EvaluationTemplate) -> Unit,
     onTemplateBack: () -> Unit,
     onTemplateRetry: (EvaluationTemplate) -> Unit,
+    onPlayEvaluationSample: () -> Unit,
+    onStartEvaluationRecording: () -> Unit,
+    onStopEvaluationRecording: () -> Unit,
+    onEvaluationPermissionDenied: () -> Unit,
+    onRetryEvaluationSubmission: () -> Unit,
     onCognitiveClick: (CognitiveGroup) -> Unit,
     onCognitiveBack: () -> Unit,
     onCognitiveRetry: (CognitiveGroup) -> Unit,
@@ -99,10 +113,15 @@ fun EvaluationScreen(
                 modifier = modifier,
             )
         stageState.template != null ->
-            EvaluationStageScreen(
+            EvaluationExecutionScreen(
                 state = stageState,
                 onBack = onTemplateBack,
                 onRetry = onTemplateRetry,
+                onPlaySample = onPlayEvaluationSample,
+                onStartRecording = onStartEvaluationRecording,
+                onStopRecording = onStopEvaluationRecording,
+                onPermissionDenied = onEvaluationPermissionDenied,
+                onRetrySubmission = onRetryEvaluationSubmission,
                 modifier = modifier,
             )
         else ->
@@ -330,66 +349,186 @@ private fun CognitiveGroupCard(
 }
 
 @Composable
-private fun EvaluationStageScreen(
+private fun EvaluationExecutionScreen(
     state: EvaluationStageUiState,
     onBack: () -> Unit,
     onRetry: (EvaluationTemplate) -> Unit,
+    onPlaySample: () -> Unit,
+    onStartRecording: () -> Unit,
+    onStopRecording: () -> Unit,
+    onPermissionDenied: () -> Unit,
+    onRetrySubmission: () -> Unit,
     modifier: Modifier,
 ) {
     val template = requireNotNull(state.template)
-    Column(modifier.fillMaxSize().testTag("evaluation-stage-screen")) {
+    val context = LocalContext.current
+    val permissionLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) onStartRecording() else onPermissionDenied()
+        }
+    val requestRecording = {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            onStartRecording()
+        } else {
+            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+    Column(modifier.fillMaxSize().testTag("evaluation-execution-screen")) {
         AssessmentBackRow(template.name, onBack)
         when {
             state.isLoading -> LoadingState(Modifier.weight(1f))
-            state.message != null -> MessageState(state.message, { onRetry(template) }, Modifier.weight(1f))
-            state.catalog == null || state.catalog.stages.isEmpty() -> CenteredText("暂无评估阶段。", Modifier.weight(1f))
+            state.exercise == null && state.message != null ->
+                MessageState(state.message, { onRetry(template) }, Modifier.weight(1f))
+            state.exercise == null -> CenteredText("暂无评估题目。", Modifier.weight(1f))
             else ->
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(360.dp),
-                    modifier = Modifier.fillMaxWidth().weight(1f),
-                    contentPadding = PaddingValues(vertical = YuanyinLayout.inlineSpacing),
-                    horizontalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),
-                    verticalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),
-                ) {
-                    items(state.catalog.stages, key = EvaluationStage::id) { stage -> EvaluationStageCard(stage) }
-                }
+                EvaluationExerciseContent(
+                    state = state,
+                    onPlaySample = onPlaySample,
+                    onRecord = requestRecording,
+                    onStopRecording = onStopRecording,
+                    onRetrySubmission = onRetrySubmission,
+                    modifier = Modifier.weight(1f),
+                )
         }
     }
 }
 
 @Composable
-private fun EvaluationStageCard(stage: EvaluationStage) {
-    Card(
-        modifier = Modifier.fillMaxWidth().height(132.dp).testTag("evaluation-stage-${stage.id}"),
-        shape = RoundedCornerShape(6.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    ) {
-        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            InternalMediaImage(
-                imageUrl = stage.imageUrl,
-                contentDescription = stage.name,
-                modifier = Modifier.width(148.dp).fillMaxHeight(),
-                contentScale = ContentScale.Fit,
-            )
-            Column(
-                Modifier.weight(1f).padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(7.dp),
+private fun EvaluationExerciseContent(
+    state: EvaluationStageUiState,
+    onPlaySample: () -> Unit,
+    onRecord: () -> Unit,
+    onStopRecording: () -> Unit,
+    onRetrySubmission: () -> Unit,
+    modifier: Modifier,
+) {
+    val exercise = requireNotNull(state.exercise)
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val wide = maxWidth >= 720.dp
+        val visual: @Composable (Modifier) -> Unit = { visualModifier ->
+            Card(
+                modifier = visualModifier,
+                shape = RoundedCornerShape(6.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
             ) {
-                Text(stage.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Column(
+                    Modifier.fillMaxSize().padding(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    if (exercise.options.isNotEmpty()) {
+                        LazyVerticalGrid(
+                            columns = GridCells.Adaptive(104.dp),
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            items(exercise.options, key = { it.label }) { option ->
+                                Column(
+                                    modifier = Modifier.height(132.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    InternalMediaImage(
+                                        imageUrl = option.imageUrl,
+                                        contentDescription = option.label,
+                                        modifier = Modifier.fillMaxWidth().weight(1f),
+                                        contentScale = ContentScale.Fit,
+                                    )
+                                    Text(option.label, style = MaterialTheme.typography.titleMedium)
+                                }
+                            }
+                        }
+                    } else if (exercise.posterUrl.isNotBlank()) {
+                        InternalMediaImage(
+                            imageUrl = exercise.posterUrl,
+                            contentDescription = exercise.stage.name,
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Fit,
+                        )
+                    } else {
+                        Icon(Icons.Default.GraphicEq, contentDescription = null, modifier = Modifier.size(72.dp))
+                    }
+                }
+            }
+        }
+        val controls: @Composable (Modifier) -> Unit = { controlsModifier ->
+            Column(
+                controlsModifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
                 Text(
-                    "共 ${stage.totalParts} 项 · 已评估 ${stage.evaluationCount} 次",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall,
+                    exercise.instruction,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold,
                 )
-                if (stage.lastEvaluatedAt.isNotBlank()) {
-                    Text(
-                        "最近评估：${stage.lastEvaluatedAt}",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                if (exercise.promptText.isNotBlank()) {
+                    Text(exercise.promptText, style = MaterialTheme.typography.titleLarge)
+                }
+                if (exercise.sampleAudioUrl.isNotBlank()) {
+                    Button(onClick = onPlaySample, enabled = !state.isRecording && !state.isSubmitting) {
+                        Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("播放标准音")
+                    }
+                }
+                if (state.isRecording) {
+                    LinearProgressIndicator(
+                        progress = { state.inputLevelPercent / 100f },
+                        modifier = Modifier.fillMaxWidth().testTag("evaluation-input-level"),
                     )
                 }
+                state.score?.let { score ->
+                    Text(
+                        if (exercise.stage.template ==
+                            com.yuanyin.children.core.stage.StageTemplate.DurationEvaluation
+                        ) {
+                            "检测音长 %.1f 秒".format(score)
+                        } else if (score > 0f) {
+                            "本次得分 ${score.roundToInt()}"
+                        } else {
+                            "录音已完成"
+                        },
+                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
+                state.message?.let { Text(it.text(), color = MaterialTheme.colorScheme.error) }
+                Button(
+                    onClick =
+                        when {
+                            state.isRecording -> onStopRecording
+                            state.canRetrySubmission -> onRetrySubmission
+                            else -> onRecord
+                        },
+                    enabled = !state.isProcessing && !state.isSubmitting && !state.isCompleted,
+                    modifier = Modifier.fillMaxWidth().height(56.dp).testTag("evaluation-record"),
+                ) {
+                    Icon(if (state.isRecording) Icons.Default.Stop else Icons.Default.Mic, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        when {
+                            state.isCompleted -> "评估已完成"
+                            state.isProcessing -> "正在分析"
+                            state.isSubmitting -> "正在提交"
+                            state.canRetrySubmission -> "重新提交"
+                            state.isRecording -> "停止录音"
+                            else -> "开始录音"
+                        },
+                    )
+                }
+            }
+        }
+        if (wide) {
+            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                visual(Modifier.weight(1.25f).fillMaxHeight())
+                controls(Modifier.weight(0.75f).fillMaxHeight())
+            }
+        } else {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                visual(Modifier.fillMaxWidth().height(340.dp))
+                controls(Modifier.fillMaxWidth())
             }
         }
     }
@@ -685,6 +824,12 @@ private fun EvaluationMessage.text(): String =
         EvaluationMessage.Timeout -> "请求超时，请稍后重试。"
         EvaluationMessage.InvalidResponse -> "评估数据异常，请稍后重试。"
         EvaluationMessage.AudioPlaybackFailed -> "题目语音播放失败。"
+        EvaluationMessage.PermissionDenied -> "需要麦克风权限才能开始评估。"
+        EvaluationMessage.RecordingUnavailable -> "录音设备暂不可用，请稍后重试。"
+        EvaluationMessage.RecordingInterrupted -> "录音已中断，请重新录制。"
+        EvaluationMessage.RecordingTooShort -> "录音时间太短，请重新录制。"
+        EvaluationMessage.AnalysisFailed -> "录音分析失败，请重新录制。"
+        EvaluationMessage.SubmissionFailed -> "评估提交失败，请检查网络后重试。"
         EvaluationMessage.Unexpected -> "加载评估失败，请稍后重试。"
     }
 

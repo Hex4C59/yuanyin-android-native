@@ -4,24 +4,48 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.yuanyin.children.auth.model.UserMode
+import com.yuanyin.children.core.audio.AudioCaptureConfiguration
+import com.yuanyin.children.core.audio.AudioCaptureEvent
+import com.yuanyin.children.core.audio.AudioContainer
+import com.yuanyin.children.core.audio.AudioError
+import com.yuanyin.children.core.audio.AudioFile
+import com.yuanyin.children.core.audio.AudioFilePurpose
+import com.yuanyin.children.core.audio.AudioFileResult
+import com.yuanyin.children.core.audio.AudioFileStore
+import com.yuanyin.children.core.audio.AudioOperationResult
 import com.yuanyin.children.core.audio.AudioPlayback
 import com.yuanyin.children.core.audio.AudioPlaybackState
+import com.yuanyin.children.core.audio.AudioRecording
 import com.yuanyin.children.core.audio.AudioSource
+import com.yuanyin.children.core.audio.LeveledAudioCapture
+import com.yuanyin.children.core.audio.PcmAudioFormat
+import com.yuanyin.children.core.audio.WavUploadPreparer
+import com.yuanyin.children.core.audio.analysis.PlpExtractionResult
+import com.yuanyin.children.core.audio.analysis.PlpExtractor
+import com.yuanyin.children.core.audio.analysis.PlpFeatureFile
+import com.yuanyin.children.core.audio.analysis.VoiceAnalysisResult
+import com.yuanyin.children.core.audio.analysis.VoiceAnalyzer
 import com.yuanyin.children.core.network.AppError
+import com.yuanyin.children.core.stage.StageTemplate
 import com.yuanyin.children.evaluation.data.CognitiveQuestionsResult
 import com.yuanyin.children.evaluation.data.EvaluationCatalogResult
+import com.yuanyin.children.evaluation.data.EvaluationExerciseResult
 import com.yuanyin.children.evaluation.data.EvaluationRepository
-import com.yuanyin.children.evaluation.data.EvaluationStagesResult
+import com.yuanyin.children.evaluation.data.EvaluationSubmissionResult
+import com.yuanyin.children.evaluation.data.EvaluationUploadFile
+import com.yuanyin.children.evaluation.data.EvaluationUploadFormat
 import com.yuanyin.children.evaluation.model.CognitiveGroup
 import com.yuanyin.children.evaluation.model.CognitiveQuestion
 import com.yuanyin.children.evaluation.model.CognitiveQuestionSet
-import com.yuanyin.children.evaluation.model.EvaluationStageCatalog
+import com.yuanyin.children.evaluation.model.EvaluationExercise
 import com.yuanyin.children.evaluation.model.EvaluationTemplate
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlin.math.exp
+import kotlin.math.roundToInt
 
 data class EvaluationCatalogUiState(
     val hasLoaded: Boolean = false,
@@ -34,7 +58,14 @@ data class EvaluationCatalogUiState(
 data class EvaluationStageUiState(
     val template: EvaluationTemplate? = null,
     val isLoading: Boolean = false,
-    val catalog: EvaluationStageCatalog? = null,
+    val exercise: EvaluationExercise? = null,
+    val isRecording: Boolean = false,
+    val inputLevelPercent: Int = 0,
+    val isProcessing: Boolean = false,
+    val isSubmitting: Boolean = false,
+    val score: Float? = null,
+    val isCompleted: Boolean = false,
+    val canRetrySubmission: Boolean = false,
     val message: EvaluationMessage? = null,
 )
 
@@ -56,12 +87,23 @@ enum class EvaluationMessage {
     Timeout,
     InvalidResponse,
     AudioPlaybackFailed,
+    PermissionDenied,
+    RecordingUnavailable,
+    RecordingInterrupted,
+    RecordingTooShort,
+    AnalysisFailed,
+    SubmissionFailed,
     Unexpected,
 }
 
 class EvaluationViewModel(
     private val repository: EvaluationRepository,
     private val audioPlayback: AudioPlayback,
+    private val audioCapture: LeveledAudioCapture,
+    private val audioFileStore: AudioFileStore,
+    private val wavUploadPreparer: WavUploadPreparer,
+    private val voiceAnalyzer: VoiceAnalyzer,
+    private val plpExtractor: PlpExtractor,
 ) : ViewModel() {
     private val mutableCatalogState = MutableStateFlow(EvaluationCatalogUiState())
     private val mutableStageState = MutableStateFlow(EvaluationStageUiState())
@@ -70,6 +112,15 @@ class EvaluationViewModel(
     private var catalogJob: Job? = null
     private var stageJob: Job? = null
     private var cognitiveJob: Job? = null
+    private var recordingJob: Job? = null
+    private var processingJob: Job? = null
+    private var submissionJob: Job? = null
+    private var activeRawFile: AudioFile? = null
+    private var activeWavFile: AudioFile? = null
+    private var activePlpFile: PlpFeatureFile? = null
+    private var pendingUpload: EvaluationUploadFile? = null
+    private var pendingScore: Float? = null
+    private var currentUserId: String? = null
 
     val catalogState: StateFlow<EvaluationCatalogUiState> = mutableCatalogState.asStateFlow()
     val stageState: StateFlow<EvaluationStageUiState> = mutableStageState.asStateFlow()
@@ -93,6 +144,31 @@ class EvaluationViewModel(
                                 mutableCognitiveState.value.message
                             },
                     )
+            }
+        }
+        viewModelScope.launch {
+            audioCapture.inputLevelPercent.collect { level ->
+                if (mutableStageState.value.isRecording) {
+                    mutableStageState.value = mutableStageState.value.copy(inputLevelPercent = level)
+                }
+            }
+        }
+        viewModelScope.launch {
+            audioCapture.events.collect { event ->
+                when (event) {
+                    is AudioCaptureEvent.Completed -> processRecording(event.recording)
+                    is AudioCaptureEvent.Interrupted -> {
+                        if (activeRawFile == null) return@collect
+                        discardExecutionFiles()
+                        mutableStageState.value =
+                            mutableStageState.value.copy(
+                                isRecording = false,
+                                inputLevelPercent = 0,
+                                isProcessing = false,
+                                message = EvaluationMessage.RecordingInterrupted,
+                            )
+                    }
+                }
             }
         }
     }
@@ -135,9 +211,10 @@ class EvaluationViewModel(
         template: EvaluationTemplate,
         force: Boolean = false,
     ) {
+        currentUserId = userId
         if (!force &&
             mutableStageState.value.template?.id == template.id &&
-            mutableStageState.value.catalog != null
+            mutableStageState.value.exercise != null
         ) {
             return
         }
@@ -146,12 +223,16 @@ class EvaluationViewModel(
             viewModelScope.launch {
                 mutableStageState.value = EvaluationStageUiState(template = template, isLoading = true)
                 mutableStageState.value =
-                    when (val result = repository.getStages(userId, template.id)) {
-                        is EvaluationStagesResult.Success -> EvaluationStageUiState(template, catalog = result.catalog)
-                        EvaluationStagesResult.Empty -> EvaluationStageUiState(template)
-                        EvaluationStagesResult.InvalidResponse ->
+                    when (val result = repository.getExercise(userId, template.id)) {
+                        is EvaluationExerciseResult.Success ->
+                            EvaluationStageUiState(
+                                template,
+                                exercise = result.exercise,
+                            )
+                        EvaluationExerciseResult.Empty -> EvaluationStageUiState(template)
+                        EvaluationExerciseResult.InvalidResponse ->
                             EvaluationStageUiState(template, message = EvaluationMessage.InvalidResponse)
-                        is EvaluationStagesResult.Failure ->
+                        is EvaluationExerciseResult.Failure ->
                             EvaluationStageUiState(template, message = result.error.toMessage())
                     }
             }
@@ -159,7 +240,101 @@ class EvaluationViewModel(
 
     fun closeTemplate() {
         stageJob?.cancel()
+        recordingJob?.cancel()
+        processingJob?.cancel()
+        submissionJob?.cancel()
         mutableStageState.value = EvaluationStageUiState()
+        currentUserId = null
+        viewModelScope.launch {
+            audioCapture.cancel()
+            audioPlayback.stop()
+            discardExecutionFiles()
+        }
+    }
+
+    fun playEvaluationSample() {
+        val url =
+            mutableStageState.value.exercise
+                ?.sampleAudioUrl
+                ?.takeIf(String::isNotBlank) ?: return
+        viewModelScope.launch { audioPlayback.play(AudioSource.Remote(url)) }
+    }
+
+    fun reportEvaluationPermissionDenied() {
+        mutableStageState.value = mutableStageState.value.copy(message = EvaluationMessage.PermissionDenied)
+    }
+
+    fun startEvaluationRecording() {
+        val state = mutableStageState.value
+        val exercise = state.exercise ?: return
+        if (state.isRecording || state.isProcessing || state.isSubmitting || state.isCompleted) return
+        recordingJob?.cancel()
+        processingJob?.cancel()
+        recordingJob =
+            viewModelScope.launch {
+                audioPlayback.stop()
+                discardExecutionFiles()
+                val target =
+                    when (
+                        val created =
+                            audioFileStore.createTemporary(
+                                AudioFilePurpose.Recording,
+                                AudioContainer.RawPcm,
+                            )
+                    ) {
+                        is AudioFileResult.Failure -> {
+                            mutableStageState.value = state.copy(message = EvaluationMessage.RecordingUnavailable)
+                            return@launch
+                        }
+                        is AudioFileResult.Success -> created.file
+                    }
+                activeRawFile = target
+                val configuration = exercise.stage.template.captureConfiguration()
+                when (val result = audioCapture.start(target, configuration)) {
+                    AudioOperationResult.Accepted -> {
+                        mutableStageState.value =
+                            mutableStageState.value.copy(
+                                isRecording = true,
+                                inputLevelPercent = 0,
+                                score = null,
+                                isCompleted = false,
+                                canRetrySubmission = false,
+                                message = null,
+                            )
+                    }
+                    is AudioOperationResult.RecordingReady -> processRecording(result.recording)
+                    is AudioOperationResult.Failure -> {
+                        discardExecutionFiles()
+                        mutableStageState.value = state.copy(message = result.error.toEvaluationMessage())
+                    }
+                }
+            }
+    }
+
+    fun stopEvaluationRecording() {
+        if (!mutableStageState.value.isRecording) return
+        recordingJob?.cancel()
+        recordingJob =
+            viewModelScope.launch {
+                when (val result = audioCapture.stop()) {
+                    AudioOperationResult.Accepted -> Unit
+                    is AudioOperationResult.RecordingReady -> processRecording(result.recording)
+                    is AudioOperationResult.Failure -> {
+                        discardExecutionFiles()
+                        mutableStageState.value =
+                            mutableStageState.value.copy(
+                                isRecording = false,
+                                inputLevelPercent = 0,
+                                message = result.error.toEvaluationMessage(),
+                            )
+                    }
+                }
+            }
+    }
+
+    fun retryEvaluationSubmission(userId: String) {
+        if (!mutableStageState.value.canRetrySubmission) return
+        submitPreparedRecording(userId)
     }
 
     fun openCognitiveGroup(
@@ -209,6 +384,162 @@ class EvaluationViewModel(
         closeCognitiveGroup()
     }
 
+    private fun processRecording(recording: AudioRecording) {
+        val exercise = mutableStageState.value.exercise ?: return
+        processingJob?.cancel()
+        processingJob =
+            viewModelScope.launch {
+                mutableStageState.value =
+                    mutableStageState.value.copy(
+                        isRecording = false,
+                        inputLevelPercent = 0,
+                        isProcessing = true,
+                        message = null,
+                    )
+                if (recording.durationMillis < MIN_RECORDING_MILLIS) {
+                    discardExecutionFiles()
+                    mutableStageState.value =
+                        mutableStageState.value.copy(
+                            isProcessing = false,
+                            message = EvaluationMessage.RecordingTooShort,
+                        )
+                    return@launch
+                }
+                val template = exercise.stage.template
+                if (template in PCM_WITHOUT_ANALYSIS_TEMPLATES) {
+                    pendingUpload = EvaluationUploadFile(recording.file.absolutePath, EvaluationUploadFormat.Pcm)
+                    pendingScore = 0f
+                    mutableStageState.value = mutableStageState.value.copy(isProcessing = false, score = 0f)
+                    submitPreparedRecording(currentUserId ?: return@launch)
+                    return@launch
+                }
+                val wav =
+                    when (val prepared = wavUploadPreparer.prepare(recording)) {
+                        is AudioFileResult.Failure -> {
+                            discardExecutionFiles()
+                            mutableStageState.value =
+                                mutableStageState.value.copy(
+                                    isProcessing = false,
+                                    message = EvaluationMessage.AnalysisFailed,
+                                )
+                            return@launch
+                        }
+                        is AudioFileResult.Success -> prepared.file
+                    }
+                activeWavFile = wav
+                if (template in QUALITY_TEMPLATES) {
+                    val plp =
+                        when (val extracted = plpExtractor.extract(wav)) {
+                            is PlpExtractionResult.Failure -> {
+                                discardExecutionFiles()
+                                mutableStageState.value =
+                                    mutableStageState.value.copy(
+                                        isProcessing = false,
+                                        message = EvaluationMessage.AnalysisFailed,
+                                    )
+                                return@launch
+                            }
+                            is PlpExtractionResult.Success -> extracted.file
+                        }
+                    activePlpFile = plp
+                    audioFileStore.delete(recording.file)
+                    activeRawFile = null
+                    audioFileStore.delete(wav)
+                    activeWavFile = null
+                    pendingUpload = EvaluationUploadFile(plp.absolutePath, EvaluationUploadFormat.Plp)
+                    pendingScore = 0f
+                } else {
+                    val score = analyzeScore(template, wav)
+                    audioFileStore.delete(wav)
+                    activeWavFile = null
+                    if (score == null) {
+                        discardExecutionFiles()
+                        mutableStageState.value =
+                            mutableStageState.value.copy(
+                                isProcessing = false,
+                                message = EvaluationMessage.AnalysisFailed,
+                            )
+                        return@launch
+                    }
+                    pendingUpload = EvaluationUploadFile(recording.file.absolutePath, EvaluationUploadFormat.Pcm)
+                    pendingScore = score
+                }
+                mutableStageState.value = mutableStageState.value.copy(isProcessing = false, score = pendingScore)
+                submitPreparedRecording(currentUserId ?: return@launch)
+            }
+    }
+
+    private suspend fun analyzeScore(
+        template: StageTemplate,
+        wav: AudioFile,
+    ): Float? =
+        when (template) {
+            StageTemplate.SoundEvaluation ->
+                (voiceAnalyzer.detectStrength(wav) as? VoiceAnalysisResult.Success)
+                    ?.value
+                    ?.value
+                    ?.let { gaussianScore(it.roundToInt().toDouble(), mean = 70.0, sigma = 20.0) }
+            StageTemplate.DurationEvaluation ->
+                (voiceAnalyzer.detectDuration(wav) as? VoiceAnalysisResult.Success)
+                    ?.value
+                    ?.value
+                    ?.toFloat()
+            StageTemplate.PitchEvaluation ->
+                (voiceAnalyzer.detectPitch(wav) as? VoiceAnalysisResult.Success)
+                    ?.value
+                    ?.value
+                    ?.let { gaussianScore(it.roundToInt().toDouble(), mean = 280.0, sigma = 70.0) }
+            else -> null
+        }
+
+    private fun submitPreparedRecording(userId: String) {
+        val exercise = mutableStageState.value.exercise ?: return
+        val upload = pendingUpload ?: return
+        val score = pendingScore ?: return
+        submissionJob?.cancel()
+        submissionJob =
+            viewModelScope.launch {
+                mutableStageState.value =
+                    mutableStageState.value.copy(
+                        isSubmitting = true,
+                        canRetrySubmission = false,
+                        message = null,
+                    )
+                mutableStageState.value =
+                    when (val result = repository.submitRecording(userId, exercise, upload, score)) {
+                        EvaluationSubmissionResult.Success -> {
+                            discardExecutionFiles()
+                            mutableStageState.value.copy(
+                                isSubmitting = false,
+                                isCompleted = true,
+                                canRetrySubmission = false,
+                                message = null,
+                            )
+                        }
+                        EvaluationSubmissionResult.InvalidRequest,
+                        EvaluationSubmissionResult.InvalidResponse,
+                        is EvaluationSubmissionResult.Failure,
+                        ->
+                            mutableStageState.value.copy(
+                                isSubmitting = false,
+                                canRetrySubmission = true,
+                                message = EvaluationMessage.SubmissionFailed,
+                            )
+                    }
+            }
+    }
+
+    private suspend fun discardExecutionFiles() {
+        activeRawFile?.let { audioFileStore.delete(it) }
+        activeRawFile = null
+        activeWavFile?.let { audioFileStore.delete(it) }
+        activeWavFile = null
+        activePlpFile?.let { plpExtractor.delete(it) }
+        activePlpFile = null
+        pendingUpload = null
+        pendingScore = null
+    }
+
     private fun moveQuestion(delta: Int) {
         val state = mutableCognitiveState.value
         val lastIndex = state.questionSet?.questions?.lastIndex ?: return
@@ -240,14 +571,59 @@ class EvaluationViewModel(
         fun factory(
             repository: EvaluationRepository,
             audioPlayback: AudioPlayback,
+            audioCapture: LeveledAudioCapture,
+            audioFileStore: AudioFileStore,
+            wavUploadPreparer: WavUploadPreparer,
+            voiceAnalyzer: VoiceAnalyzer,
+            plpExtractor: PlpExtractor,
         ): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                    EvaluationViewModel(repository, audioPlayback) as T
+                    EvaluationViewModel(
+                        repository,
+                        audioPlayback,
+                        audioCapture,
+                        audioFileStore,
+                        wavUploadPreparer,
+                        voiceAnalyzer,
+                        plpExtractor,
+                    ) as T
             }
     }
 }
+
+private fun StageTemplate.captureConfiguration(): AudioCaptureConfiguration =
+    AudioCaptureConfiguration(
+        format = PcmAudioFormat.SpeechAnalysis,
+        container = AudioContainer.RawPcm,
+        bufferSizeBytes = 3_200,
+        maxDurationMillis = if (this in LONG_FORM_TEMPLATES) 15_000 else 10_000,
+    )
+
+private fun AudioError.toEvaluationMessage(): EvaluationMessage =
+    when (this) {
+        AudioError.PermissionDenied -> EvaluationMessage.PermissionDenied
+        AudioError.Interrupted,
+        AudioError.InputDeviceChanged,
+        AudioError.AppBackgrounded,
+        -> EvaluationMessage.RecordingInterrupted
+        else -> EvaluationMessage.RecordingUnavailable
+    }
+
+private fun gaussianScore(
+    value: Double,
+    mean: Double,
+    sigma: Double,
+): Float = (10.0 * exp(-((value - mean) * (value - mean)) / (2.0 * sigma * sigma))).roundToInt().toFloat()
+
+private val PCM_WITHOUT_ANALYSIS_TEMPLATES =
+    setOf(StageTemplate.ClearEvaluation, StageTemplate.FluencyEvaluation)
+private val QUALITY_TEMPLATES =
+    setOf(StageTemplate.QualityEvaluationUp, StageTemplate.QualityEvaluationDown)
+private val LONG_FORM_TEMPLATES =
+    setOf(StageTemplate.ClearEvaluation, StageTemplate.FluencyEvaluation)
+private const val MIN_RECORDING_MILLIS = 300L
 
 private fun AudioPlaybackState.sourceOrNull(): AudioSource? =
     when (this) {

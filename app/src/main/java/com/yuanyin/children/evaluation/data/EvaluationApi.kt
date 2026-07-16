@@ -2,9 +2,13 @@ package com.yuanyin.children.evaluation.data
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import okhttp3.MultipartBody
+import okhttp3.RequestBody
 import retrofit2.http.Field
 import retrofit2.http.FormUrlEncoded
+import retrofit2.http.Multipart
 import retrofit2.http.POST
+import retrofit2.http.Part
 
 interface EvaluationApi {
     @FormUrlEncoded
@@ -20,6 +24,34 @@ interface EvaluationApi {
         @Field("userID") userId: String,
         @Field("templateID") templateId: Int,
     ): EvaluationStagesResponse
+
+    @FormUrlEncoded
+    @POST("evaluation/getPartInfo")
+    suspend fun getPart(
+        @Field("userID") userId: String,
+        @Field("stageID") stageId: Int,
+        @Field("curpage") page: Int,
+    ): EvaluationPartResponse
+
+    @Multipart
+    @POST("evaluation/uploadVoice")
+    suspend fun uploadVoice(
+        @Part("userID") userId: RequestBody,
+        @Part("partID") partId: RequestBody,
+        @Part("turn") turn: RequestBody,
+        @Part file: MultipartBody.Part,
+    ): EvaluationVoiceUploadResponse
+
+    @FormUrlEncoded
+    @POST("evaluation/recordEval")
+    suspend fun recordEvaluation(
+        @Field("userID") userId: String,
+        @Field("partID") partId: Int,
+        @Field("voiceURL") voiceUrl: String,
+        @Field("res") score: Float,
+        @Field("turn") turn: String,
+        @Field("status") status: Int,
+    ): EvaluationRecordResponse
 
     @FormUrlEncoded
     @POST("cognitive/groups")
@@ -65,6 +97,26 @@ data class EvaluationStageDto(
     @SerialName("stageEnName") val backendName: String? = null,
     @SerialName("evalTimes") val evaluationCount: Int? = null,
     @SerialName("endTime") val lastEvaluatedAt: String? = null,
+)
+
+@Serializable
+data class EvaluationPartResponse(
+    val result: String? = null,
+    @SerialName("partsID") val partId: Int? = null,
+    val data: String? = null,
+)
+
+@Serializable
+data class EvaluationVoiceUploadResponse(
+    val result: String? = null,
+    @SerialName("voiceURL") val voiceUrl: String? = null,
+    val msg: String? = null,
+)
+
+@Serializable
+data class EvaluationRecordResponse(
+    val result: String? = null,
+    val msg: String? = null,
 )
 
 @Serializable

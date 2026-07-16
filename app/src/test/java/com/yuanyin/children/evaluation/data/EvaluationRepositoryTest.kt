@@ -6,16 +6,21 @@ import com.yuanyin.children.core.stage.StageTemplate
 import com.yuanyin.children.evaluation.model.CognitiveGroup
 import com.yuanyin.children.evaluation.model.CognitiveQuestion
 import com.yuanyin.children.evaluation.model.CognitiveQuestionSet
+import com.yuanyin.children.evaluation.model.EvaluationExercise
+import com.yuanyin.children.evaluation.model.EvaluationPromptOption
 import com.yuanyin.children.evaluation.model.EvaluationStage
 import com.yuanyin.children.evaluation.model.EvaluationStageCatalog
 import com.yuanyin.children.evaluation.model.EvaluationTemplate
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
+import okhttp3.MultipartBody
+import okhttp3.RequestBody
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import retrofit2.HttpException
 import retrofit2.Response
+import java.io.File
 
 class EvaluationRepositoryTest {
     @Test
@@ -152,6 +157,112 @@ class EvaluationRepositoryTest {
                     stages = api.stagesResponse.stages?.map { it.copy(backendName = "Unknown_Eval") },
                 )
             assertEquals(EvaluationStagesResult.InvalidResponse, repository.getStages("1001", 4))
+        }
+
+    @Test
+    fun mapsUniqueStageAndPartDirectlyToExecutableAssessment() =
+        runTest {
+            val api = FakeEvaluationApi()
+            api.stagesResponse =
+                EvaluationStagesResponse(
+                    result = "success",
+                    turn = "turn-1",
+                    stages =
+                        listOf(
+                            EvaluationStageDto(9505, "发音清晰度评估", LEGACY_MEDIA_URL + "clear.png", 1, "Clear_Eval"),
+                        ),
+                )
+            api.partResponse =
+                EvaluationPartResponse(
+                    result = "success",
+                    partId = 9505,
+                    data =
+                        """{"text":"点击录音开始朗读","pictures":{"text":"qiān bǐ<br>铅 笔","sound_Url":"${LEGACY_MEDIA_URL}qianbi.mp3","picture_url":"${LEGACY_MEDIA_URL}qianbi.png"}}""",
+                )
+
+            val result = DefaultEvaluationRepository(api).getExercise("1001", 9505)
+
+            val exercise = (result as EvaluationExerciseResult.Success).exercise
+            assertEquals(9505, exercise.partId)
+            assertEquals("turn-1", exercise.turn)
+            assertEquals("qiān bǐ\n铅 笔", exercise.promptText)
+            assertEquals(PUBLIC_MEDIA_URL + "qianbi.mp3", exercise.sampleAudioUrl)
+            assertEquals(PUBLIC_MEDIA_URL + "qianbi.png", exercise.posterUrl)
+            assertEquals(1, api.partCallCount)
+        }
+
+    @Test
+    fun mapsQualityVowelOptionsAndRejectsNonUniqueStages() =
+        runTest {
+            val api = FakeEvaluationApi()
+            api.stagesResponse =
+                EvaluationStagesResponse(
+                    result = "success",
+                    turn = "turn-2",
+                    stages =
+                        listOf(
+                            EvaluationStageDto(9504, "嗓音质量评估", LEGACY_MEDIA_URL + "quality.png", 1, "Quality_Eval_up"),
+                        ),
+                )
+            api.partResponse =
+                EvaluationPartResponse(
+                    result = "success",
+                    partId = 9504,
+                    data =
+                        """{"text":"分别点击图片并发音","pictures":{"sound_Url":"${LEGACY_MEDIA_URL}guide.mp3","picture_url":[{"picture_url":"${LEGACY_MEDIA_URL}a.png","text":"a"},{"picture_url":"${LEGACY_MEDIA_URL}o.png","text":"o"}]}}""",
+                )
+
+            val exercise =
+                (
+                    DefaultEvaluationRepository(
+                        api,
+                    ).getExercise("1001", 9504) as EvaluationExerciseResult.Success
+                ).exercise
+
+            assertEquals(
+                listOf(
+                    EvaluationPromptOption("a", PUBLIC_MEDIA_URL + "a.png"),
+                    EvaluationPromptOption("o", PUBLIC_MEDIA_URL + "o.png"),
+                ),
+                exercise.options,
+            )
+            api.stagesResponse =
+                api.stagesResponse.copy(
+                    stages =
+                        api.stagesResponse.stages.orEmpty() + api.stagesResponse.stages.orEmpty(),
+                )
+            assertEquals(
+                EvaluationExerciseResult.InvalidResponse,
+                DefaultEvaluationRepository(api).getExercise("1001", 9504),
+            )
+        }
+
+    @Test
+    fun uploadsPcmAndRecordsSoundAssessmentWithBoundVoiceUrl() =
+        runTest {
+            val api = FakeEvaluationApi()
+            val file = File.createTempFile("evaluation", ".pcm").apply { writeBytes(ByteArray(640) { 1 }) }
+            val exercise = executableAssessment(StageTemplate.SoundEvaluation)
+            api.uploadResponse =
+                EvaluationVoiceUploadResponse(
+                    result = "success",
+                    voiceUrl = "/lansys/local-media/user-generated/evaluation/1001/turn-1/9501/voice.pcm",
+                )
+            api.recordResponse = EvaluationRecordResponse(result = "success")
+
+            val result =
+                DefaultEvaluationRepository(api).submitRecording(
+                    userId = "1001",
+                    exercise = exercise,
+                    upload = EvaluationUploadFile(file.absolutePath, EvaluationUploadFormat.Pcm),
+                    score = 9f,
+                )
+
+            assertEquals(EvaluationSubmissionResult.Success, result)
+            assertEquals(2, api.recordedStatus)
+            assertEquals(9f, api.recordedScore)
+            assertEquals("evaluation.pcm", api.uploadedFilename)
+            file.delete()
         }
 
     @Test
@@ -314,10 +425,17 @@ private class FakeEvaluationApi : EvaluationApi {
     var stagesResponse = EvaluationStagesResponse()
     var groupsResponse = CognitiveGroupsResponse()
     var questionsResponse = CognitiveQuestionsResponse()
+    var partResponse = EvaluationPartResponse()
+    var uploadResponse = EvaluationVoiceUploadResponse()
+    var recordResponse = EvaluationRecordResponse()
     var templatesFailure: Throwable? = null
     var waitForever = false
     var templatesCallCount = 0
     var groupsCallCount = 0
+    var partCallCount = 0
+    var uploadedFilename: String? = null
+    var recordedStatus: Int? = null
+    var recordedScore: Float? = null
     var roleType: String? = null
 
     override suspend fun getTemplates(
@@ -336,6 +454,42 @@ private class FakeEvaluationApi : EvaluationApi {
         templateId: Int,
     ): EvaluationStagesResponse = stagesResponse
 
+    override suspend fun getPart(
+        userId: String,
+        stageId: Int,
+        page: Int,
+    ): EvaluationPartResponse {
+        partCallCount += 1
+        return partResponse
+    }
+
+    override suspend fun uploadVoice(
+        userId: RequestBody,
+        partId: RequestBody,
+        turn: RequestBody,
+        file: MultipartBody.Part,
+    ): EvaluationVoiceUploadResponse {
+        uploadedFilename =
+            file.headers
+                ?.get("Content-Disposition")
+                ?.substringAfter("filename=\"")
+                ?.substringBefore('"')
+        return uploadResponse
+    }
+
+    override suspend fun recordEvaluation(
+        userId: String,
+        partId: Int,
+        voiceUrl: String,
+        score: Float,
+        turn: String,
+        status: Int,
+    ): EvaluationRecordResponse {
+        recordedStatus = status
+        recordedScore = score
+        return recordResponse
+    }
+
     override suspend fun getCognitiveGroups(userId: String): CognitiveGroupsResponse {
         groupsCallCount += 1
         return groupsResponse
@@ -349,6 +503,24 @@ private class FakeEvaluationApi : EvaluationApi {
 
 private fun httpException(statusCode: Int): HttpException =
     HttpException(Response.error<Unit>(statusCode, "error".toResponseBody()))
+
+private fun executableAssessment(template: StageTemplate): EvaluationExercise =
+    EvaluationExercise(
+        templateId = 9501,
+        turn = "turn-1",
+        stage =
+            EvaluationStage(
+                id = 9501,
+                name = "声强评估",
+                imageUrl = PUBLIC_MEDIA_URL + "sound.png",
+                totalParts = 1,
+                template = template,
+                evaluationCount = 0,
+                lastEvaluatedAt = "",
+            ),
+        partId = 9501,
+        instruction = "点击录音并持续发音bā",
+    )
 
 private const val LEGACY_MEDIA_URL = "http://10.10.16.135:5000/lansys/local-media/"
 private const val PUBLIC_ORIGIN = "https://emotionannotation.siat.ac.cn"

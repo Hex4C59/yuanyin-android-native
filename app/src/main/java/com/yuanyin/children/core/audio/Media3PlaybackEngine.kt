@@ -44,7 +44,7 @@ class Media3PlaybackEngine(
         val mediaItem = MediaItem.fromUri(uri)
         val mediaSourceFactory =
             DefaultMediaSourceFactory(
-                if (uri.startsWith("http://")) createCachedDataSourceFactory() else createUpstreamDataSourceFactory(),
+                if (uri.isHttpUrl()) createCachedDataSourceFactory() else createUpstreamDataSourceFactory(),
             )
         player?.apply {
             setMediaSource(mediaSourceFactory.createMediaSource(mediaItem))
@@ -175,8 +175,10 @@ private fun PlaybackException.toAudioError(uri: String?): AudioError =
         -> AudioError.DeviceUnavailable
         else ->
             if (errorCodeName.startsWith("ERROR_CODE_IO_")) {
-                if (uri?.startsWith("http://") == true) AudioError.Network else AudioError.FileIo
+                if (uri?.isHttpUrl() == true) AudioError.Network else AudioError.FileIo
             } else {
                 AudioError.Unknown
             }
     }
+
+private fun String.isHttpUrl(): Boolean = startsWith("http://") || startsWith("https://")

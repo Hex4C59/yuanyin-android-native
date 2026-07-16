@@ -51,9 +51,10 @@ class ProfileRepositoryTest {
             val api = FakeProfileApi()
             val repository = DefaultProfileRepository(api)
 
-            api.response = ProfileResponse("success", 1001, "小元", avatar = "http://10.10.16.135/avatar.png")
+            api.response =
+                ProfileResponse("success", 1001, "小元", avatar = "https://emotionannotation.siat.ac.cn/avatar.png")
             assertEquals(
-                "http://10.10.16.135/avatar.png",
+                "https://emotionannotation.siat.ac.cn/avatar.png",
                 (repository.getProfile("1001") as ProfileResult.Success).profile.avatarUrl,
             )
 
@@ -201,7 +202,7 @@ class ProfileRepositoryTest {
             val result = repository.updateAvatar("1001", jpeg) as ProfileUpdateResult.Success
 
             assertEquals(
-                "http://10.10.16.135:5000/lansys/local-media/user-generated/avatar/1001/avatar-test.jpg",
+                "https://emotionannotation.siat.ac.cn/lansys/local-media/user-generated/avatar/1001/avatar-test.jpg",
                 result.profile.avatarUrl,
             )
             assertEquals(1, api.avatarUploadCalls)

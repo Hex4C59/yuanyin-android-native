@@ -1,5 +1,7 @@
 package com.yuanyin.children.rehab.model
 
+import com.yuanyin.children.BuildConfig
+
 enum class RehabVowel(
     val code: String,
     val displayLabel: String,
@@ -17,7 +19,7 @@ enum class RehabVowel(
         get() = "$REFERENCE_BASE_URL$code/$referenceFileName"
 
     companion object {
-        private const val REFERENCE_BASE_URL =
-            "http://10.10.16.135:5000/lansys/local-media/ai/reference_video_by_vowel/current_reference/"
+        private val REFERENCE_BASE_URL =
+            BuildConfig.API_BASE_URL + "local-media/ai/reference_video_by_vowel/current_reference/"
     }
 }

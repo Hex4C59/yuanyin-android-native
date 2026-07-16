@@ -9,7 +9,7 @@ plugins {
     alias(libs.plugins.quality.ktlint)
 }
 
-val defaultApiBaseUrl = "http://10.10.16.135:5000/lansys/"
+val defaultApiBaseUrl = "https://emotionannotation.siat.ac.cn/lansys/"
 val apiBaseUrl =
     providers
         .gradleProperty("YUANYIN_API_BASE_URL")
@@ -18,14 +18,14 @@ val apiBaseUrl =
 val parsedApiBaseUrl = URI(apiBaseUrl)
 
 require(
-    parsedApiBaseUrl.scheme == "http" &&
-        parsedApiBaseUrl.host == "10.10.16.135" &&
-        parsedApiBaseUrl.port == 5000 &&
+    parsedApiBaseUrl.scheme == "https" &&
+        parsedApiBaseUrl.host == "emotionannotation.siat.ac.cn" &&
+        parsedApiBaseUrl.port == -1 &&
         parsedApiBaseUrl.path == "/lansys/" &&
         parsedApiBaseUrl.query == null &&
         parsedApiBaseUrl.fragment == null,
 ) {
-    "YUANYIN_API_BASE_URL must be exactly $defaultApiBaseUrl for the current intranet-only scope."
+    "YUANYIN_API_BASE_URL must be exactly $defaultApiBaseUrl."
 }
 
 android {

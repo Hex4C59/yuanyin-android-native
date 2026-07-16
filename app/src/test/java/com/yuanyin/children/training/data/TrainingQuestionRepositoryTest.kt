@@ -63,16 +63,19 @@ class TrainingQuestionRepositoryTest {
                     ).question.content,
                 )
 
-            assertEquals("http://10.10.16.135:5000/lansys/local-media/prompt.mp3", choice.promptAudioUrl)
+            assertEquals("https://emotionannotation.siat.ac.cn/lansys/local-media/prompt.mp3", choice.promptAudioUrl)
             assertEquals(listOf(false, true), choice.options.map { it.isCorrect })
             assertEquals(
                 listOf(
-                    "http://10.10.16.135:5000/lansys/local-media/child_course_once_tingbian_bi.mp3",
-                    "http://10.10.16.135:5000/lansys/local-media/prompt.mp3",
+                    "https://emotionannotation.siat.ac.cn/lansys/local-media/child_course_once_tingbian_bi.mp3",
+                    "https://emotionannotation.siat.ac.cn/lansys/local-media/prompt.mp3",
                 ),
                 choice.options.map { it.audioUrl },
             )
-            assertEquals("http://10.10.16.135:5000/lansys/local-media/success.mp3", choice.feedback?.success?.audioUrl)
+            assertEquals(
+                "https://emotionannotation.siat.ac.cn/lansys/local-media/success.mp3",
+                choice.feedback?.success?.audioUrl,
+            )
 
             api.response = response(samplesWord())
             val guided =
@@ -82,7 +85,7 @@ class TrainingQuestionRepositoryTest {
                     ).question.content,
                 )
             assertEquals("bà ba\n爸 爸", guided.instruction)
-            assertEquals("http://10.10.16.135:5000/lansys/local-media/baba.mp3", guided.exampleAudioUrl)
+            assertEquals("https://emotionannotation.siat.ac.cn/lansys/local-media/baba.mp3", guided.exampleAudioUrl)
 
             api.response = response(guided(text = "吹灭蜡烛"))
             val breath =
@@ -91,9 +94,9 @@ class TrainingQuestionRepositoryTest {
                         repository.getQuestion("1001", COURSE, stage(StageTemplate.BreathTraining), 1),
                     ).question.content,
                 )
-            assertEquals("http://10.10.16.135:5000/lansys/local-media/example.mp3", breath.exampleAudioUrl)
+            assertEquals("https://emotionannotation.siat.ac.cn/lansys/local-media/example.mp3", breath.exampleAudioUrl)
             assertEquals("", breath.successAudioUrl)
-            assertEquals("http://10.10.16.135:5000/lansys/local-media/guide.mp3", breath.guideAudioUrl)
+            assertEquals("https://emotionannotation.siat.ac.cn/lansys/local-media/guide.mp3", breath.guideAudioUrl)
 
             api.response = response(guided(text = "持续发音/a:/"))
             val duration =
@@ -102,9 +105,15 @@ class TrainingQuestionRepositoryTest {
                         repository.getQuestion("1001", COURSE, stage(StageTemplate.DurationTraining), 1),
                     ).question.content,
                 )
-            assertEquals("http://10.10.16.135:5000/lansys/local-media/example.mp3", duration.exampleAudioUrl)
-            assertEquals("http://10.10.16.135:5000/lansys/local-media/guide.mp3", duration.guideAudioUrl)
-            assertEquals("http://10.10.16.135:5000/lansys/local-media/success.mp3", duration.successAudioUrl)
+            assertEquals(
+                "https://emotionannotation.siat.ac.cn/lansys/local-media/example.mp3",
+                duration.exampleAudioUrl,
+            )
+            assertEquals("https://emotionannotation.siat.ac.cn/lansys/local-media/guide.mp3", duration.guideAudioUrl)
+            assertEquals(
+                "https://emotionannotation.siat.ac.cn/lansys/local-media/success.mp3",
+                duration.successAudioUrl,
+            )
 
             api.response = response(guided(text = "点击录音按钮并发音ba，点击图片播放标准音"))
             val pitch =
@@ -113,8 +122,8 @@ class TrainingQuestionRepositoryTest {
                         repository.getQuestion("1001", COURSE, stage(StageTemplate.PitchControl), 1),
                     ).question.content,
                 )
-            assertEquals("http://10.10.16.135:5000/lansys/local-media/example.mp3", pitch.exampleAudioUrl)
-            assertEquals("http://10.10.16.135:5000/lansys/local-media/guide.mp3", pitch.guideAudioUrl)
+            assertEquals("https://emotionannotation.siat.ac.cn/lansys/local-media/example.mp3", pitch.exampleAudioUrl)
+            assertEquals("https://emotionannotation.siat.ac.cn/lansys/local-media/guide.mp3", pitch.guideAudioUrl)
 
             api.response =
                 response(
@@ -126,10 +135,13 @@ class TrainingQuestionRepositoryTest {
                         repository.getQuestion("1001", COURSE, stage(StageTemplate.ToneTraining), 1),
                     ).question.content,
                 )
-            assertEquals("http://10.10.16.135:5000/lansys/local-media/tone-prompt.mp3", tone.exampleAudioUrl)
-            assertEquals("http://10.10.16.135:5000/lansys/local-media/tone-guide.mp3", tone.guideAudioUrl)
-            assertEquals("http://10.10.16.135:5000/lansys/local-media/success.mp3", tone.successAudioUrl)
-            assertEquals("http://10.10.16.135:5000/lansys/local-media/failed.mp3", tone.failedAudioUrl)
+            assertEquals(
+                "https://emotionannotation.siat.ac.cn/lansys/local-media/tone-prompt.mp3",
+                tone.exampleAudioUrl,
+            )
+            assertEquals("https://emotionannotation.siat.ac.cn/lansys/local-media/tone-guide.mp3", tone.guideAudioUrl)
+            assertEquals("https://emotionannotation.siat.ac.cn/lansys/local-media/success.mp3", tone.successAudioUrl)
+            assertEquals("https://emotionannotation.siat.ac.cn/lansys/local-media/failed.mp3", tone.failedAudioUrl)
 
             api.response = response(pronunciation("ɑ"))
             val pronounce =
@@ -140,8 +152,11 @@ class TrainingQuestionRepositoryTest {
                 )
             assertEquals("", pronounce.exampleAudioUrl)
             assertEquals("", pronounce.guideAudioUrl)
-            assertEquals("http://10.10.16.135:5000/lansys/local-media/action.webm", pronounce.animationUrl)
-            assertEquals("http://10.10.16.135:5000/lansys/local-media/success.mp3", pronounce.successAudioUrl)
+            assertEquals("https://emotionannotation.siat.ac.cn/lansys/local-media/action.webm", pronounce.animationUrl)
+            assertEquals(
+                "https://emotionannotation.siat.ac.cn/lansys/local-media/success.mp3",
+                pronounce.successAudioUrl,
+            )
 
             api.response = response(pronunciation("bá"))
             val syllable =
@@ -152,8 +167,11 @@ class TrainingQuestionRepositoryTest {
                 )
             assertEquals("", syllable.exampleAudioUrl)
             assertEquals("", syllable.guideAudioUrl)
-            assertEquals("http://10.10.16.135:5000/lansys/local-media/action.webm", syllable.animationUrl)
-            assertEquals("http://10.10.16.135:5000/lansys/local-media/success.mp3", syllable.successAudioUrl)
+            assertEquals("https://emotionannotation.siat.ac.cn/lansys/local-media/action.webm", syllable.animationUrl)
+            assertEquals(
+                "https://emotionannotation.siat.ac.cn/lansys/local-media/success.mp3",
+                syllable.successAudioUrl,
+            )
         }
 
     @Test
@@ -202,7 +220,7 @@ class TrainingQuestionRepositoryTest {
     }
 
     private companion object {
-        val COURSE = TrainingCourse(3, 8, "课程", "http://10.10.16.135/course.png", 0, 1)
+        val COURSE = TrainingCourse(3, 8, "课程", "https://emotionannotation.siat.ac.cn/course.png", 0, 1)
         const val IDENTIFICATION =
             """{"audiourl":"/lansys/local-media/prompt.mp3","feed_back":{"success":{"sound_url":"/lansys/local-media/success.mp3","picture_url":"/lansys/local-media/success.webm","poster_url":"/lansys/local-media/success.png"},"failed":{"sound_url":"/lansys/local-media/failed.mp3","picture_url":"/lansys/local-media/failed.webm"}},"content":[{"ID":0,"text":"笔(bǐ)","picture_url":"/lansys/local-media/child_course_once_tingbian_笔.png","feed_back":"failed"},{"ID":1,"text":"e","picture_url":"/lansys/local-media/e.png","feed_back":"success"}]}"""
 

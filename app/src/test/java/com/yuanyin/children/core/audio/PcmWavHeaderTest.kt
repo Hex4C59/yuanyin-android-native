@@ -44,7 +44,7 @@ class PcmWavHeaderTest {
         kotlinx.coroutines.test.runTest {
             val resolver = DefaultAudioSourceResolver(UnusedFileStore)
 
-            assertTrueSuccess(resolver.resolve(AudioSource.Remote("http://10.10.16.135:5000/audio/a.wav")))
+            assertTrueSuccess(resolver.resolve(AudioSource.Remote("https://emotionannotation.siat.ac.cn/audio/a.wav")))
             assertEquals(
                 AudioSourceResolutionResult.Failure(AudioError.UnsupportedFormat),
                 resolver.resolve(AudioSource.Remote("https://10.10.16.135/audio/a.wav")),

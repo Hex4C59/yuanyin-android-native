@@ -169,7 +169,7 @@ class NetworkModuleTest {
                 MockResponse()
                     .setHeader("Content-Type", "application/json")
                     .setBody(
-                        """{"success":true,"status":"success","output_format":"mp4","profile_trajectory_video_url":"http://10.10.16.135:5000/ai-service/runtime/outputs/point/job/profile_trajectory.mp4"}""",
+                        """{"success":true,"status":"success","output_format":"mp4","profile_trajectory_video_url":"https://emotionannotation.siat.ac.cn/ai-service/runtime/outputs/point/job/profile_trajectory.mp4"}""",
                     ),
             )
             val api =
@@ -277,14 +277,14 @@ class NetworkModuleTest {
                 MockResponse()
                     .setHeader("Content-Type", "application/json")
                     .setBody(
-                        """{"result":"success","courses":[{"courseID":2001,"courseTitle":"课程一","coursePic":"http://10.10.16.135/course.png","price":0,"stageNums":3,"status":0}]}""",
+                        """{"result":"success","courses":[{"courseID":2001,"courseTitle":"课程一","coursePic":"https://emotionannotation.siat.ac.cn/course.png","price":0,"stageNums":3,"status":0}]}""",
                     ),
             )
             server.enqueue(
                 MockResponse()
                     .setHeader("Content-Type", "application/json")
                     .setBody(
-                        """{"result":"success","courseID":2001,"courseTitle":"课程一","coursePic":"http://10.10.16.135/course.png","courseDes":"介绍","courseConten":"内容","price":0,"createTime":"2024"}""",
+                        """{"result":"success","courseID":2001,"courseTitle":"课程一","coursePic":"https://emotionannotation.siat.ac.cn/course.png","courseDes":"介绍","courseConten":"内容","price":0,"createTime":"2024"}""",
                     ),
             )
             val api =
@@ -314,7 +314,7 @@ class NetworkModuleTest {
                 MockResponse()
                     .setHeader("Content-Type", "application/json")
                     .setBody(
-                        """{"result":"success","courses":[{"courseID":2001,"tempateID":31,"courseTitle":"训练课程","coursePic":"http://10.10.16.135/course.png","stageLeared":1,"stageTotal":3}]}""",
+                        """{"result":"success","courses":[{"courseID":2001,"tempateID":31,"courseTitle":"训练课程","coursePic":"https://emotionannotation.siat.ac.cn/course.png","stageLeared":1,"stageTotal":3}]}""",
                     ),
             )
             server.enqueue(
@@ -387,7 +387,7 @@ class NetworkModuleTest {
                 MockResponse()
                     .setHeader("Content-Type", "application/json")
                     .setBody(
-                        """{"result":"success","news":[{"newsID":7,"title":"资讯","content":"摘要","images":"{\"pictures\":[{\"picture_url\":\"http://10.10.16.135/news.png\"}]}","time":"2024"}]}""",
+                        """{"result":"success","news":[{"newsID":7,"title":"资讯","content":"摘要","images":"{\"pictures\":[{\"picture_url\":\"https://emotionannotation.siat.ac.cn/news.png\"}]}","time":"2024"}]}""",
                     ),
             )
             server.enqueue(

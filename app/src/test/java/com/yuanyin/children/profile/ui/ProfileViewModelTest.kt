@@ -132,7 +132,8 @@ class ProfileViewModelTest {
     @Test
     fun preparesCropsAndUploadsAvatar() =
         runTest(dispatcher) {
-            val profile = UserProfile(1001, "小元", "", "http://10.10.16.135/avatar.jpg", "男", "", "", "")
+            val profile =
+                UserProfile(1001, "小元", "", "https://emotionannotation.siat.ac.cn/avatar.jpg", "男", "", "", "")
             repository.updateResult = ProfileUpdateResult.Success(profile)
             val viewModel = ProfileViewModel(repository, regionRepository, avatarProcessor)
 

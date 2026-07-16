@@ -25,7 +25,7 @@ class CourseRepositoryTest {
                             CourseDto(
                                 id = 2001,
                                 title = "发音训练基础课",
-                                imageUrl = "http://10.10.16.135/course.png",
+                                imageUrl = "https://emotionannotation.siat.ac.cn/course.png",
                                 price = 99.0,
                                 stageCount = 6,
                             ),
@@ -36,7 +36,7 @@ class CourseRepositoryTest {
                     result = "success",
                     id = 2001,
                     title = "发音训练基础课",
-                    imageUrl = "http://10.10.16.135/course.png",
+                    imageUrl = "https://emotionannotation.siat.ac.cn/course.png",
                     description = "课程介绍",
                     content = "课程内容",
                     price = 99.0,
@@ -50,7 +50,7 @@ class CourseRepositoryTest {
                         CourseSummary(
                             id = 2001,
                             title = "发音训练基础课",
-                            imageUrl = "http://10.10.16.135/course.png",
+                            imageUrl = "https://emotionannotation.siat.ac.cn/course.png",
                             price = 99.0,
                             stageCount = 6,
                         ),
@@ -63,7 +63,7 @@ class CourseRepositoryTest {
                     CourseDetail(
                         id = 2001,
                         title = "发音训练基础课",
-                        imageUrl = "http://10.10.16.135/course.png",
+                        imageUrl = "https://emotionannotation.siat.ac.cn/course.png",
                         description = "课程介绍",
                         content = "课程内容",
                         price = 99.0,

@@ -53,6 +53,20 @@ class RehabRepositoryTest {
                         success = true,
                         status = "success",
                         outputFormat = "mp4",
+                        profileTrajectoryVideoUrl = LEGACY_VIDEO,
+                    ),
+                )
+            assertEquals(
+                RehabUploadResult.Success(VALID_VIDEO),
+                DefaultRehabRepository(api).upload(RehabVowel.A, wavFile()),
+            )
+
+            api.response =
+                Response.success(
+                    RehabResponse(
+                        success = true,
+                        status = "success",
+                        outputFormat = "mp4",
                         outputUrl = "https://public.example/profile_trajectory.mp4",
                     ),
                 )
@@ -91,6 +105,8 @@ class RehabRepositoryTest {
 
     private companion object {
         const val VALID_VIDEO =
+            "https://emotionannotation.siat.ac.cn/ai-service/runtime/outputs/point/job-id/profile_trajectory.mp4"
+        const val LEGACY_VIDEO =
             "http://10.10.16.135:5000/ai-service/runtime/outputs/point/job-id/profile_trajectory.mp4"
     }
 }

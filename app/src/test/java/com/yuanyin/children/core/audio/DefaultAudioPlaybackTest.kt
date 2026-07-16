@@ -96,7 +96,7 @@ class DefaultAudioPlaybackTest {
     fun `new playback replaces previous source and cache clear stops playback`() =
         runTest {
             val fixture = fixture(generated = true)
-            val replacement = AudioSource.Remote("http://10.10.16.135/replacement.wav")
+            val replacement = AudioSource.Remote("https://emotionannotation.siat.ac.cn/replacement.wav")
             fixture.playback.play(fixture.source)
 
             fixture.playback.play(replacement)

@@ -282,7 +282,7 @@ class AuthRepositoryTest {
                     .Builder()
                     .name("JSESSIONID")
                     .value(value)
-                    .hostOnlyDomain("10.10.16.135")
+                    .hostOnlyDomain("emotionannotation.siat.ac.cn")
                     .path("/lansys")
                     .httpOnly()
                     .build(),
@@ -294,7 +294,7 @@ class AuthRepositoryTest {
         retrofit2.HttpException(retrofit2.Response.error<Any>(statusCode, "".toResponseBody()))
 
     private companion object {
-        const val BASE_URL = "http://10.10.16.135:5000/lansys/"
+        const val BASE_URL = "https://emotionannotation.siat.ac.cn/lansys/"
     }
 }
 

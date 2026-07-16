@@ -151,7 +151,7 @@ class RehabViewModelTest {
 
     private companion object {
         const val VIDEO_URL =
-            "http://10.10.16.135:5000/ai-service/runtime/outputs/point/job/profile_trajectory.mp4"
+            "https://emotionannotation.siat.ac.cn/ai-service/runtime/outputs/point/job/profile_trajectory.mp4"
     }
 }
 

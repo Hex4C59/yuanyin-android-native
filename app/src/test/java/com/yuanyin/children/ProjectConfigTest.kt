@@ -23,7 +23,7 @@ class ProjectConfigTest {
     }
 
     @Test
-    fun apiBaseUrlIsRestrictedToTheApprovedIntranetService() {
-        assertEquals("http://10.10.16.135:5000/lansys/", BuildConfig.API_BASE_URL)
+    fun apiBaseUrlIsRestrictedToTheApprovedPublicHttpsService() {
+        assertEquals("https://emotionannotation.siat.ac.cn/lansys/", BuildConfig.API_BASE_URL)
     }
 }

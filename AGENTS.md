@@ -9,11 +9,11 @@
 - 已归档语音模块：`D:\Users\hex4c59\Projects\Python\frontend\widget\native-migration\legacy-audio-modules`
 - 历史备份目录只能用于考证，不能替代当前 Widget：`D:\Users\hex4c59\Projects\Python\backup\缘音app\yuanyin`
 
-除非用户明确要求，不要在原生迁移任务中修改 Widget 工程。原生客户端只重写 Android 前端，复用现有 Java 后端，不新建或重写后端。当前开发基准地址是 `http://10.10.16.135:5000/lansys/`；`aimsl@10.10.16.135` 是 SSH 登录格式，不是 API 地址；已停用公网域名不是迁移依赖。接口事实以 Widget 工程的 `docs/agents/backend-api.md`、远程 `docs/api-reference.md` 和真实响应为准。
+除非用户明确要求，不要在原生迁移任务中修改 Widget 工程。原生客户端只重写 Android 前端，复用现有 Java 后端，不新建或重写后端。当前客户端统一使用 `https://emotionannotation.siat.ac.cn/lansys/`；`10.10.16.135` 只保留为服务端部署与旧数据兼容事实，不是客户端 API 地址。接口事实以 Widget 工程的 `docs/agents/backend-api.md`、远程 `docs/api-reference.md` 和真实响应为准。
 
 当前版本控制只使用本地 Git。除非用户以后明确授权并指定托管平台，不得创建或添加 Git 远程、不得生成平台专用 CI 配置、不得执行 `push` 或创建远程仓库/PR；每个任务节点仍必须及时提交到本地 `main` 分支。
 
-当前产品范围是内网本地安装版：正式 `applicationId` 保留 `com.yuanyin.children`，开发变体使用 `.debug` 后缀以便与旧客户端并存；只访问 `10.10.16.135` 内网后端；不做公网入口、应用商店发布、短信、微信、支付或推送。除非用户明确改变范围，不得添加这些能力或对应SDK、权限、密钥和发布配置。`hcopyCustom` 在P6采用本地重写并通过黄金样本验证，不改为后端PLP服务。
+当前产品范围是使用既有公网 HTTPS 入口的本地安装版：正式 `applicationId` 保留 `com.yuanyin.children`，开发变体使用 `.debug` 后缀以便与旧客户端并存；不新建第二套公网入口，不做应用商店发布、短信、微信、真实支付或推送。除非用户明确改变范围，不得添加这些能力或对应SDK、权限、密钥和发布配置。`hcopyCustom` 在P6采用本地重写并通过黄金样本验证，不改为后端PLP服务。
 
 需要创建内部测试用户、填写账号密码或补齐普通用户资料时，由 Codex 使用明确虚构的合成数据直接完成，不把常规测试表单回抛给用户。凭据只允许保存在 Git 忽略的 `evidence/private/`，不得输出到终端、日志、公开截图、文档或提交。涉及实名身份、付费、正式供应商/商店账号、法律条款接受、生产凭据或其他会对用户产生外部责任的操作时，必须先取得用户明确授权。
 

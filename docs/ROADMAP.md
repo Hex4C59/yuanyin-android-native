@@ -28,7 +28,7 @@
 
 ## P1 工程底座
 
-状态：`VERIFIED`
+状态：`IN_PROGRESS`
 
 - P1.1 `VERIFIED`：创建Gradle Kotlin DSL单模块工程、版本目录、Gradle Wrapper和可本地执行的 `verifyLocal`；暂不配置远程CI。
 - P1.2 `VERIFIED`：配置Debug、Staging和Release本地产物、严格内网地址注入及精确Network Security Config。
@@ -38,8 +38,9 @@
 - P1.6 `VERIFIED`：固定compile/target API 36和min API 31；Release仅含arm64-v8a，Debug/Staging额外含x86_64；三变体通过16 KB APK对齐检查，并在4 KB与16 KB API 35模拟器安装启动。
 - P1.7 `VERIFIED`：从平板已安装旧客户端 `com.yuanyin.children` 的APK提取蓝色 `SpeakNow/S` 原始传统图标；原包没有adaptive icon或独立roundIcon，四密度资源按72/96/114/144 px及原始SHA-256字节写入原生工程。Manifest继续引用传统 `@drawable/ic_launcher`，不从截图裁切、不重绘或重采样。自动门禁锁定资源集合、尺寸、哈希、Manifest及三变体APK内解码像素；华为平板方圆角遮罩、Pixel圆形遮罩和Android 15启动画面均通过，新旧正式/Debug客户端并存且未修改旧包。旧Widget `AU` 图标仅保留为考证资源。
 - P1.8 `VERIFIED`：将开发反馈与节点交付拆为分层验证。新增Debug单变体快速入口和功能候选入口；按风险决定全量三变体、完整仪器、真机矩阵、公开证据和事实文档的执行时机，小型视觉反馈在用户确认前保持同一节点`IN_PROGRESS`。安全、认证、权限、上传、音频、Native、构建配置和交付门禁不降级。
+- P1.9 `IN_PROGRESS`：按用户确认将Debug、Staging和Release的统一服务入口从内网HTTP切换为公网HTTPS `https://emotionannotation.siat.ac.cn/lansys/`；移除明文网络例外，Cookie继续严格限定同源和`/lansys`路径，API与动态媒体只接受批准域名，后端返回的已知旧内网媒体地址在客户端边界规范化为同域HTTPS。公网接口、媒体、会话、完整质量门禁及明确设备安装验收通过后关闭。
 
-退出条件：空壳应用在目标手机和平板启动；本地命令可重复构建和测试；本地交付配置不含真实密钥。远程CI在用户确定代码托管平台后另行加入路线图。
+退出条件：空壳应用在目标手机和平板启动；本地命令可重复构建和测试；客户端网络只使用批准的公网HTTPS域名且不保留内网明文例外；本地交付配置不含真实密钥。远程CI在用户确定代码托管平台后另行加入路线图。
 
 ## P2 认证与用户会话
 
@@ -142,8 +143,8 @@ P4已关闭；训练文件上传仍须在P7单独建立同等级的服务端安�
   - P7.3j `IN_PROGRESS`：声调训练；因用户反馈提前到P7.3h/P7.3i之前执行。四页加载后先以`sound_url`自动领读并提供底栏停止/重播，领读自然结束后开放用户点击图片播放`repeat_soundurl`标准音和最多10秒PCM录音；录音经静音门禁、P6 `detectTone`与题目页1-4目标对比，串行播放正确/错误反馈，只有正确时播放动画。每页必须重新录音分析，最终页才把PCM与P6兼容PLP经P7.2c-b上传并以返回的受控相对URL JSON单次记录完成；翻页、重录、离页、失败和完成均清理私有音频。单元/UI自动化、华为Android 12平板真实四页录音分析、内网上传、完成副作用、缓存清理及数据库/媒体精确回滚已通过，截图见`evidence/p7/p7.3j-real-tone-tablet.png`；软件与当前设备子切片已关闭，但仍受ADR-056延期外部音频门禁约束，不提前标记`VERIFIED`。
   - P7.3k `IN_PROGRESS`：词语学习；真实儿童数据同时存在`course1/template6/stage7/part17-20`（拔萝卜、铅笔、爬山、泼水）和`course101/template8/stage24/part79-82`（妈妈、爬山、小马、爸爸），页面只把每题`sound_url`作为用户点击图片、文字或底栏后播放的标准词语音，不自动播放，也不把通用成功/失败反馈音当作示范。每页必须重新完成最多10秒16 kHz单声道PCM录音、规范WAV、本地静音检测和可选本机回放，翻页、重录、离页、失败与完成均清理；最终以当前课程末题、空`voiceURL`和`status=2`单次记录完成，不上传录音。软件、真实后端副作用/回滚和当前华为平板子切片已关闭，证据见`evidence/p7/p7.3k-*`；ADR-056延期外部音频门禁关闭前保持`IN_PROGRESS`。
 - P7.4 `NOT_STARTED`：迁移课程评估、老人评估、认知评估和结果展示。
-- P7.5a `VERIFIED`：冻结六元音康复真实契约。部署态Java接口要求JSESSIONID与multipart `file`、`vowel`、`outputFormat=mp4`；客户端上传文件固定为16 kHz、单声道、Signed 16-bit Little-endian RIFF WAV，AI生成允许180秒且不自动重试。真实非用户`a`元音48.3秒返回`success=true/status=success`，`profile_trajectory_video_url`与`output_url`均为批准内网`/ai-service/` MP4；匿名401、无效元音502/`err_vowel_unsupported`、无效格式400/`err_output_format_unsupported`已冻结。六个H.264/AAC参考MP4均HTTP 200且哈希锁定，证据见`evidence/p7/p7.5a-rehab-contract.json`。
-- P7.5b `VERIFIED`：首元音`a`原生链路已替换“暂无康复项目”占位。带声参考MP4完整播放后解锁5秒应用私有Raw PCM录音，转换为16 kHz单声道RIFF WAV；共享JSESSIONID/Wi-Fi策略的专用客户端固定180秒且不自动重试，只接受批准内网轨迹MP4。失败仅保留本次WAV供手工重试，成功、重新录音、离页和24小时过期均清理；华为Android 12参考视频首帧、WAV字节、multipart、状态机和完整常规回归通过，证据见`evidence/p7/p7.5b-rehab-tablet.png`。
+- P7.5a `VERIFIED`：冻结六元音康复真实契约。部署态Java接口要求JSESSIONID与multipart `file`、`vowel`、`outputFormat=mp4`；客户端上传文件固定为16 kHz、单声道、Signed 16-bit Little-endian RIFF WAV，AI生成允许180秒且不自动重试。真实非用户`a`元音48.3秒返回`success=true/status=success`，`profile_trajectory_video_url`与`output_url`均为批准同域`/ai-service/` MP4；匿名401、无效元音502/`err_vowel_unsupported`、无效格式400/`err_output_format_unsupported`已冻结。六个H.264/AAC参考MP4均HTTP 200且哈希锁定，证据见`evidence/p7/p7.5a-rehab-contract.json`。
+- P7.5b `VERIFIED`：首元音`a`原生链路已替换“暂无康复项目”占位。带声参考MP4完整播放后解锁5秒应用私有Raw PCM录音，转换为16 kHz单声道RIFF WAV；共享JSESSIONID/Wi-Fi策略的专用客户端固定180秒且不自动重试，只接受批准同域HTTPS轨迹MP4。失败仅保留本次WAV供手工重试，成功、重新录音、离页和24小时过期均清理；华为Android 12参考视频首帧、WAV字节、multipart、状态机和完整常规回归通过，证据见`evidence/p7/p7.5b-rehab-tablet.png`。
 - P7.5c `IN_PROGRESS`：原生页面已扩展为固定`a/o/e/i/u/v`顺序，未完成前项不得跳过，已完成项可回看或重录，六项结束显示完成态；Expanded采用顶部元音进度与示范/轨迹双栏，Compact/Medium纵向自适应。每项带声标准示范进入页面后只准备首帧，必须由用户点击播放，完整播放后才解锁录音。权限拒绝、后台/输入中断、上传失败、旋转保持的契约与华为平板/Galaxy手机常规UI已验证。固定非用户`a`元音在华为Android 12平板与Galaxy Android 16手机均完成真实5秒麦克风录音、恰好一次AI请求和轨迹回显；两机录音中离页均为零上传且清空临时文件，华为上传中离页也完成请求取消与清理。证据见`evidence/p7/p7.5c-rehab-expanded-tablet.png`、`evidence/p7/p7.5c-rehab-compact-phone.png`、`evidence/p7/p7.5c-rehab-manual-demo-tablet.png`、`evidence/p7/p7.5c-real-a-huawei.png`和`evidence/p7/p7.5c-real-a-samsung.png`。原生180秒真实超时收尾及P5.4b2延期外部音频门禁未关闭前保持`IN_PROGRESS`。
 
 退出条件：每个模板在功能矩阵中独立 `VERIFIED`；无动态字符串直接实例化未知页面；中断恢复可验证。
@@ -155,7 +156,7 @@ P4已关闭；训练文件上传仍须在P7单独建立同等级的服务端安�
 - P8.1 固定正式 `applicationId=com.yuanyin.children`，Debug使用 `.debug` 后缀与旧客户端并存。
 - P8.2 生成可重复构建的本地APK，归档版本、混淆映射和Native符号。
 - P8.3 在目标手机和平板完成当前范围核心流程回归和安装验收。
-- P8.4 确认产物不含短信SDK/权限/供应商凭据、微信/支付宝支付SDK与商户凭据、推送、商店或公网配置；内网模拟验证码注册和后端免费发课不应被误报为真实短信或真实支付能力。
+- P8.4 确认产物不含短信SDK/权限/供应商凭据、微信/支付宝支付SDK与商户凭据、推送、商店配置、非批准域名或内网明文例外；固定开发码注册和后端免费发课不应被误报为真实短信或真实支付能力。
 
 退出条件：本地APK可重复构建并在目标设备安装；当前范围功能通过回归；不含生产Secret和范围外能力。因旧私钥缺失，不要求覆盖安装旧客户端。
 
@@ -166,4 +167,4 @@ P4已关闭；训练文件上传仍须在P7单独建立同等级的服务端安�
 - P5基础实现、固定格式和至少一台真实设备录放证据未建立前不得迁移依赖录音的模板；现P5.1-P5.4b1与P5.4b2a1已满足继续实现的前置证据。
 - 依据ADR-056，P5.4b2a2耳机/来电/听感和P5.4b2b最低手机延期门禁不再阻塞P7录音功能的契约、代码、自动化和现有设备验证；但它们继续阻止P5退出、P7.2c及依赖录放模板的`VERIFIED`状态和P8交付。延期不得以模拟器、平板或状态机测试冒充外部真机场景。
 - P6未验证前不得宣称训练/评估结果等价。
-- 真实短信发送、短信登录/找回密码、微信、真实支付、推送、公网和商店发布属于当前范围外；P2.4只恢复由Java后端固定开发码验证的真实账号注册，P4.4只恢复Java后端免费发课。
+- 真实短信发送、短信登录/找回密码、微信、真实支付、推送、新建公网服务和商店发布属于当前范围外；P2.4只恢复由Java后端固定开发码验证的真实账号注册，P4.4只恢复Java后端免费发课。

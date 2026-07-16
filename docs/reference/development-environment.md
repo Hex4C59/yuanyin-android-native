@@ -46,7 +46,7 @@ SDK 的 `platform-tools`、`emulator` 和 `cmdline-tools\latest\bin` 位于用�
 
 2026-07-12 的 Codex PowerShell 会话未继承 `ANDROID_HOME` 和 `GRADLE_USER_HOME`。`tools/gradle/Invoke-LocalBuild.ps1` 会校验并显式注入本节固定路径，因此本地构建不依赖当前终端已加载用户环境变量。
 
-P1.2 构建类型：Debug为 `com.yuanyin.children.debug`，Staging为 `com.yuanyin.children.test`，Release保留 `com.yuanyin.children`。当前Release产物未签名，不用于覆盖安装旧客户端。三者的 `BuildConfig.API_BASE_URL` 默认且只允许 `http://10.10.16.135:5000/lansys/`；可用 Gradle 属性 `YUANYIN_API_BASE_URL` 注入同一批准值，其他地址会在配置阶段失败。
+P1.2 构建类型：Debug为 `com.yuanyin.children.debug`，Staging为 `com.yuanyin.children.test`，Release保留 `com.yuanyin.children`。当前Release产物未签名，不用于覆盖安装旧客户端。P1.9起三者的 `BuildConfig.API_BASE_URL` 默认且只允许 `https://emotionannotation.siat.ac.cn/lansys/`；可用 Gradle 属性 `YUANYIN_API_BASE_URL` 注入同一批准值，其他地址会在配置阶段失败。
 
 P1.3 已在 `yuanyin_phone_api35` 的1080x2400窗口验证底部导航，在 `yuanyin_tablet_api35` 的2560x1600横屏窗口验证导航轨。五个入口均通过UI层级切换检查，截图见 `evidence/p1/`。
 
@@ -147,11 +147,11 @@ Physical density: 360
 ## 开发后端
 
 - 原生 Android 客户端复用现有 Java 后端，不在本仓库重写后端。
-- 默认开发地址：`http://10.10.16.135:5000/lansys/`。
+- 默认开发地址：`https://emotionannotation.siat.ac.cn/lansys/`。
 - 2026-07-12 已验证 `:5000` 代理入口和 `:8080` Java 服务健康检查均为 `UP`，旧客户端真实账号可登录并加载五个主入口。
 - 2026-07-12 Java后端提交 `8402417` 增加 `POST /user/avatar`：会话归属、真实JPEG/PNG、5 MiB与像素边界校验、512x512重编码、内网媒体持久化和资料更新；部署后健康检查、335项后端测试、匿名401及跨用户403通过。
-- P1 通过 Network Security Config 只放行 `10.10.16.135` 的 HTTP，不使用全局明文开关。
-- 内网不可达时应报告环境问题，不回退到已停用公网域名。
+- P1.9移除Network Security Config中的内网HTTP例外；API、媒体和会话统一使用批准域名并保留系统TLS证书校验。
+- 公网域名不可达时应报告环境问题，不回退到内网IP或其他域名。
 
 ## 核验命令
 

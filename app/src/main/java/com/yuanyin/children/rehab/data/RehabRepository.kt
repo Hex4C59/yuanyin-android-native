@@ -119,7 +119,7 @@ class DefaultRehabRepository(
         val approved = approvedInternalMediaUrlOrNull() ?: return null
         val uri = runCatching { URI(approved) }.getOrNull() ?: return null
         return approved.takeIf {
-            uri.port == 5000 &&
+            uri.port == -1 &&
                 uri.path.startsWith("/ai-service/runtime/outputs/point/") &&
                 uri.path.endsWith("/profile_trajectory.mp4") &&
                 uri.query == null &&

@@ -114,6 +114,7 @@ class SessionManager(
                         .value(currentSessionId)
                         .hostOnlyDomain(backendUrl.host)
                         .path(cookiePath)
+                        .secure()
                         .httpOnly()
                         .build(),
                 )

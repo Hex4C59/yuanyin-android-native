@@ -212,26 +212,26 @@ class TrainingViewModelTest {
             viewModel.openStage("1001", CATALOG.stages.single())
             advanceUntilIdle()
 
-            viewModel.playAuditoryChoice("http://10.10.16.135/one.mp3")
+            viewModel.playAuditoryChoice("https://emotionannotation.siat.ac.cn/one.mp3")
             advanceUntilIdle()
             assertEquals(
-                AudioSource.Remote("http://10.10.16.135/one.mp3"),
+                AudioSource.Remote("https://emotionannotation.siat.ac.cn/one.mp3"),
                 playback.played.last(),
             )
-            assertEquals("http://10.10.16.135/one.mp3", viewModel.playbackState.value.activeUrl)
+            assertEquals("https://emotionannotation.siat.ac.cn/one.mp3", viewModel.playbackState.value.activeUrl)
 
-            viewModel.playAuditoryChoice("http://10.10.16.135/not-in-question.mp3")
+            viewModel.playAuditoryChoice("https://emotionannotation.siat.ac.cn/not-in-question.mp3")
             advanceUntilIdle()
             assertEquals(1, playback.played.size)
 
             viewModel.toggleAuditorySequence()
             advanceUntilIdle()
-            assertEquals(AudioSource.Remote("http://10.10.16.135/one.mp3"), playback.played.last())
+            assertEquals(AudioSource.Remote("https://emotionannotation.siat.ac.cn/one.mp3"), playback.played.last())
             assertEquals(true, viewModel.playbackState.value.isSequence)
 
             playback.complete()
             advanceUntilIdle()
-            assertEquals(AudioSource.Remote("http://10.10.16.135/two.mp3"), playback.played.last())
+            assertEquals(AudioSource.Remote("https://emotionannotation.siat.ac.cn/two.mp3"), playback.played.last())
             playback.complete()
             advanceUntilIdle()
             assertEquals(TrainingPlaybackUiState(), viewModel.playbackState.value)
@@ -1129,10 +1129,10 @@ class TrainingViewModelTest {
                         title = "请尽可能持续发音/a:/",
                         instruction = "",
                         imageUrl = "",
-                        posterUrl = "http://10.10.16.135/tree.png",
-                        animationUrl = "http://10.10.16.135/tree.webm",
+                        posterUrl = "https://emotionannotation.siat.ac.cn/tree.png",
+                        animationUrl = "https://emotionannotation.siat.ac.cn/tree.webm",
                         exampleAudioUrl = DURATION_PROMPT,
-                        successAudioUrl = "http://10.10.16.135/success.mp3",
+                        successAudioUrl = "https://emotionannotation.siat.ac.cn/success.mp3",
                         failedAudioUrl = "",
                         guideAudioUrl = DURATION_GUIDE,
                     ),
@@ -1151,8 +1151,8 @@ class TrainingViewModelTest {
                         title = "点击录音按钮并发音ba，点击图片播放标准音",
                         instruction = "",
                         imageUrl = "",
-                        posterUrl = "http://10.10.16.135/pitch.png",
-                        animationUrl = "http://10.10.16.135/pitch.webm",
+                        posterUrl = "https://emotionannotation.siat.ac.cn/pitch.png",
+                        animationUrl = "https://emotionannotation.siat.ac.cn/pitch.webm",
                         exampleAudioUrl = PITCH_PROMPT,
                         successAudioUrl = "",
                         failedAudioUrl = "",
@@ -1173,8 +1173,8 @@ class TrainingViewModelTest {
                         title = "点击录音按钮，按照画面中的拼音提示发音",
                         instruction = "",
                         imageUrl = "",
-                        posterUrl = "http://10.10.16.135/tone-$page.png",
-                        animationUrl = "http://10.10.16.135/tone-$page.webm",
+                        posterUrl = "https://emotionannotation.siat.ac.cn/tone-$page.png",
+                        animationUrl = "https://emotionannotation.siat.ac.cn/tone-$page.webm",
                         exampleAudioUrl = TONE_PROMPT,
                         successAudioUrl = TONE_SUCCESS,
                         failedAudioUrl = TONE_FAILED,
@@ -1195,11 +1195,11 @@ class TrainingViewModelTest {
                         title = "点击图片，根据视频指导开始动作",
                         instruction = "全身放松，一手放腹",
                         imageUrl = "",
-                        posterUrl = "http://10.10.16.135/poster.png",
-                        animationUrl = "http://10.10.16.135/guide.mp4",
+                        posterUrl = "https://emotionannotation.siat.ac.cn/poster.png",
+                        animationUrl = "https://emotionannotation.siat.ac.cn/guide.mp4",
                         exampleAudioUrl = "",
-                        successAudioUrl = "http://10.10.16.135/success.mp3",
-                        failedAudioUrl = "http://10.10.16.135/failed.mp3",
+                        successAudioUrl = "https://emotionannotation.siat.ac.cn/success.mp3",
+                        failedAudioUrl = "https://emotionannotation.siat.ac.cn/failed.mp3",
                     ),
             ),
         )
@@ -1216,11 +1216,11 @@ class TrainingViewModelTest {
                         title = "点击图片，根据视频指导开始动作",
                         instruction = if (page == 1) "全身放松，双手下垂" else "全身放松，一手按腹",
                         imageUrl = "",
-                        posterUrl = "http://10.10.16.135/deep-$page.png",
-                        animationUrl = "http://10.10.16.135/deep-$page.mp4",
+                        posterUrl = "https://emotionannotation.siat.ac.cn/deep-$page.png",
+                        animationUrl = "https://emotionannotation.siat.ac.cn/deep-$page.mp4",
                         exampleAudioUrl = "",
-                        successAudioUrl = "http://10.10.16.135/success.mp3",
-                        failedAudioUrl = "http://10.10.16.135/failed.mp3",
+                        successAudioUrl = "https://emotionannotation.siat.ac.cn/success.mp3",
+                        failedAudioUrl = "https://emotionannotation.siat.ac.cn/failed.mp3",
                     ),
             ),
         )
@@ -1236,12 +1236,12 @@ class TrainingViewModelTest {
                     TrainingQuestionContent.Guided(
                         title = if (page == 1) "ɑ" else "mā",
                         instruction = "发音时，嘴唇自然张大，舌放平，声带颤动。",
-                        imageUrl = "http://10.10.16.135/pronounce-$page.png",
-                        posterUrl = "http://10.10.16.135/preview.png",
-                        animationUrl = "http://10.10.16.135/pronounce-$page.webm",
+                        imageUrl = "https://emotionannotation.siat.ac.cn/pronounce-$page.png",
+                        posterUrl = "https://emotionannotation.siat.ac.cn/preview.png",
+                        animationUrl = "https://emotionannotation.siat.ac.cn/pronounce-$page.webm",
                         exampleAudioUrl = "",
-                        successAudioUrl = "http://10.10.16.135/success.mp3",
-                        failedAudioUrl = "http://10.10.16.135/failed.mp3",
+                        successAudioUrl = "https://emotionannotation.siat.ac.cn/success.mp3",
+                        failedAudioUrl = "https://emotionannotation.siat.ac.cn/failed.mp3",
                     ),
             ),
         )
@@ -1257,12 +1257,12 @@ class TrainingViewModelTest {
                     TrainingQuestionContent.Guided(
                         title = if (page == 1) "bá" else "pō",
                         instruction = "拔：先紧闭双唇，使小团气流突破双唇阻碍。",
-                        imageUrl = "http://10.10.16.135/syllable-$page.png",
-                        posterUrl = "http://10.10.16.135/preview.png",
-                        animationUrl = "http://10.10.16.135/syllable-$page.webm",
+                        imageUrl = "https://emotionannotation.siat.ac.cn/syllable-$page.png",
+                        posterUrl = "https://emotionannotation.siat.ac.cn/preview.png",
+                        animationUrl = "https://emotionannotation.siat.ac.cn/syllable-$page.webm",
                         exampleAudioUrl = "",
-                        successAudioUrl = "http://10.10.16.135/success.mp3",
-                        failedAudioUrl = "http://10.10.16.135/failed.mp3",
+                        successAudioUrl = "https://emotionannotation.siat.ac.cn/success.mp3",
+                        failedAudioUrl = "https://emotionannotation.siat.ac.cn/failed.mp3",
                     ),
             ),
         )
@@ -1278,12 +1278,12 @@ class TrainingViewModelTest {
                     TrainingQuestionContent.Guided(
                         title = "点击录音按钮，朗读图片右侧词语",
                         instruction = if (page == 1) "bá luó bo\n拔 萝 卜" else "pō shuǐ\n泼 水",
-                        imageUrl = "http://10.10.16.135/word-$page.png",
+                        imageUrl = "https://emotionannotation.siat.ac.cn/word-$page.png",
                         posterUrl = "",
-                        animationUrl = "http://10.10.16.135/word-$page.webm",
+                        animationUrl = "https://emotionannotation.siat.ac.cn/word-$page.webm",
                         exampleAudioUrl = WORD_PROMPT,
-                        successAudioUrl = "http://10.10.16.135/success.mp3",
-                        failedAudioUrl = "http://10.10.16.135/failed.mp3",
+                        successAudioUrl = "https://emotionannotation.siat.ac.cn/success.mp3",
+                        failedAudioUrl = "https://emotionannotation.siat.ac.cn/failed.mp3",
                     ),
             ),
         )
@@ -1300,8 +1300,8 @@ class TrainingViewModelTest {
                         title = "呼吸训练",
                         instruction = "",
                         imageUrl = "",
-                        posterUrl = "http://10.10.16.135/poster.png",
-                        animationUrl = "http://10.10.16.135/action.webm",
+                        posterUrl = "https://emotionannotation.siat.ac.cn/poster.png",
+                        animationUrl = "https://emotionannotation.siat.ac.cn/action.webm",
                         exampleAudioUrl = BREATH_PROMPT,
                         successAudioUrl = "",
                         failedAudioUrl = "",
@@ -1324,15 +1324,15 @@ class TrainingViewModelTest {
                                 com.yuanyin.children.training.model.TrainingChoiceOption(
                                     0,
                                     "一",
-                                    "http://10.10.16.135/one.png",
-                                    "http://10.10.16.135/one.mp3",
+                                    "https://emotionannotation.siat.ac.cn/one.png",
+                                    "https://emotionannotation.siat.ac.cn/one.mp3",
                                     null,
                                 ),
                                 com.yuanyin.children.training.model.TrainingChoiceOption(
                                     1,
                                     "二",
-                                    "http://10.10.16.135/two.png",
-                                    "http://10.10.16.135/two.mp3",
+                                    "https://emotionannotation.siat.ac.cn/two.png",
+                                    "https://emotionannotation.siat.ac.cn/two.mp3",
                                     null,
                                 ),
                             ),
@@ -1355,14 +1355,14 @@ class TrainingViewModelTest {
                                 TrainingChoiceOption(
                                     id = 0,
                                     label = "坡",
-                                    imageUrl = "http://10.10.16.135/po.png",
+                                    imageUrl = "https://emotionannotation.siat.ac.cn/po.png",
                                     audioUrl = WRONG_OPTION_AUDIO,
                                     isCorrect = false,
                                 ),
                                 TrainingChoiceOption(
                                     id = 1,
                                     label = "趴",
-                                    imageUrl = "http://10.10.16.135/pa.png",
+                                    imageUrl = "https://emotionannotation.siat.ac.cn/pa.png",
                                     audioUrl = CORRECT_OPTION_AUDIO,
                                     isCorrect = true,
                                 ),
@@ -1370,7 +1370,12 @@ class TrainingViewModelTest {
                         feedback =
                             TrainingChoiceFeedback(
                                 success = TrainingFeedbackMedia(SUCCESS_AUDIO, SUCCESS_VIDEO, SUCCESS_POSTER),
-                                failed = TrainingFeedbackMedia(FAILED_AUDIO, "http://10.10.16.135/fail.webm", ""),
+                                failed =
+                                    TrainingFeedbackMedia(
+                                        FAILED_AUDIO,
+                                        "https://emotionannotation.siat.ac.cn/fail.webm",
+                                        "",
+                                    ),
                             ),
                     ),
             ),
@@ -1382,7 +1387,7 @@ class TrainingViewModelTest {
                 id = 101,
                 templateId = 8,
                 title = "元音基础训练",
-                imageUrl = "http://10.10.16.135/course.png",
+                imageUrl = "https://emotionannotation.siat.ac.cn/course.png",
                 learnedStageCount = 1,
                 totalStageCount = 2,
             )
@@ -1552,23 +1557,23 @@ class TrainingViewModelTest {
                 turn = "123e4567-e89b-12d3-a456-426614174000",
                 stages = listOf(WORD_STAGE),
             )
-        const val PROMPT_AUDIO = "http://10.10.16.135/prompt.mp3"
-        const val WRONG_OPTION_AUDIO = "http://10.10.16.135/po.mp3"
-        const val CORRECT_OPTION_AUDIO = "http://10.10.16.135/pa.mp3"
-        const val SUCCESS_AUDIO = "http://10.10.16.135/success.mp3"
-        const val FAILED_AUDIO = "http://10.10.16.135/failed.mp3"
-        const val SUCCESS_VIDEO = "http://10.10.16.135/success.webm"
-        const val SUCCESS_POSTER = "http://10.10.16.135/success.png"
-        const val BREATH_PROMPT = "http://10.10.16.135/breath-prompt.mp3"
-        const val DURATION_PROMPT = "http://10.10.16.135/duration-prompt.mp3"
-        const val DURATION_GUIDE = "http://10.10.16.135/duration-guide.mp3"
-        const val PITCH_PROMPT = "http://10.10.16.135/pitch-prompt.mp3"
-        const val PITCH_GUIDE = "http://10.10.16.135/pitch-guide.mp3"
-        const val TONE_PROMPT = "http://10.10.16.135/tone-prompt.mp3"
-        const val TONE_GUIDE = "http://10.10.16.135/tone-guide.mp3"
-        const val TONE_SUCCESS = "http://10.10.16.135/tone-success.mp3"
-        const val TONE_FAILED = "http://10.10.16.135/tone-failed.mp3"
-        const val WORD_PROMPT = "http://10.10.16.135/word-prompt.mp3"
+        const val PROMPT_AUDIO = "https://emotionannotation.siat.ac.cn/prompt.mp3"
+        const val WRONG_OPTION_AUDIO = "https://emotionannotation.siat.ac.cn/po.mp3"
+        const val CORRECT_OPTION_AUDIO = "https://emotionannotation.siat.ac.cn/pa.mp3"
+        const val SUCCESS_AUDIO = "https://emotionannotation.siat.ac.cn/success.mp3"
+        const val FAILED_AUDIO = "https://emotionannotation.siat.ac.cn/failed.mp3"
+        const val SUCCESS_VIDEO = "https://emotionannotation.siat.ac.cn/success.webm"
+        const val SUCCESS_POSTER = "https://emotionannotation.siat.ac.cn/success.png"
+        const val BREATH_PROMPT = "https://emotionannotation.siat.ac.cn/breath-prompt.mp3"
+        const val DURATION_PROMPT = "https://emotionannotation.siat.ac.cn/duration-prompt.mp3"
+        const val DURATION_GUIDE = "https://emotionannotation.siat.ac.cn/duration-guide.mp3"
+        const val PITCH_PROMPT = "https://emotionannotation.siat.ac.cn/pitch-prompt.mp3"
+        const val PITCH_GUIDE = "https://emotionannotation.siat.ac.cn/pitch-guide.mp3"
+        const val TONE_PROMPT = "https://emotionannotation.siat.ac.cn/tone-prompt.mp3"
+        const val TONE_GUIDE = "https://emotionannotation.siat.ac.cn/tone-guide.mp3"
+        const val TONE_SUCCESS = "https://emotionannotation.siat.ac.cn/tone-success.mp3"
+        const val TONE_FAILED = "https://emotionannotation.siat.ac.cn/tone-failed.mp3"
+        const val WORD_PROMPT = "https://emotionannotation.siat.ac.cn/word-prompt.mp3"
     }
 }
 

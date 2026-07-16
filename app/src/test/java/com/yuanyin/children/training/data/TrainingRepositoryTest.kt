@@ -37,7 +37,7 @@ class TrainingRepositoryTest {
                                 id = 101,
                                 templateId = 8,
                                 title = "元音基础训练",
-                                imageUrl = "http://10.10.16.135/course.png",
+                                imageUrl = "https://emotionannotation.siat.ac.cn/course.png",
                                 learnedStageCount = 12,
                                 totalStageCount = 9,
                             ),
@@ -69,7 +69,7 @@ class TrainingRepositoryTest {
                     id = 101,
                     templateId = 8,
                     title = "元音基础训练",
-                    imageUrl = "http://10.10.16.135/course.png",
+                    imageUrl = "https://emotionannotation.siat.ac.cn/course.png",
                     learnedStageCount = 9,
                     totalStageCount = 9,
                 )
@@ -599,7 +599,7 @@ class TrainingRepositoryTest {
             id = 1,
             templateId = 6,
             title = "课程",
-            imageUrl = "http://10.10.16.135/course.png",
+            imageUrl = "https://emotionannotation.siat.ac.cn/course.png",
             learnedStageCount = 0,
             totalStageCount = 1,
         )
@@ -636,8 +636,8 @@ class TrainingRepositoryTest {
                     promptAudioUrl = "",
                     options =
                         listOf(
-                            TrainingChoiceOption(0, "一", "http://10.10.16.135/one.png", "", null),
-                            TrainingChoiceOption(1, "二", "http://10.10.16.135/two.png", "", null),
+                            TrainingChoiceOption(0, "一", "https://emotionannotation.siat.ac.cn/one.png", "", null),
+                            TrainingChoiceOption(1, "二", "https://emotionannotation.siat.ac.cn/two.png", "", null),
                         ),
                 ),
         )
@@ -661,11 +661,11 @@ class TrainingRepositoryTest {
             template = StageTemplate.AuditoryIdentification,
             content =
                 TrainingQuestionContent.Choice(
-                    promptAudioUrl = "http://10.10.16.135/prompt.mp3",
+                    promptAudioUrl = "https://emotionannotation.siat.ac.cn/prompt.mp3",
                     options =
                         listOf(
-                            TrainingChoiceOption(0, "坡", "http://10.10.16.135/po.png", "", false),
-                            TrainingChoiceOption(1, "趴", "http://10.10.16.135/pa.png", "", true),
+                            TrainingChoiceOption(0, "坡", "https://emotionannotation.siat.ac.cn/po.png", "", false),
+                            TrainingChoiceOption(1, "趴", "https://emotionannotation.siat.ac.cn/pa.png", "", true),
                         ),
                 ),
         )
@@ -692,10 +692,10 @@ class TrainingRepositoryTest {
                     title = "吹灭蜡烛",
                     instruction = "",
                     imageUrl = "",
-                    posterUrl = "http://10.10.16.135/poster.png",
-                    animationUrl = "http://10.10.16.135/action.webm",
-                    exampleAudioUrl = "http://10.10.16.135/prompt.mp3",
-                    successAudioUrl = "http://10.10.16.135/success.mp3",
+                    posterUrl = "https://emotionannotation.siat.ac.cn/poster.png",
+                    animationUrl = "https://emotionannotation.siat.ac.cn/action.webm",
+                    exampleAudioUrl = "https://emotionannotation.siat.ac.cn/prompt.mp3",
+                    successAudioUrl = "https://emotionannotation.siat.ac.cn/success.mp3",
                     failedAudioUrl = "",
                 ),
         )
@@ -722,12 +722,12 @@ class TrainingRepositoryTest {
                     title = "请尽可能持续发音/a:/",
                     instruction = "",
                     imageUrl = "",
-                    posterUrl = "http://10.10.16.135/tree.png",
-                    animationUrl = "http://10.10.16.135/tree.webm",
-                    exampleAudioUrl = "http://10.10.16.135/a.mp3",
-                    successAudioUrl = "http://10.10.16.135/success.mp3",
+                    posterUrl = "https://emotionannotation.siat.ac.cn/tree.png",
+                    animationUrl = "https://emotionannotation.siat.ac.cn/tree.webm",
+                    exampleAudioUrl = "https://emotionannotation.siat.ac.cn/a.mp3",
+                    successAudioUrl = "https://emotionannotation.siat.ac.cn/success.mp3",
                     failedAudioUrl = "",
-                    guideAudioUrl = "http://10.10.16.135/a-5.mp3",
+                    guideAudioUrl = "https://emotionannotation.siat.ac.cn/a-5.mp3",
                 ),
         )
 
@@ -753,12 +753,12 @@ class TrainingRepositoryTest {
                     title = "点击录音按钮并发音ba，点击图片播放标准音",
                     instruction = "",
                     imageUrl = "",
-                    posterUrl = "http://10.10.16.135/pitch.png",
-                    animationUrl = "http://10.10.16.135/pitch.webm",
-                    exampleAudioUrl = "http://10.10.16.135/prompt.mp3",
+                    posterUrl = "https://emotionannotation.siat.ac.cn/pitch.png",
+                    animationUrl = "https://emotionannotation.siat.ac.cn/pitch.webm",
+                    exampleAudioUrl = "https://emotionannotation.siat.ac.cn/prompt.mp3",
                     successAudioUrl = "",
                     failedAudioUrl = "",
-                    guideAudioUrl = "http://10.10.16.135/guide.mp3",
+                    guideAudioUrl = "https://emotionannotation.siat.ac.cn/guide.mp3",
                 ),
         )
 
@@ -784,11 +784,11 @@ class TrainingRepositoryTest {
                     title = "点击图片，根据视频指导开始动作",
                     instruction = "全身放松，一手放腹",
                     imageUrl = "",
-                    posterUrl = "http://10.10.16.135/poster.png",
-                    animationUrl = "http://10.10.16.135/guide.mp4",
+                    posterUrl = "https://emotionannotation.siat.ac.cn/poster.png",
+                    animationUrl = "https://emotionannotation.siat.ac.cn/guide.mp4",
                     exampleAudioUrl = "",
-                    successAudioUrl = "http://10.10.16.135/success.mp3",
-                    failedAudioUrl = "http://10.10.16.135/failed.mp3",
+                    successAudioUrl = "https://emotionannotation.siat.ac.cn/success.mp3",
+                    failedAudioUrl = "https://emotionannotation.siat.ac.cn/failed.mp3",
                 ),
         )
 
@@ -814,11 +814,11 @@ class TrainingRepositoryTest {
                     title = "点击图片，根据视频指导开始动作",
                     instruction = "全身放松，一手按腹",
                     imageUrl = "",
-                    posterUrl = "http://10.10.16.135/deep-two.png",
-                    animationUrl = "http://10.10.16.135/deep-one-hand.mp4",
+                    posterUrl = "https://emotionannotation.siat.ac.cn/deep-two.png",
+                    animationUrl = "https://emotionannotation.siat.ac.cn/deep-one-hand.mp4",
                     exampleAudioUrl = "",
-                    successAudioUrl = "http://10.10.16.135/success.mp3",
-                    failedAudioUrl = "http://10.10.16.135/failed.mp3",
+                    successAudioUrl = "https://emotionannotation.siat.ac.cn/success.mp3",
+                    failedAudioUrl = "https://emotionannotation.siat.ac.cn/failed.mp3",
                 ),
         )
 
@@ -843,12 +843,12 @@ class TrainingRepositoryTest {
                 TrainingQuestionContent.Guided(
                     title = "bà",
                     instruction = "发音指导",
-                    imageUrl = "http://10.10.16.135/ba4.png",
-                    posterUrl = "http://10.10.16.135/preview.png",
-                    animationUrl = "http://10.10.16.135/ba4.webm",
+                    imageUrl = "https://emotionannotation.siat.ac.cn/ba4.png",
+                    posterUrl = "https://emotionannotation.siat.ac.cn/preview.png",
+                    animationUrl = "https://emotionannotation.siat.ac.cn/ba4.webm",
                     exampleAudioUrl = "",
-                    successAudioUrl = "http://10.10.16.135/success.mp3",
-                    failedAudioUrl = "http://10.10.16.135/failed.mp3",
+                    successAudioUrl = "https://emotionannotation.siat.ac.cn/success.mp3",
+                    failedAudioUrl = "https://emotionannotation.siat.ac.cn/failed.mp3",
                 ),
         )
 
@@ -873,12 +873,12 @@ class TrainingRepositoryTest {
                 TrainingQuestionContent.Guided(
                     title = "pō",
                     instruction = "坡：双唇闭合后送气发音。",
-                    imageUrl = "http://10.10.16.135/po.png",
-                    posterUrl = "http://10.10.16.135/preview.png",
-                    animationUrl = "http://10.10.16.135/po.webm",
+                    imageUrl = "https://emotionannotation.siat.ac.cn/po.png",
+                    posterUrl = "https://emotionannotation.siat.ac.cn/preview.png",
+                    animationUrl = "https://emotionannotation.siat.ac.cn/po.webm",
                     exampleAudioUrl = "",
-                    successAudioUrl = "http://10.10.16.135/success.mp3",
-                    failedAudioUrl = "http://10.10.16.135/failed.mp3",
+                    successAudioUrl = "https://emotionannotation.siat.ac.cn/success.mp3",
+                    failedAudioUrl = "https://emotionannotation.siat.ac.cn/failed.mp3",
                 ),
         )
 
@@ -903,12 +903,12 @@ class TrainingRepositoryTest {
                 TrainingQuestionContent.Guided(
                     title = "点击录音按钮，朗读图片右侧词语",
                     instruction = "pō shuǐ\n泼 水",
-                    imageUrl = "http://10.10.16.135/poshui.png",
+                    imageUrl = "https://emotionannotation.siat.ac.cn/poshui.png",
                     posterUrl = "",
-                    animationUrl = "http://10.10.16.135/word.webm",
-                    exampleAudioUrl = "http://10.10.16.135/poshui.mp3",
-                    successAudioUrl = "http://10.10.16.135/success.mp3",
-                    failedAudioUrl = "http://10.10.16.135/failed.mp3",
+                    animationUrl = "https://emotionannotation.siat.ac.cn/word.webm",
+                    exampleAudioUrl = "https://emotionannotation.siat.ac.cn/poshui.mp3",
+                    successAudioUrl = "https://emotionannotation.siat.ac.cn/success.mp3",
+                    failedAudioUrl = "https://emotionannotation.siat.ac.cn/failed.mp3",
                 ),
         )
 
@@ -934,11 +934,11 @@ class TrainingRepositoryTest {
                     title = "按照拼音提示发音",
                     instruction = "",
                     imageUrl = "",
-                    posterUrl = "http://10.10.16.135/tone.png",
-                    animationUrl = "http://10.10.16.135/tone.webm",
-                    exampleAudioUrl = "http://10.10.16.135/tone.mp3",
-                    successAudioUrl = "http://10.10.16.135/success.mp3",
-                    failedAudioUrl = "http://10.10.16.135/failed.mp3",
+                    posterUrl = "https://emotionannotation.siat.ac.cn/tone.png",
+                    animationUrl = "https://emotionannotation.siat.ac.cn/tone.webm",
+                    exampleAudioUrl = "https://emotionannotation.siat.ac.cn/tone.mp3",
+                    successAudioUrl = "https://emotionannotation.siat.ac.cn/success.mp3",
+                    failedAudioUrl = "https://emotionannotation.siat.ac.cn/failed.mp3",
                 ),
         )
 

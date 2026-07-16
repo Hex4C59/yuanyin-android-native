@@ -17,7 +17,7 @@ class NewsRepositoryTest {
     fun parsesCurrentBackendListAndOrderedImageJson() =
         runTest {
             val images =
-                """{"pictures":[{"picture_url":"http://10.10.16.135/one.png","title":"图一"},{"picture_url":"http://10.10.16.135/two.png","title":"图二"}]}"""
+                """{"pictures":[{"picture_url":"https://emotionannotation.siat.ac.cn/one.png","title":"图一"},{"picture_url":"https://emotionannotation.siat.ac.cn/two.png","title":"图二"}]}"""
             val api = FakeNewsApi()
             api.listResponse =
                 NewsListResponse(
@@ -42,7 +42,7 @@ class NewsRepositoryTest {
                             title = "资讯标题",
                             content = "摘要",
                             time = "2024-01-01",
-                            imageUrl = "http://10.10.16.135/one.png",
+                            imageUrl = "https://emotionannotation.siat.ac.cn/one.png",
                         ),
                     ),
                 ),
@@ -57,8 +57,8 @@ class NewsRepositoryTest {
                         time = "2024-01-01",
                         images =
                             listOf(
-                                NewsImage("http://10.10.16.135/one.png", "图一"),
-                                NewsImage("http://10.10.16.135/two.png", "图二"),
+                                NewsImage("https://emotionannotation.siat.ac.cn/one.png", "图一"),
+                                NewsImage("https://emotionannotation.siat.ac.cn/two.png", "图二"),
                             ),
                     ),
                 ),

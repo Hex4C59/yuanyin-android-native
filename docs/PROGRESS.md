@@ -4,11 +4,11 @@
 
 ## 当前状态
 
-- 当前阶段：P0-P4与P6已关闭；P5外部音频场景按用户决定延期，P7.2c-b安全训练上传已关闭，P7.3h发音训练、P7.3i音节发音训练、P7.3j声调训练和P7.3k词语学习的软件、真实后端和华为Android 12平板子切片已关闭。
-- 当前任务：补齐P7.3g音高控制真实完成记录副作用核验；之后进入P7.4评估迁移。
+- 当前阶段：P1因公网HTTPS补充节点P1.9重新进入`IN_PROGRESS`；P0、P2-P4与P6已关闭。P5外部音频场景按用户决定延期，P7.2c-b安全训练上传已关闭，P7.3h发音训练、P7.3i音节发音训练、P7.3j声调训练和P7.3k词语学习的软件、真实后端和华为Android 12平板子切片已关闭。
+- 当前任务：收口P1.9公网HTTPS客户端构建、质量门禁和设备安装；之后恢复P7.3g音高控制真实完成记录副作用核验并进入P7.4评估迁移。
 - 总体状态：`IN_PROGRESS`。
 - Android工程：P1工程底座与历史SpeakNow启动图标均已完成；P2认证/会话/注册/安全记住密码、P3主壳与课程浏览、P4资料编辑、设置与课程免费购买均已完成；P7.3a/P7.3b两个非录音听觉模板已完成；P7.3c气息训练具备真实音量触发，P7.3d音长训练具备5秒录音与Native音长反馈，P7.3g音高控制具备领读/标准音、10秒录音与Native音高反馈；P7.3h发音训练和P7.3i音节发音训练均具备手动带声指导视频、四页独立录音、静音门禁、本地WAV回放和空语音完成；P7.3j声调训练具备四页领读/标准音、Native判断、反馈动画及安全PCM+PLP上传；P7.3k词语学习具备两套真实四题数据、手动标准词语音、逐题10秒录音、静音门禁、本地WAV回放和空语音完成；康复占位已替换为原生六元音示范、录音和AI轨迹页面。
-- 当前阻塞：P5.4b2a2的人工听感、耳机路由和真实来电由用户延期；P5.4b2b仍缺Android 12/API 31手机及相同场景。两项不阻塞后续实现，但继续阻止P5退出及P7录放模板标记`VERIFIED`和P8交付。P7.3g真实完成副作用/回滚尚未执行。
+- 当前阻塞：P1.9代码、测试契约和公网探针已完成，但当前Ubuntu主机没有Android SDK，Windows固定SDK未挂载或提供远程执行入口；Gradle配置明确停在NDK许可未接受，不能代替用户接受法律条款，因而`qualityGate`、Debug APK、显式设备安装和应用内真实登录尚未执行。P5.4b2a2的人工听感、耳机路由和真实来电由用户延期；P5.4b2b仍缺Android 12/API 31手机及相同场景。两项不阻塞后续实现，但继续阻止P5退出及P7录放模板标记`VERIFIED`和P8交付。P7.3g真实完成副作用/回滚尚未执行。
 
 ## 已完成
 
@@ -134,6 +134,22 @@
 未完成：
 下一步：
 提交：<hash；提交前记录可写“见包含本记录的提交”，完成报告必须给出实际hash>
+```
+
+```text
+日期：2026-07-15
+任务：P1.9公网HTTPS接入
+状态：IN_PROGRESS
+修改：按用户确认把三构建变体的唯一`BuildConfig.API_BASE_URL`切换为`https://emotionannotation.siat.ac.cn/lansys/`并在Gradle配置阶段拒绝旧内网或其他地址；移除Network Security Config的内网HTTP例外。SessionManager继续精确限定同源和`/lansys`并把回送Cookie标记为Secure；API、课程/资讯/资料/训练媒体及六元音参考视频统一使用批准域名，后端遗留`http://10.10.16.135[:5000]`媒体来源只在边界规范化为同路径HTTPS；康复AI结果仍额外限制`/ai-service/runtime/outputs/point/**/profile_trajectory.mp4`。Media3把HTTPS纳入远端缓存和网络错误分类。项目范围、质量、风险、路线、环境和决策文档同步改为既有公网HTTPS入口，本地安装与不做商店发布范围不变
+验证：DNS与TLS链路已通过；不跳过证书校验的公网`GET /lansys/actuator/health`返回HTTP 200且`ssl_verify_result=0`，六元音`a`参考MP4返回HTTP 200、`video/mp4`、83319字节。使用Git忽略的合成账号通过公网`POST /lansys/user/passSignIn`返回HTTP 200并下发JSESSIONID，命令未输出账号、密码、Cookie或用户资料。Gradle默认新地址通过第20行精确地址校验并继续到SDK检查；注入旧内网地址在同一校验处按预期失败。相关单元契约已更新为公网基础地址、媒体规范化、康复结果白名单及HTTPS会话范围
+清理：没有修改Widget、Java后端、数据库、SDK许可、依赖、权限、Secret或用户已有的音频/康复布局改动；删除本轮创建的空临时SDK目录。Gradle首次Linux运行下载的Wrapper和依赖只进入用户缓存，不纳入仓库；没有创建local.properties、Cookie文件或私有证据副本
+计划偏差：原计划按仓库Windows固定环境执行`qualityGate`并安装设备；当前会话运行在Ubuntu，Windows SDK位于未挂载的`D:\\APP\\code\\Android\\Sdk`且Windows主机没有可用SSH入口。Linux主机没有Android SDK，空SDK配置阶段要求安装NDK并接受许可；按仓库规则不能代替用户接受法律条款。仓库`gradle/verification-metadata.xml`及大量Native/证据文件在任务开始前已有CRLF形式未提交改动，本轮不覆盖或提交这些用户改动
+计划调整：P1重新打开并新增P1.9，保持IN_PROGRESS；先交付已完成源码和真实公网契约，待在已接受许可的Windows固定环境或用户授权的新Linux SDK环境运行完整门禁、APK与显式设备验收后再关闭并提交。P7原有实现和顺序不改变
+决策：新增ADR-084并保持IN_PROGRESS；ADR-016/ADR-020/ADR-031/ADR-061中仅内网访问的当前约束由本决策取代，历史实施证据保留
+风险：明文会话与外网不可达风险已在代码和公网探针层面缓解；Android源码尚未实际编译、测试或安装，不能排除Kotlin/资源合并、TLS设备信任链、Cookie持久化和媒体播放回归，因此不标记VERIFIED
+未完成：定向JVM测试、`qualityGate`、Debug APK、明确ADB设备安装启动、应用内真实登录与媒体播放；任务本地提交
+下一步：在Windows固定Android环境执行`.\tools\gradle\Invoke-LocalBuild.ps1 -Tasks qualityGate -NoDaemon`，选择明确设备安装Debug APK并以应用内登录/课程媒体/康复参考视频验收；全部通过后更新P1.9、ADR-084与R-014状态并创建独立本地提交
+提交：未创建；节点未达到强制门禁
 ```
 
 ```text

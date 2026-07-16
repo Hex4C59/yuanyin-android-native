@@ -320,6 +320,8 @@ class YuanyinAppTest {
         composeRule.onNodeWithContentDescription("a元音已完成").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("全屏播放a元音标准示范").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("全屏播放a元音发音轨迹").assertIsDisplayed()
+        composeRule.onNodeWithText("示范未完成").assertDoesNotExist()
+        composeRule.onNodeWithText("示范已完成").assertDoesNotExist()
         listOf("a", "o", "e", "i", "u", "ü").forEach { vowel ->
             composeRule.onAllNodes(hasText(vowel) and hasClickAction()).assertCountEquals(1)
         }

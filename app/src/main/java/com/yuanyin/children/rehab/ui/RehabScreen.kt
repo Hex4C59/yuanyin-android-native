@@ -277,21 +277,13 @@ private fun RehabDemoPanel(
         } else {
             VideoPlaceholder("视频准备中")
         }
-        Text(
-            text =
-                when {
-                    videoPlaybackFailed -> "示范视频播放失败"
-                    uiState.isDemoCompleted -> "示范已完成"
-                    else -> "示范未完成"
-                },
-            style = MaterialTheme.typography.bodyMedium,
-            color =
-                if (videoPlaybackFailed) {
-                    MaterialTheme.colorScheme.error
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-        )
+        if (videoPlaybackFailed) {
+            Text(
+                text = "示范视频播放失败",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
     }
 }
 

@@ -4,6 +4,7 @@ import android.Manifest
 import android.graphics.Bitmap
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -50,9 +51,7 @@ class RealRehabFlowInstrumentedTest {
             composeRule.onAllNodesWithText("元音康复").fetchSemanticsNodes().isNotEmpty()
         }
         playReferenceDemo()
-        composeRule.waitUntil(timeoutMillis = 15_000) {
-            composeRule.onAllNodesWithText("示范已完成").fetchSemanticsNodes().isNotEmpty()
-        }
+        waitForDemoCompletion()
 
         clearNetworkLog()
         composeRule.onNodeWithText("开始录音").performScrollTo().performClick()
@@ -86,9 +85,7 @@ class RealRehabFlowInstrumentedTest {
             )
         composeRule.onAllNodes(hasText("康复") and hasClickAction())[0].performClick()
         playReferenceDemo()
-        composeRule.waitUntil(timeoutMillis = 15_000) {
-            composeRule.onAllNodesWithText("示范已完成").fetchSemanticsNodes().isNotEmpty()
-        }
+        waitForDemoCompletion()
 
         val audioDirectory = audioDirectory()
         audioDirectory.listFiles().orEmpty().forEach(File::delete)
@@ -119,9 +116,7 @@ class RealRehabFlowInstrumentedTest {
             )
         composeRule.onAllNodes(hasText("康复") and hasClickAction())[0].performClick()
         playReferenceDemo()
-        composeRule.waitUntil(timeoutMillis = 15_000) {
-            composeRule.onAllNodesWithText("示范已完成").fetchSemanticsNodes().isNotEmpty()
-        }
+        waitForDemoCompletion()
 
         val audioDirectory = audioDirectory()
         audioDirectory.listFiles().orEmpty().forEach(File::delete)
@@ -180,9 +175,18 @@ class RealRehabFlowInstrumentedTest {
 
     private fun playReferenceDemo() {
         composeRule.waitUntil(timeoutMillis = 15_000) {
-            composeRule.onAllNodesWithText("示范未完成").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("标准示范").fetchSemanticsNodes().isNotEmpty()
         }
         onView(withId(androidx.media3.ui.R.id.exo_play_pause)).perform(click())
+    }
+
+    private fun waitForDemoCompletion() {
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            runCatching {
+                composeRule.onNodeWithText("开始录音").assertIsEnabled()
+                true
+            }.getOrDefault(false)
+        }
     }
 
     private fun clearNetworkLog() {

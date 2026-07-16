@@ -48,65 +48,26 @@
                 style="@style/ExoStyledControls.TimeText.Duration" />
         </LinearLayout>
 
-        <LinearLayout
+        <FrameLayout
             android:id="@id/exo_basic_controls"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:layout_gravity="center_vertical|end"
-            android:gravity="center_vertical"
             android:layoutDirection="ltr">
-
-            <Button
-                android:id="@id/exo_rew_with_amount"
-                style="@style/ExoStyledControls.Button.Center.RewWithAmount"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:singleLine="false" />
 
             <ImageButton
                 android:id="@id/exo_play_pause"
                 style="@style/ExoStyledControls.Button.Center.PlayPause"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
+                android:layout_gravity="center"
                 tools:ignore="ContentDescription" />
-
-            <Button
-                android:id="@id/exo_ffwd_with_amount"
-                style="@style/ExoStyledControls.Button.Center.FfwdWithAmount"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:singleLine="false" />
 
             <ImageButton
                 android:id="@id/exo_settings"
                 style="@style/ExoStyledControls.Button.Bottom.Settings"
+                android:layout_gravity="center_vertical|end"
                 tools:ignore="ContentDescription" />
-
-            <ImageButton
-                android:id="@id/exo_overflow_show"
-                style="@style/ExoStyledControls.Button.Bottom.OverflowShow"
-                tools:ignore="ContentDescription" />
-        </LinearLayout>
-
-        <HorizontalScrollView
-            android:id="@id/exo_extra_controls_scroll_view"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_vertical|end"
-            android:visibility="invisible">
-
-            <LinearLayout
-                android:id="@id/exo_extra_controls"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layoutDirection="ltr">
-
-                <ImageButton
-                    android:id="@id/exo_overflow_hide"
-                    style="@style/ExoStyledControls.Button.Bottom.OverflowHide"
-                    tools:ignore="ContentDescription" />
-            </LinearLayout>
-        </HorizontalScrollView>
+        </FrameLayout>
     </FrameLayout>
 
     <View

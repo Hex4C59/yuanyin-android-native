@@ -27,6 +27,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
+internal const val REHAB_CAPTURE_DURATION_SECONDS = 3
+
 data class RehabUiState(
     val currentVowel: RehabVowel = RehabVowel.A,
     val demoCompletedVowels: Set<RehabVowel> = emptySet(),
@@ -345,7 +347,7 @@ class RehabViewModel(
                 format = PcmAudioFormat.SpeechAnalysis,
                 container = AudioContainer.RawPcm,
                 bufferSizeBytes = 3_200,
-                maxDurationMillis = 5_000,
+                maxDurationMillis = REHAB_CAPTURE_DURATION_SECONDS * 1_000L,
             )
 
         fun factory(

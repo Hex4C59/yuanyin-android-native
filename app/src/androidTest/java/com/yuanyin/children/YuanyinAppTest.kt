@@ -282,6 +282,7 @@ class YuanyinAppTest {
         composeRule.onAllNodesWithText("暂无康复项目").assertCountEquals(0)
         composeRule.onNodeWithContentDescription("全屏播放a元音标准示范").assertIsDisplayed()
         composeRule.onNodeWithText("开始录音").assertIsNotEnabled()
+        composeRule.onNodeWithText("单次录音最长3秒").assertIsDisplayed()
         composeRule.waitForIdle()
         Thread.sleep(1_500)
         assertTrue(

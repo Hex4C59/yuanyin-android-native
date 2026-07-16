@@ -231,7 +231,7 @@ class InternalMediaVideoInstrumentedTest {
     }
 
     @Test
-    fun singleVideoPlaybackActionsStayInsideTheBottomControlBar() {
+    fun singleVideoKeepsOnlyCenteredPlaybackAndSettingsInsideBottomControlBar() {
         composeRule.activity.setContent {
             CompositionLocalProvider(LocalAuthenticatedMediaHttpClient provides OkHttpClient()) {
                 YuanyinTheme {
@@ -257,13 +257,8 @@ class InternalMediaVideoInstrumentedTest {
 
         val playerView = composeRule.activity.findViewById<PlayerView>(R.id.internal_media_player_view)
         val bottomBar = composeRule.activity.findViewById<View>(androidx.media3.ui.R.id.exo_bottom_bar)
-        val playbackActions =
-            listOf(
-                androidx.media3.ui.R.id.exo_rew_with_amount,
-                androidx.media3.ui.R.id.exo_play_pause,
-                androidx.media3.ui.R.id.exo_ffwd_with_amount,
-                androidx.media3.ui.R.id.exo_settings,
-            ).map { viewId -> composeRule.activity.findViewById<View>(viewId) }
+        val playPause = composeRule.activity.findViewById<View>(androidx.media3.ui.R.id.exo_play_pause)
+        val settings = composeRule.activity.findViewById<View>(androidx.media3.ui.R.id.exo_settings)
 
         val playerLocation = IntArray(2).also(playerView::getLocationOnScreen)
         val barLocation = IntArray(2).also(bottomBar::getLocationOnScreen)
@@ -273,12 +268,24 @@ class InternalMediaVideoInstrumentedTest {
             "The control bar must stay in the lower half of the video",
             barTop > playerLocation[1] + playerView.height / 2,
         )
-        playbackActions.forEach { action ->
+        listOf(playPause, settings).forEach { action ->
             val actionLocation = IntArray(2).also(action::getLocationOnScreen)
             val actionCenterY = actionLocation[1] + action.height / 2
             assertTrue("Playback action must be displayed", action.visibility == View.VISIBLE)
             assertTrue("Playback action must be inside the bottom bar", actionCenterY in barTop..barBottom)
         }
+        val playLocation = IntArray(2).also(playPause::getLocationOnScreen)
+        assertEquals(
+            "Play/pause must stay at the horizontal center of the control bar",
+            barLocation[0] + bottomBar.width / 2,
+            playLocation[0] + playPause.width / 2,
+        )
+        assertNull(
+            composeRule.activity.findViewById<View>(androidx.media3.ui.R.id.exo_rew_with_amount),
+        )
+        assertNull(
+            composeRule.activity.findViewById<View>(androidx.media3.ui.R.id.exo_ffwd_with_amount),
+        )
         assertNull(
             "The shared controller must not recreate center playback controls",
             composeRule.activity.findViewById<View>(androidx.media3.ui.R.id.exo_center_controls),

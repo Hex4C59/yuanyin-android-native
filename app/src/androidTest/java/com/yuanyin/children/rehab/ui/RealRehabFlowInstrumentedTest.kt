@@ -56,7 +56,7 @@ class RealRehabFlowInstrumentedTest {
         clearNetworkLog()
         composeRule.onNodeWithText("开始录音").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 10_000) {
-            composeRule.onAllNodesWithText("录音中，5秒后自动停止").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("录音中，3秒后自动停止").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.waitUntil(timeoutMillis = 190_000) {
             composeRule
@@ -92,7 +92,7 @@ class RealRehabFlowInstrumentedTest {
         clearNetworkLog()
         composeRule.onNodeWithText("开始录音").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 10_000) {
-            composeRule.onAllNodesWithText("录音中，5秒后自动停止").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("录音中，3秒后自动停止").fetchSemanticsNodes().isNotEmpty()
         }
         SystemClock.sleep(1_000)
         composeRule.onAllNodes(hasText("我的") and hasClickAction())[0].performClick()
@@ -123,7 +123,7 @@ class RealRehabFlowInstrumentedTest {
         clearNetworkLog()
         composeRule.onNodeWithText("开始录音").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 10_000) {
-            composeRule.onAllNodesWithText("录音中，5秒后自动停止").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("录音中，3秒后自动停止").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.waitUntil(timeoutMillis = 15_000) {
             composeRule.onAllNodesWithText("正在生成发音轨迹").fetchSemanticsNodes().isNotEmpty()

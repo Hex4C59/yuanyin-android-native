@@ -64,7 +64,7 @@ class RehabViewModelTest {
     }
 
     @Test
-    fun `requires the demonstration and records with the frozen five second format`() =
+    fun `requires the demonstration and records with the three second format`() =
         runTest(dispatcher) {
             viewModel.startRecording()
             advanceUntilIdle()
@@ -78,7 +78,7 @@ class RehabViewModelTest {
             assertTrue(viewModel.uiState.value.isRecording)
             assertEquals(PcmAudioFormat.SpeechAnalysis, capture.configuration?.format)
             assertEquals(AudioContainer.RawPcm, capture.configuration?.container)
-            assertEquals(5_000L, capture.configuration?.maxDurationMillis)
+            assertEquals(3_000L, capture.configuration?.maxDurationMillis)
         }
 
     @Test

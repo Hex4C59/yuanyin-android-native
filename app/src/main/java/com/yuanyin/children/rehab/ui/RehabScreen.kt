@@ -209,7 +209,12 @@ fun RehabScreen(
             )
         }
         Text(
-            text = if (uiState.isRecording) "录音中，5秒后自动停止" else "单次录音最长5秒",
+            text =
+                if (uiState.isRecording) {
+                    "录音中，${REHAB_CAPTURE_DURATION_SECONDS}秒后自动停止"
+                } else {
+                    "单次录音最长${REHAB_CAPTURE_DURATION_SECONDS}秒"
+                },
             modifier = Modifier.align(Alignment.CenterHorizontally),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

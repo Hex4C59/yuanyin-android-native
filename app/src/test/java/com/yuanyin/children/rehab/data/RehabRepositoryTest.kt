@@ -91,6 +91,20 @@ class RehabRepositoryTest {
                 RehabUploadResult.Rejected("err_vowel_unsupported", "unsupported", 502),
                 DefaultRehabRepository(api).upload(RehabVowel.A, wavFile()),
             )
+
+            api.response =
+                Response.success(
+                    RehabResponse(
+                        success = false,
+                        status = "failed",
+                        error = "err_audio_too_short",
+                        message = "有效发音时长不足",
+                    ),
+                )
+            assertEquals(
+                RehabUploadResult.Rejected("err_audio_too_short", "有效发音时长不足", 200),
+                DefaultRehabRepository(api).upload(RehabVowel.A, wavFile()),
+            )
         }
 
     private fun RequestBody.bodyText(): String = okio.Buffer().also(::writeTo).readUtf8()

@@ -132,6 +132,30 @@ class RehabViewModelTest {
         }
 
     @Test
+    fun `short recording is discarded and requires a new recording`() =
+        runTest(dispatcher) {
+            repository.result =
+                RehabUploadResult.Rejected(
+                    errorCode = "err_audio_too_short",
+                    message = "有效发音时长不足",
+                    httpStatus = 200,
+                )
+            viewModel.markDemoCompleted()
+            viewModel.startRecording()
+            advanceUntilIdle()
+            capture.stopResult = AudioOperationResult.RecordingReady(recording(store.rawFile))
+
+            viewModel.stopRecording()
+            advanceUntilIdle()
+
+            assertEquals(RehabMessage.RecordingTooShort, viewModel.uiState.value.message)
+            assertFalse(viewModel.uiState.value.hasPendingUpload)
+            assertFalse(viewModel.uiState.value.canRetry)
+            assertTrue(viewModel.uiState.value.canRecord)
+            assertTrue(store.deleted.contains(store.wavFile))
+        }
+
+    @Test
     fun `permission denial and background interruption stay explicit`() =
         runTest(dispatcher) {
             viewModel.reportPermissionDenied()

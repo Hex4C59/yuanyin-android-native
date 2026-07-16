@@ -71,6 +71,7 @@ enum class RehabMessage {
     Offline,
     Timeout,
     SessionExpired,
+    RecordingTooShort,
     ServiceRejected,
     InvalidResponse,
     Unexpected,
@@ -294,15 +295,21 @@ class RehabViewModel(
                     )
             }
             is RehabUploadResult.Rejected -> {
+                val recordingTooShort = result.errorCode == AUDIO_TOO_SHORT_ERROR
+                if (recordingTooShort) {
+                    audioFileStore.delete(wavFile)
+                    pendingWavFile = null
+                    pendingVowel = null
+                }
                 mutableUiState.value =
                     mutableUiState.value.copy(
                         isUploading = false,
-                        hasPendingUpload = true,
+                        hasPendingUpload = !recordingTooShort,
                         message =
-                            if (result.httpStatus == 401) {
-                                RehabMessage.SessionExpired
-                            } else {
-                                RehabMessage.ServiceRejected
+                            when {
+                                result.httpStatus == 401 -> RehabMessage.SessionExpired
+                                recordingTooShort -> RehabMessage.RecordingTooShort
+                                else -> RehabMessage.ServiceRejected
                             },
                     )
             }
@@ -331,6 +338,7 @@ class RehabViewModel(
     }
 
     companion object {
+        private const val AUDIO_TOO_SHORT_ERROR = "err_audio_too_short"
         private const val TEMP_FILE_MAX_AGE_MILLIS = 24 * 60 * 60 * 1_000L
         private val REHAB_CAPTURE_CONFIGURATION =
             AudioCaptureConfiguration(

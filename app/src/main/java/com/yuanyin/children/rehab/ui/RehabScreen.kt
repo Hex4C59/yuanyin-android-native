@@ -409,6 +409,7 @@ private val RehabMessage.displayText: String
             RehabMessage.Offline -> "网络不可用，请检查连接后重试"
             RehabMessage.Timeout -> "轨迹生成超时，可重试本次上传"
             RehabMessage.SessionExpired -> "登录状态已过期，请重新登录"
+            RehabMessage.RecordingTooShort -> "有效发音时长不足，请按照标准示范持续发音后重新录音"
             RehabMessage.ServiceRejected -> "轨迹服务未接受本次录音，可重试上传"
             RehabMessage.InvalidResponse -> "轨迹结果无效，可重试上传"
             RehabMessage.Unexpected -> "操作失败，请稍后重试"

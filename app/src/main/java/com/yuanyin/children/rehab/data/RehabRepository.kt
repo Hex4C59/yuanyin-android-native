@@ -89,7 +89,7 @@ class DefaultRehabRepository(
                         httpStatus = response.code(),
                     )
                 } else {
-                    response.body().toUploadResult()
+                    response.body().toUploadResult(response.code())
                 }
             }
         }
@@ -104,12 +104,20 @@ class DefaultRehabRepository(
             null
         }
 
-    private fun RehabResponse?.toUploadResult(): RehabUploadResult {
-        if (this?.success != true || status != "success" || outputFormat != "mp4") {
+    private fun RehabResponse?.toUploadResult(httpStatus: Int): RehabUploadResult {
+        val response = this ?: return RehabUploadResult.InvalidResponse
+        if (response.success == false) {
+            return RehabUploadResult.Rejected(
+                errorCode = response.error,
+                message = response.message,
+                httpStatus = httpStatus,
+            )
+        }
+        if (response.success != true || response.status != "success" || response.outputFormat != "mp4") {
             return RehabUploadResult.InvalidResponse
         }
         val videoUrl =
-            listOfNotNull(profileTrajectoryVideoUrl, outputUrl).firstNotNullOfOrNull {
+            listOfNotNull(response.profileTrajectoryVideoUrl, response.outputUrl).firstNotNullOfOrNull {
                 it.approvedTrajectoryVideoUrlOrNull()
             } ?: return RehabUploadResult.InvalidResponse
         return RehabUploadResult.Success(videoUrl)

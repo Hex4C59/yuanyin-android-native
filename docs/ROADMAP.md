@@ -28,7 +28,7 @@
 
 ## P1 工程底座
 
-状态：`IN_PROGRESS`
+状态：`VERIFIED`
 
 - P1.1 `VERIFIED`：创建Gradle Kotlin DSL单模块工程、版本目录、Gradle Wrapper和可本地执行的 `verifyLocal`；暂不配置远程CI。
 - P1.2 `VERIFIED`：配置Debug、Staging和Release本地产物、严格内网地址注入及精确Network Security Config。
@@ -38,7 +38,7 @@
 - P1.6 `VERIFIED`：固定compile/target API 36和min API 31；Release仅含arm64-v8a，Debug/Staging额外含x86_64；三变体通过16 KB APK对齐检查，并在4 KB与16 KB API 35模拟器安装启动。
 - P1.7 `VERIFIED`：从平板已安装旧客户端 `com.yuanyin.children` 的APK提取蓝色 `SpeakNow/S` 原始传统图标；原包没有adaptive icon或独立roundIcon，四密度资源按72/96/114/144 px及原始SHA-256字节写入原生工程。Manifest继续引用传统 `@drawable/ic_launcher`，不从截图裁切、不重绘或重采样。自动门禁锁定资源集合、尺寸、哈希、Manifest及三变体APK内解码像素；华为平板方圆角遮罩、Pixel圆形遮罩和Android 15启动画面均通过，新旧正式/Debug客户端并存且未修改旧包。旧Widget `AU` 图标仅保留为考证资源。
 - P1.8 `VERIFIED`：将开发反馈与节点交付拆为分层验证。新增Debug单变体快速入口和功能候选入口；按风险决定全量三变体、完整仪器、真机矩阵、公开证据和事实文档的执行时机，小型视觉反馈在用户确认前保持同一节点`IN_PROGRESS`。安全、认证、权限、上传、音频、Native、构建配置和交付门禁不降级。
-- P1.9 `IN_PROGRESS`：按用户确认将Debug、Staging和Release的统一服务入口从内网HTTP切换为公网HTTPS `https://emotionannotation.siat.ac.cn/lansys/`；移除明文网络例外，Cookie继续严格限定同源和`/lansys`路径，API与动态媒体只接受批准域名，后端返回的已知旧内网媒体地址在客户端边界规范化为同域HTTPS。公网接口、媒体、会话、完整质量门禁及明确设备安装验收通过后关闭。
+- P1.9 `VERIFIED`：按用户确认将Debug、Staging和Release的统一服务入口从内网HTTP切换为公网HTTPS `https://emotionannotation.siat.ac.cn/lansys/`；移除明文网络例外，Cookie继续严格限定同源和`/lansys`路径，API与动态媒体只接受批准域名，后端返回的已知旧内网媒体地址在客户端边界规范化为同域HTTPS。公网接口、媒体、会话、完整质量门禁及华为Android 12明确设备安装验收通过。
 
 退出条件：空壳应用在目标手机和平板启动；本地命令可重复构建和测试；客户端网络只使用批准的公网HTTPS域名且不保留内网明文例外；本地交付配置不含真实密钥。远程CI在用户确定代码托管平台后另行加入路线图。
 

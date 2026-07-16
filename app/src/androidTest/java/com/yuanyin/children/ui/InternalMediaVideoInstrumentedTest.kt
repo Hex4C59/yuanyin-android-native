@@ -165,7 +165,7 @@ class InternalMediaVideoInstrumentedTest {
             assertEquals(Player.STATE_ENDED, player.playbackState)
             assertTrue(player.currentTracks.groups.any { it.type == C.TRACK_TYPE_AUDIO && it.isSelected })
             assertTrue(player.volume > 0f)
-            player.seekTo(1_200L)
+            player.seekTo(600L)
             player.play()
         }
 
@@ -173,7 +173,7 @@ class InternalMediaVideoInstrumentedTest {
             endedCount.get() >= 2 || playbackError.get() != null
         }
         assertNull(playbackError.get())
-        assertTrue(lastSeekPositionMillis.get() in 1_150L..1_250L)
+        assertTrue(lastSeekPositionMillis.get() in 550L..650L)
         composeRule.runOnIdle {
             assertEquals(Player.STATE_ENDED, player.playbackState)
             player.seekToDefaultPosition()

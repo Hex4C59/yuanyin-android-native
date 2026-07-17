@@ -192,6 +192,53 @@ class EvaluationRepositoryTest {
         }
 
     @Test
+    fun guidedAssessmentsUsePosterAndIgnoreLegacyPictureMaps() =
+        runTest {
+            val cases =
+                listOf(
+                    Triple("Sound_Eval", "sound.png", "man"),
+                    Triple("Duration_Eval", "tree.png", "door"),
+                    Triple("Pitch_Eval", "pitch.png", "aircraft"),
+                )
+
+            cases.forEachIndexed { index, (backendName, posterName, pictureLabel) ->
+                val api = FakeEvaluationApi()
+                val stageId = 9510 + index
+                api.stagesResponse =
+                    EvaluationStagesResponse(
+                        result = "success",
+                        turn = "turn-$index",
+                        stages =
+                            listOf(
+                                EvaluationStageDto(
+                                    stageId,
+                                    "引导评估",
+                                    LEGACY_MEDIA_URL + "stage.png",
+                                    1,
+                                    backendName,
+                                ),
+                            ),
+                    )
+                api.partResponse =
+                    EvaluationPartResponse(
+                        result = "success",
+                        partId = stageId,
+                        data =
+                            """{"text":"点击录音并持续发音","poster_url":"$LEGACY_MEDIA_URL$posterName","sound_url":"${LEGACY_MEDIA_URL}sample.mp3","pictures":{"$pictureLabel":"${LEGACY_MEDIA_URL}unrelated.png"}}""",
+                    )
+
+                val exercise =
+                    (
+                        DefaultEvaluationRepository(api).getExercise("1001", stageId)
+                            as EvaluationExerciseResult.Success
+                    ).exercise
+
+                assertEquals(PUBLIC_MEDIA_URL + posterName, exercise.posterUrl)
+                assertEquals(emptyList<EvaluationPromptOption>(), exercise.options)
+            }
+        }
+
+    @Test
     fun mapsQualityVowelOptionsAndRejectsNonUniqueStages() =
         runTest {
             val api = FakeEvaluationApi()

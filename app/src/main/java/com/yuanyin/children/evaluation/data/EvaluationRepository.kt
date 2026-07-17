@@ -22,7 +22,6 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
@@ -395,18 +394,6 @@ class DefaultEvaluationRepository(
                 ?: pictures?.media("sound_Url")
                 ?: ""
         val poster = root.media("poster_url") ?: singlePicture
-        val options =
-            if (nestedOptions.isNotEmpty()) {
-                nestedOptions
-            } else {
-                pictures
-                    ?.filterValues { it is kotlinx.serialization.json.JsonPrimitive }
-                    ?.mapNotNull { (label, value) ->
-                        val image =
-                            value.jsonPrimitive.content.approvedInternalMediaUrlOrNull() ?: return@mapNotNull null
-                        EvaluationPromptOption(label, image)
-                    }.orEmpty()
-            }
         return runCatching {
             EvaluationExercise(
                 templateId = catalog.templateId,
@@ -418,7 +405,7 @@ class DefaultEvaluationRepository(
                 posterUrl = poster,
                 animationUrl = root.media("animation_url").orEmpty(),
                 sampleAudioUrl = sampleAudio,
-                options = options,
+                options = nestedOptions,
             )
         }.fold(
             onSuccess = { EvaluationExerciseResult.Success(it) },

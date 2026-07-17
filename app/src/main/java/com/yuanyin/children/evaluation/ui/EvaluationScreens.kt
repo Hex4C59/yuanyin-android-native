@@ -14,13 +14,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -42,6 +45,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -405,30 +409,31 @@ private fun EvaluationExerciseContent(
     modifier: Modifier,
 ) {
     val exercise = requireNotNull(state.exercise)
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        val wide = maxWidth >= 720.dp
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val wide = maxWidth >= 840.dp
         val visual: @Composable (Modifier) -> Unit = { visualModifier ->
             Card(
-                modifier = visualModifier,
+                modifier = visualModifier.aspectRatio(4f / 3f).testTag("evaluation-visual"),
                 shape = RoundedCornerShape(6.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
             ) {
                 Column(
-                    Modifier.fillMaxSize().padding(12.dp),
+                    Modifier.fillMaxSize().padding(18.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
                     if (exercise.options.isNotEmpty()) {
                         LazyVerticalGrid(
-                            columns = GridCells.Adaptive(104.dp),
+                            columns = GridCells.Adaptive(120.dp),
                             modifier = Modifier.fillMaxSize(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             items(exercise.options, key = { it.label }) { option ->
                                 Column(
-                                    modifier = Modifier.height(132.dp),
+                                    modifier = Modifier.height(148.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     InternalMediaImage(
                                         imageUrl = option.imageUrl,
@@ -436,7 +441,11 @@ private fun EvaluationExerciseContent(
                                         modifier = Modifier.fillMaxWidth().weight(1f),
                                         contentScale = ContentScale.Fit,
                                     )
-                                    Text(option.label, style = MaterialTheme.typography.titleMedium)
+                                    Text(
+                                        option.label,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
                                 }
                             }
                         }
@@ -455,19 +464,33 @@ private fun EvaluationExerciseContent(
         }
         val controls: @Composable (Modifier) -> Unit = { controlsModifier ->
             Column(
-                controlsModifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                controlsModifier.testTag("evaluation-controls"),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Text(
+                    "评估任务",
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
                     exercise.instruction,
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
                 if (exercise.promptText.isNotBlank()) {
-                    Text(exercise.promptText, style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        exercise.promptText,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 if (exercise.sampleAudioUrl.isNotBlank()) {
-                    Button(onClick = onPlaySample, enabled = !state.isRecording && !state.isSubmitting) {
+                    FilledTonalButton(
+                        onClick = onPlaySample,
+                        enabled = !state.isRecording && !state.isSubmitting,
+                        modifier = Modifier.height(48.dp),
+                    ) {
                         Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
                         Text("播放标准音")
@@ -503,7 +526,7 @@ private fun EvaluationExerciseContent(
                             else -> onRecord
                         },
                     enabled = !state.isProcessing && !state.isSubmitting && !state.isCompleted,
-                    modifier = Modifier.fillMaxWidth().height(56.dp).testTag("evaluation-record"),
+                    modifier = Modifier.fillMaxWidth().height(64.dp).testTag("evaluation-record"),
                 ) {
                     Icon(if (state.isRecording) Icons.Default.Stop else Icons.Default.Mic, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
@@ -521,14 +544,27 @@ private fun EvaluationExerciseContent(
             }
         }
         if (wide) {
-            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                visual(Modifier.weight(1.25f).fillMaxHeight())
-                controls(Modifier.weight(0.75f).fillMaxHeight())
+            Box(
+                Modifier.fillMaxSize().padding(horizontal = 32.dp, vertical = 24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().widthIn(max = 1320.dp),
+                    horizontalArrangement = Arrangement.spacedBy(40.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    visual(Modifier.weight(1.15f).widthIn(max = 760.dp))
+                    controls(Modifier.weight(0.85f).widthIn(max = 460.dp))
+                }
             }
         } else {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                visual(Modifier.fillMaxWidth().height(340.dp))
-                controls(Modifier.fillMaxWidth())
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(24.dp),
+            ) {
+                visual(Modifier.fillMaxWidth().widthIn(max = 620.dp).heightIn(max = 440.dp))
+                controls(Modifier.fillMaxWidth().widthIn(max = 620.dp))
             }
         }
     }

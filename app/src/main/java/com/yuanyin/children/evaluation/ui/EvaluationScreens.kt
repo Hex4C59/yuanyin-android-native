@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -45,12 +46,12 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -58,6 +59,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,7 +70,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -409,6 +414,7 @@ private fun EvaluationExerciseContent(
     modifier: Modifier,
 ) {
     val exercise = requireNotNull(state.exercise)
+    var selectedOption by rememberSaveable(exercise.partId) { mutableStateOf<String?>(null) }
     BoxWithConstraints(modifier.fillMaxSize()) {
         val wide = maxWidth >= 840.dp
         val visual: @Composable (Modifier) -> Unit = { visualModifier ->
@@ -430,22 +436,54 @@ private fun EvaluationExerciseContent(
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             items(exercise.options, key = { it.label }) { option ->
-                                Column(
-                                    modifier = Modifier.height(148.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                val isSelected = selectedOption == option.label
+                                Card(
+                                    onClick = { selectedOption = option.label },
+                                    modifier =
+                                        Modifier
+                                            .height(148.dp)
+                                            .semantics { selected = isSelected }
+                                            .testTag("evaluation-option-${option.label}"),
+                                    shape = RoundedCornerShape(6.dp),
+                                    border =
+                                        if (isSelected) {
+                                            BorderStroke(3.dp, MaterialTheme.colorScheme.primary)
+                                        } else {
+                                            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                        },
+                                    colors =
+                                        CardDefaults.cardColors(
+                                            containerColor =
+                                                if (isSelected) {
+                                                    MaterialTheme.colorScheme.primaryContainer
+                                                } else {
+                                                    MaterialTheme.colorScheme.surface
+                                                },
+                                        ),
                                 ) {
-                                    InternalMediaImage(
-                                        imageUrl = option.imageUrl,
-                                        contentDescription = option.label,
-                                        modifier = Modifier.fillMaxWidth().weight(1f),
-                                        contentScale = ContentScale.Fit,
-                                    )
-                                    Text(
-                                        option.label,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
+                                    Column(
+                                        modifier = Modifier.fillMaxSize().padding(8.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        InternalMediaImage(
+                                            imageUrl = option.imageUrl,
+                                            contentDescription = option.label,
+                                            modifier = Modifier.fillMaxWidth().weight(1f),
+                                            contentScale = ContentScale.Fit,
+                                        )
+                                        Text(
+                                            option.label,
+                                            color =
+                                                if (isSelected) {
+                                                    MaterialTheme.colorScheme.primary
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurface
+                                                },
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -464,42 +502,31 @@ private fun EvaluationExerciseContent(
         }
         val controls: @Composable (Modifier) -> Unit = { controlsModifier ->
             Column(
-                controlsModifier.testTag("evaluation-controls"),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                controlsModifier.padding(horizontal = 8.dp).testTag("evaluation-controls"),
             ) {
                 Text(
-                    "评估任务",
-                    color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
                     exercise.instruction,
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
                 if (exercise.promptText.isNotBlank()) {
                     Text(
                         exercise.promptText,
+                        modifier = Modifier.padding(top = 8.dp),
                         style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                if (exercise.sampleAudioUrl.isNotBlank()) {
-                    FilledTonalButton(
-                        onClick = onPlaySample,
-                        enabled = !state.isRecording && !state.isSubmitting,
-                        modifier = Modifier.height(48.dp),
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("播放标准音")
-                    }
-                }
                 if (state.isRecording) {
                     LinearProgressIndicator(
                         progress = { state.inputLevelPercent / 100f },
-                        modifier = Modifier.fillMaxWidth().testTag("evaluation-input-level"),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(top = 18.dp)
+                                .testTag("evaluation-input-level"),
                     )
                 }
                 state.score?.let { score ->
@@ -513,33 +540,59 @@ private fun EvaluationExerciseContent(
                         } else {
                             "录音已完成"
                         },
+                        modifier = Modifier.padding(top = 16.dp),
                         color = MaterialTheme.colorScheme.primary,
                         style = MaterialTheme.typography.titleMedium,
                     )
                 }
-                state.message?.let { Text(it.text(), color = MaterialTheme.colorScheme.error) }
-                Button(
-                    onClick =
-                        when {
-                            state.isRecording -> onStopRecording
-                            state.canRetrySubmission -> onRetrySubmission
-                            else -> onRecord
-                        },
-                    enabled = !state.isProcessing && !state.isSubmitting && !state.isCompleted,
-                    modifier = Modifier.fillMaxWidth().height(64.dp).testTag("evaluation-record"),
-                ) {
-                    Icon(if (state.isRecording) Icons.Default.Stop else Icons.Default.Mic, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
+                state.message?.let {
                     Text(
-                        when {
-                            state.isCompleted -> "评估已完成"
-                            state.isProcessing -> "正在分析"
-                            state.isSubmitting -> "正在提交"
-                            state.canRetrySubmission -> "重新提交"
-                            state.isRecording -> "停止录音"
-                            else -> "开始录音"
-                        },
+                        it.text(),
+                        modifier = Modifier.padding(top = 12.dp),
+                        color = MaterialTheme.colorScheme.error,
                     )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (exercise.sampleAudioUrl.isNotBlank()) {
+                        OutlinedButton(
+                            onClick = onPlaySample,
+                            enabled = !state.isRecording && !state.isSubmitting,
+                            modifier = Modifier.weight(1f).height(60.dp),
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("播放标准音")
+                        }
+                    }
+                    Button(
+                        onClick =
+                            when {
+                                state.isRecording -> onStopRecording
+                                state.canRetrySubmission -> onRetrySubmission
+                                else -> onRecord
+                            },
+                        enabled = !state.isProcessing && !state.isSubmitting && !state.isCompleted,
+                        modifier = Modifier.weight(1f).height(60.dp).testTag("evaluation-record"),
+                    ) {
+                        Icon(
+                            if (state.isRecording) Icons.Default.Stop else Icons.Default.Mic,
+                            contentDescription = null,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            when {
+                                state.isCompleted -> "评估已完成"
+                                state.isProcessing -> "正在分析"
+                                state.isSubmitting -> "正在提交"
+                                state.canRetrySubmission -> "重新提交"
+                                state.isRecording -> "停止录音"
+                                else -> "开始录音"
+                            },
+                        )
+                    }
                 }
             }
         }

@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
@@ -63,6 +64,7 @@ import com.yuanyin.children.evaluation.model.CognitiveGroup
 import com.yuanyin.children.evaluation.model.CognitiveQuestion
 import com.yuanyin.children.evaluation.model.CognitiveQuestionSet
 import com.yuanyin.children.evaluation.model.EvaluationExercise
+import com.yuanyin.children.evaluation.model.EvaluationPromptOption
 import com.yuanyin.children.evaluation.model.EvaluationStage
 import com.yuanyin.children.evaluation.model.EvaluationTemplate
 import com.yuanyin.children.evaluation.ui.CognitiveUiState
@@ -329,6 +331,73 @@ class YuanyinAppTest {
         composeRule.onNodeWithTag("evaluation-stage-screen").assertDoesNotExist()
         composeRule.onNodeWithText("播放标准音").performClick()
         assertEquals(1, sampleClicks)
+    }
+
+    @Test
+    fun qualityEvaluationOptionShowsSingleSelectionFeedback() {
+        val template =
+            EvaluationTemplate(
+                9504,
+                "嗓音质量评估",
+                "https://emotionannotation.siat.ac.cn/lansys/local-media/evaluation.png",
+                false,
+            )
+        val exercise =
+            EvaluationExercise(
+                templateId = template.id,
+                turn = "turn-1",
+                stage =
+                    EvaluationStage(
+                        9504,
+                        "嗓音质量评估",
+                        template.imageUrl,
+                        1,
+                        StageTemplate.QualityEvaluationUp,
+                        0,
+                        "",
+                    ),
+                partId = 9504,
+                instruction = "分别点击图片并发音",
+                options =
+                    listOf(
+                        EvaluationPromptOption("a", template.imageUrl),
+                        EvaluationPromptOption("o", template.imageUrl),
+                    ),
+            )
+        val execution = mutableStateOf(EvaluationStageUiState())
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                YuanyinMainShell(
+                    userMode = UserMode.Child,
+                    trainingCourseState = TrainingCourseUiState(hasLoaded = true),
+                    trainingStageState = TrainingStageUiState(),
+                    evaluationCatalogState =
+                        EvaluationCatalogUiState(
+                            hasLoaded = true,
+                            templates = listOf(template),
+                        ),
+                    evaluationStageState = execution.value,
+                    cognitiveState = CognitiveUiState(),
+                    onEvaluationTemplateClick = {
+                        execution.value = EvaluationStageUiState(template = template, exercise = exercise)
+                    },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("系统评估").performClick()
+        composeRule.onNodeWithTag("evaluation-template-9504").performClick()
+        composeRule
+            .onNodeWithTag("evaluation-option-a")
+            .assertIsNotSelected()
+            .performClick()
+            .assertIsSelected()
+        composeRule
+            .onNodeWithTag("evaluation-option-o")
+            .assertIsNotSelected()
+            .performClick()
+            .assertIsSelected()
+        composeRule.onNodeWithTag("evaluation-option-a").assertIsNotSelected()
     }
 
     @Test

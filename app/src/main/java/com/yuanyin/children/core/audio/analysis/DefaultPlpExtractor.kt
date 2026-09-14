@@ -4,6 +4,7 @@ import android.content.Context
 import com.yuanyin.children.core.audio.AudioFile
 import com.yuanyin.children.core.audio.AudioFileInfoResult
 import com.yuanyin.children.core.audio.AudioFileStore
+import com.yuanyin.children.core.storage.TemporaryFileCleanupResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -75,6 +76,22 @@ internal class DefaultPlpExtractor(
         withContext(dispatcher) {
             val owned = file.ownedFile() ?: return@withContext false
             !owned.exists() || owned.delete()
+        }
+
+    override suspend fun clearTemporary(): TemporaryFileCleanupResult =
+        withContext(dispatcher) {
+            if (!root.exists()) return@withContext TemporaryFileCleanupResult(0, 0)
+            val files = root.listFiles() ?: return@withContext TemporaryFileCleanupResult(0, 1)
+            var deletedFiles = 0
+            var failedFiles = 0
+            files.forEach { file ->
+                if (file.isFile && file.delete()) {
+                    deletedFiles += 1
+                } else {
+                    failedFiles += 1
+                }
+            }
+            TemporaryFileCleanupResult(deletedFiles, failedFiles)
         }
 
     private fun PlpFeatureFile.ownedFile(): File? =

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.yuanyin.children.core.network.AppError
+import com.yuanyin.children.core.session.SessionScopedViewModel
 import com.yuanyin.children.profile.data.AvatarCrop
 import com.yuanyin.children.profile.data.AvatarDraft
 import com.yuanyin.children.profile.data.AvatarImageProcessor
@@ -70,7 +71,7 @@ class ProfileViewModel(
     private val profileRepository: ProfileRepository,
     private val regionRepository: RegionRepository,
     private val avatarImageProcessor: AvatarImageProcessor,
-) : ViewModel() {
+) : SessionScopedViewModel() {
     private val mutableUiState = MutableStateFlow(ProfileUiState())
     private val mutableEditUiState = MutableStateFlow(ProfileEditUiState())
     private val mutableRegionUiState = MutableStateFlow(RegionUiState())

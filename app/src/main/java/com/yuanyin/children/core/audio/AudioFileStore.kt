@@ -79,4 +79,15 @@ interface AudioFileStore {
         purpose: AudioFilePurpose,
         createdBeforeEpochMillis: Long,
     ): AudioCleanupResult
+
+    suspend fun clearTemporary(purposes: Set<AudioFilePurpose>): AudioCleanupResult =
+        purposes
+            .map { purpose -> clearExpired(purpose, Long.MAX_VALUE) }
+            .fold(AudioCleanupResult(0, 0, 0)) { total, result ->
+                AudioCleanupResult(
+                    deletedFiles = total.deletedFiles + result.deletedFiles,
+                    reclaimedBytes = total.reclaimedBytes + result.reclaimedBytes,
+                    failedFiles = total.failedFiles + result.failedFiles,
+                )
+            }
 }

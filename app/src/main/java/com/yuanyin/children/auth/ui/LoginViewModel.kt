@@ -142,6 +142,11 @@ class LoginViewModel(
             authRepository.authenticatedUserId.collect { userId ->
                 val state = mutableUiState.value
                 if (!state.isRestoringSession && state.isAuthenticated && userId == null) {
+                    mutableUiState.value =
+                        LoginUiState(
+                            isRestoringSession = false,
+                            message = LoginMessage.SessionExpired,
+                        )
                     mutableUiState.value = signedOutState(LoginMessage.SessionExpired)
                 }
             }

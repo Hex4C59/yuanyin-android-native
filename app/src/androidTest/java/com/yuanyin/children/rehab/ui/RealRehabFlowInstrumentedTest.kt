@@ -13,7 +13,6 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.espresso.Espresso.onView
@@ -22,6 +21,7 @@ import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.yuanyin.children.MainActivity
+import com.yuanyin.children.YuanyinApplication
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -54,7 +54,7 @@ class RealRehabFlowInstrumentedTest {
         waitForDemoCompletion()
 
         clearNetworkLog()
-        composeRule.onNodeWithText("开始录音").performScrollTo().performClick()
+        composeRule.onNodeWithText("开始录音").performClick()
         composeRule.waitUntil(timeoutMillis = 10_000) {
             composeRule.onAllNodesWithText("录音中，3秒后自动停止").fetchSemanticsNodes().isNotEmpty()
         }
@@ -74,7 +74,7 @@ class RealRehabFlowInstrumentedTest {
     }
 
     @Test
-    fun leavingDuringRealRecordingCancelsWithoutUpload() {
+    fun loggingOutDuringRealRecordingCancelsWithoutUploadAndClearsSessionFiles() {
         signInWithPrivateSyntheticAccount()
         InstrumentationRegistry
             .getInstrumentation()
@@ -89,23 +89,24 @@ class RealRehabFlowInstrumentedTest {
 
         val audioDirectory = audioDirectory()
         audioDirectory.listFiles().orEmpty().forEach(File::delete)
+        createSessionCleanupSentinels()
         clearNetworkLog()
-        composeRule.onNodeWithText("开始录音").performScrollTo().performClick()
+        composeRule.onNodeWithText("开始录音").performClick()
         composeRule.waitUntil(timeoutMillis = 10_000) {
             composeRule.onAllNodesWithText("录音中，3秒后自动停止").fetchSemanticsNodes().isNotEmpty()
         }
         SystemClock.sleep(1_000)
-        composeRule.onAllNodes(hasText("我的") and hasClickAction())[0].performClick()
+        composeRule.runOnUiThread { composeRule.activity.requestLogout() }
         composeRule.waitUntil(timeoutMillis = 10_000) {
-            audioDirectory.listFiles().orEmpty().isEmpty()
+            sessionTemporaryDirectoriesAreEmpty() && isSignedOutAndNetworkIdle()
         }
 
-        assertTrue(audioDirectory.listFiles().orEmpty().isEmpty())
-        assertEquals(0, loggedPostCount())
+        assertTrue(sessionTemporaryDirectoriesAreEmpty())
+        assertEquals(1, loggedPostCount())
     }
 
     @Test
-    fun leavingDuringRealUploadCancelsAndCleansLocalAudio() {
+    fun loggingOutDuringRealUploadCancelsAndCleansLocalAudio() {
         signInWithPrivateSyntheticAccount()
         InstrumentationRegistry
             .getInstrumentation()
@@ -121,20 +122,22 @@ class RealRehabFlowInstrumentedTest {
         val audioDirectory = audioDirectory()
         audioDirectory.listFiles().orEmpty().forEach(File::delete)
         clearNetworkLog()
-        composeRule.onNodeWithText("开始录音").performScrollTo().performClick()
+        composeRule.onNodeWithText("开始录音").performClick()
         composeRule.waitUntil(timeoutMillis = 10_000) {
             composeRule.onAllNodesWithText("录音中，3秒后自动停止").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.waitUntil(timeoutMillis = 15_000) {
             composeRule.onAllNodesWithText("正在生成发音轨迹").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onAllNodes(hasText("我的") and hasClickAction())[0].performClick()
+        composeRule.runOnUiThread { composeRule.activity.requestLogout() }
         composeRule.waitUntil(timeoutMillis = 10_000) {
-            audioDirectory.listFiles().orEmpty().isEmpty() && loggedPostCount() == 1
+            audioDirectory.listFiles().orEmpty().isEmpty() &&
+                isSignedOutAndNetworkIdle() &&
+                loggedPostCount() == 2
         }
 
         assertTrue(audioDirectory.listFiles().orEmpty().isEmpty())
-        assertEquals(1, loggedPostCount())
+        assertEquals(2, loggedPostCount())
     }
 
     private fun signInWithPrivateSyntheticAccount() {
@@ -200,6 +203,30 @@ class RealRehabFlowInstrumentedTest {
 
     private fun audioDirectory(): File =
         File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "audio")
+
+    private fun createSessionCleanupSentinels() {
+        val cache = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir
+        File(cache, "plp-features").apply { mkdirs() }.resolve("r023-sentinel.plp").writeBytes(byteArrayOf(1))
+        File(cache, "avatar-draft").apply { mkdirs() }.resolve("r023-sentinel.jpg").writeBytes(byteArrayOf(1))
+    }
+
+    private fun sessionTemporaryDirectoriesAreEmpty(): Boolean {
+        val cache = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir
+        return audioDirectory().listFiles().orEmpty().isEmpty() &&
+            File(cache, "plp-features").listFiles().orEmpty().isEmpty() &&
+            File(cache, "avatar-draft").listFiles().orEmpty().isEmpty()
+    }
+
+    private fun isSignedOutAndNetworkIdle(): Boolean {
+        val dispatcher =
+            (composeRule.activity.application as YuanyinApplication)
+                .appContainer
+                .authenticatedHttpClient
+                .dispatcher
+        return !composeRule.activity.loginViewModel.uiState.value.isAuthenticated &&
+            dispatcher.runningCallsCount() == 0 &&
+            dispatcher.queuedCallsCount() == 0
+    }
 
     private fun readShellOutput(command: String): String =
         InstrumentationRegistry

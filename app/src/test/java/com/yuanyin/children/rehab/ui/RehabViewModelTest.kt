@@ -21,6 +21,8 @@ import com.yuanyin.children.core.network.AppError
 import com.yuanyin.children.rehab.data.RehabRepository
 import com.yuanyin.children.rehab.data.RehabUploadResult
 import com.yuanyin.children.rehab.model.RehabVowel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -30,6 +32,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -132,6 +135,27 @@ class RehabViewModelTest {
         }
 
     @Test
+    fun `ending the authenticated session cancels an in-flight upload`() =
+        runTest(dispatcher) {
+            repository.uploadGate = CompletableDeferred()
+            repository.result = RehabUploadResult.Success(VIDEO_URL)
+            viewModel.markDemoCompleted()
+            viewModel.startRecording()
+            advanceUntilIdle()
+            capture.stopResult = AudioOperationResult.RecordingReady(recording(store.rawFile))
+
+            viewModel.stopRecording()
+            runCurrent()
+            assertTrue(viewModel.uiState.value.isUploading)
+
+            viewModel.cancelSessionWork().join()
+            runCurrent()
+
+            assertTrue(repository.uploadCancelled)
+            assertEquals(null, viewModel.uiState.value.currentResultVideoUrl)
+        }
+
+    @Test
     fun `short recording is discarded and requires a new recording`() =
         runTest(dispatcher) {
             repository.result =
@@ -181,6 +205,8 @@ class RehabViewModelTest {
 
 private class FakeRehabRepository : RehabRepository {
     var result: RehabUploadResult = RehabUploadResult.InvalidResponse
+    var uploadGate: CompletableDeferred<Unit>? = null
+    var uploadCancelled = false
     val vowels = mutableListOf<RehabVowel>()
 
     override suspend fun upload(
@@ -188,6 +214,12 @@ private class FakeRehabRepository : RehabRepository {
         wavFile: AudioFile,
     ): RehabUploadResult {
         vowels += vowel
+        try {
+            uploadGate?.await()
+        } catch (cancellation: CancellationException) {
+            uploadCancelled = true
+            throw cancellation
+        }
         return result
     }
 }

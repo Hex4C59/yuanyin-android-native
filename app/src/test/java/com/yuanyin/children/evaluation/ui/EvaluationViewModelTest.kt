@@ -34,6 +34,7 @@ import com.yuanyin.children.core.audio.analysis.VoicePitchHz
 import com.yuanyin.children.core.audio.analysis.VoiceStrength
 import com.yuanyin.children.core.audio.analysis.VoiceTone
 import com.yuanyin.children.core.stage.StageTemplate
+import com.yuanyin.children.core.storage.TemporaryFileCleanupResult
 import com.yuanyin.children.evaluation.data.CognitiveQuestionsResult
 import com.yuanyin.children.evaluation.data.EvaluationCatalogResult
 import com.yuanyin.children.evaluation.data.EvaluationExerciseResult
@@ -48,6 +49,8 @@ import com.yuanyin.children.evaluation.model.CognitiveQuestionSet
 import com.yuanyin.children.evaluation.model.EvaluationExercise
 import com.yuanyin.children.evaluation.model.EvaluationStage
 import com.yuanyin.children.evaluation.model.EvaluationTemplate
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -57,6 +60,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -185,6 +189,27 @@ class EvaluationViewModelTest {
             assertEquals(EvaluationUploadFormat.Pcm, repository.submittedUpload?.format)
             assertEquals(10f, repository.submittedScore)
         }
+
+    @Test
+    fun `ending the authenticated session cancels an in-flight assessment upload`() =
+        runTest(dispatcher) {
+            repository.exerciseResult = EvaluationExerciseResult.Success(EXERCISE)
+            repository.submissionGate = CompletableDeferred()
+            viewModel.openTemplate("user-a", TEMPLATE)
+            advanceUntilIdle()
+            viewModel.startEvaluationRecording()
+            advanceUntilIdle()
+
+            capture.completeRecording()
+            runCurrent()
+            assertEquals(true, viewModel.stageState.value.isSubmitting)
+
+            viewModel.cancelSessionWork().join()
+            runCurrent()
+
+            assertEquals(true, repository.submissionCancelled)
+            assertEquals(false, viewModel.stageState.value.isCompleted)
+        }
 }
 
 private class FakeEvaluationRepository : EvaluationRepository {
@@ -195,6 +220,8 @@ private class FakeEvaluationRepository : EvaluationRepository {
     var catalogCalls = 0
     var submittedUpload: EvaluationUploadFile? = null
     var submittedScore: Float? = null
+    var submissionGate: CompletableDeferred<Unit>? = null
+    var submissionCancelled = false
 
     override suspend fun getCatalog(
         userId: String,
@@ -222,6 +249,12 @@ private class FakeEvaluationRepository : EvaluationRepository {
     ): EvaluationSubmissionResult {
         submittedUpload = upload
         submittedScore = score
+        try {
+            submissionGate?.await()
+        } catch (cancellation: CancellationException) {
+            submissionCancelled = true
+            throw cancellation
+        }
         return EvaluationSubmissionResult.Success
     }
 
@@ -317,6 +350,8 @@ private class FakePlpExtractor : PlpExtractor {
         PlpExtractionResult.Failure(PlpExtractionError.ProcessingFailure)
 
     override suspend fun delete(file: PlpFeatureFile) = true
+
+    override suspend fun clearTemporary() = TemporaryFileCleanupResult(0, 0)
 }
 
 private class FakeEvaluationPlayback : AudioPlayback {

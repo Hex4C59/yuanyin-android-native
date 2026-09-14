@@ -17,6 +17,7 @@ import com.yuanyin.children.core.audio.InterruptibleAudioCapture
 import com.yuanyin.children.core.audio.PcmAudioFormat
 import com.yuanyin.children.core.audio.WavUploadPreparer
 import com.yuanyin.children.core.network.AppError
+import com.yuanyin.children.core.session.SessionScopedViewModel
 import com.yuanyin.children.rehab.data.RehabRepository
 import com.yuanyin.children.rehab.data.RehabUploadResult
 import com.yuanyin.children.rehab.model.RehabVowel
@@ -85,7 +86,7 @@ class RehabViewModel(
     private val audioFileStore: AudioFileStore,
     private val wavUploadPreparer: WavUploadPreparer,
     private val now: () -> Long = System::currentTimeMillis,
-) : ViewModel() {
+) : SessionScopedViewModel() {
     private val mutableUiState = MutableStateFlow(RehabUiState())
     val uiState: StateFlow<RehabUiState> = mutableUiState.asStateFlow()
 

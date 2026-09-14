@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.yuanyin.children.core.network.AppError
+import com.yuanyin.children.core.session.SessionScopedViewModel
 import com.yuanyin.children.news.data.NewsDetailResult
 import com.yuanyin.children.news.data.NewsListResult
 import com.yuanyin.children.news.data.NewsRepository
@@ -39,7 +40,7 @@ enum class NewsMessage {
 
 class NewsViewModel(
     private val newsRepository: NewsRepository,
-) : ViewModel() {
+) : SessionScopedViewModel() {
     private val mutableListUiState = MutableStateFlow(NewsListUiState())
     private val mutableDetailUiState = MutableStateFlow(NewsDetailUiState())
     private var loadedUserId: String? = null

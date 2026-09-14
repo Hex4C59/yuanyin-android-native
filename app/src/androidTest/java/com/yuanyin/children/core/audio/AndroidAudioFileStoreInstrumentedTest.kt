@@ -66,6 +66,35 @@ class AndroidAudioFileStoreInstrumentedTest {
         }
 
     @Test
+    fun sessionCleanupDeletesRecordingAndAlgorithmFilesButKeepsPlaybackCache() =
+        runBlocking {
+            val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+            val store = AndroidAudioFileStore(context)
+            val recording =
+                store.createTemporary(AudioFilePurpose.Recording, AudioContainer.RawPcm) as AudioFileResult.Success
+            val algorithm =
+                store.createTemporary(AudioFilePurpose.AlgorithmIntermediate, AudioContainer.Wav) as
+                    AudioFileResult.Success
+            val playback =
+                store.createTemporary(AudioFilePurpose.PlaybackCache, AudioContainer.Wav) as AudioFileResult.Success
+            listOf(recording.file, algorithm.file, playback.file).forEach { file ->
+                File(file.absolutePath).writeBytes(ByteArray(64) { 1 })
+            }
+
+            val result =
+                store.clearTemporary(
+                    setOf(AudioFilePurpose.Recording, AudioFilePurpose.AlgorithmIntermediate),
+                )
+
+            assertEquals(2, result.deletedFiles)
+            assertEquals(0, result.failedFiles)
+            assertFalse(File(recording.file.absolutePath).exists())
+            assertFalse(File(algorithm.file.absolutePath).exists())
+            assertTrue(File(playback.file.absolutePath).exists())
+            assertEquals(AudioOperationResult.Accepted, store.delete(playback.file))
+        }
+
+    @Test
     fun deleteRejectsFileOutsideOwnedAudioDirectory() =
         runBlocking {
             val context = ApplicationProvider.getApplicationContext<android.content.Context>()

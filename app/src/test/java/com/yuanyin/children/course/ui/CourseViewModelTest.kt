@@ -8,6 +8,7 @@ import com.yuanyin.children.course.data.CoursePurchaseResult
 import com.yuanyin.children.course.data.CourseRepository
 import com.yuanyin.children.course.model.CourseDetail
 import com.yuanyin.children.course.model.CourseSummary
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -21,6 +22,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -164,6 +166,23 @@ class CourseViewModelTest {
         }
 
     @Test
+    fun cancelsAnInFlightPurchaseWhenTheAuthenticatedSessionEnds() =
+        runTest(dispatcher) {
+            repository.purchaseGate = CompletableDeferred()
+            repository.purchaseResult = CoursePurchaseResult.Success
+            viewModel.requestPurchase(listOf(1))
+            viewModel.purchaseCourses("user-a", UserMode.Child)
+            runCurrent()
+
+            viewModel.cancelSessionWork().join()
+            runCurrent()
+
+            assertEquals(1, repository.purchaseCallCount)
+            assertTrue(repository.purchaseCancelled)
+            assertEquals(0, viewModel.purchaseUiState.value.completedPurchaseCount)
+        }
+
+    @Test
     fun keepsConfirmationAvailableWhenPurchaseFails() =
         runTest(dispatcher) {
             repository.purchaseResult = CoursePurchaseResult.Failure(AppError.Offline)
@@ -184,6 +203,7 @@ private class FakeCourseRepository : CourseRepository {
     var listCallCount = 0
     var detailCallCount = 0
     var purchaseCallCount = 0
+    var purchaseCancelled = false
     var listGate: CompletableDeferred<Unit>? = null
     var purchaseGate: CompletableDeferred<Unit>? = null
     val requestedUserIds = mutableListOf<String>()
@@ -213,7 +233,12 @@ private class FakeCourseRepository : CourseRepository {
     ): CoursePurchaseResult {
         purchaseCallCount += 1
         purchasedCourseIds += courseIds
-        purchaseGate?.await()
+        try {
+            purchaseGate?.await()
+        } catch (cancellation: CancellationException) {
+            purchaseCancelled = true
+            throw cancellation
+        }
         return purchaseResult
     }
 }

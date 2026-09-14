@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.yuanyin.children.core.network.AppError
+import com.yuanyin.children.core.session.SessionScopedViewModel
 import com.yuanyin.children.history.data.EvaluationHistoryResult
 import com.yuanyin.children.history.data.HistoryRepository
 import com.yuanyin.children.history.data.LearningHistoryResult
@@ -40,7 +41,7 @@ enum class HistoryMessage {
 
 class HistoryViewModel(
     private val repository: HistoryRepository,
-) : ViewModel() {
+) : SessionScopedViewModel() {
     private val mutableLearningState = MutableStateFlow(LearningHistoryUiState())
     private val mutableEvaluationState = MutableStateFlow(EvaluationHistoryUiState())
     private var learningJob: Job? = null

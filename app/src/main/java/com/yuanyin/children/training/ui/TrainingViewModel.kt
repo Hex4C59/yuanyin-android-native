@@ -27,6 +27,7 @@ import com.yuanyin.children.core.audio.analysis.PlpFeatureFile
 import com.yuanyin.children.core.audio.analysis.VoiceAnalysisResult
 import com.yuanyin.children.core.audio.analysis.VoiceAnalyzer
 import com.yuanyin.children.core.network.AppError
+import com.yuanyin.children.core.session.SessionScopedViewModel
 import com.yuanyin.children.core.stage.StageTemplate
 import com.yuanyin.children.training.data.TrainingCompletionResult
 import com.yuanyin.children.training.data.TrainingCourseListResult
@@ -137,7 +138,7 @@ class TrainingViewModel(
     private val wavPreparer: WavUploadPreparer,
     private val voiceAnalyzer: VoiceAnalyzer,
     private val plpExtractor: PlpExtractor,
-) : ViewModel() {
+) : SessionScopedViewModel() {
     private val mutableCourseState = MutableStateFlow(TrainingCourseUiState())
     private val mutableStageState = MutableStateFlow(TrainingStageUiState())
     private val mutableQuestionState = MutableStateFlow(TrainingQuestionUiState())

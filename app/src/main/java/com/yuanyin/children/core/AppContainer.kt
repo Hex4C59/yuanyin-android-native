@@ -35,6 +35,8 @@ import com.yuanyin.children.core.network.NetworkLogSink
 import com.yuanyin.children.core.network.NetworkModule
 import com.yuanyin.children.core.network.NoOpNetworkLogSink
 import com.yuanyin.children.core.network.WifiOnlyInterceptor
+import com.yuanyin.children.core.session.DefaultSessionResourceCleaner
+import com.yuanyin.children.core.session.SessionResourceCleaner
 import com.yuanyin.children.course.data.CourseRepository
 import com.yuanyin.children.course.data.DefaultCourseRepository
 import com.yuanyin.children.evaluation.data.DefaultEvaluationRepository
@@ -148,4 +150,12 @@ class AppContainer(
     val historyRepository: HistoryRepository = DefaultHistoryRepository(networkModule.historyApi)
     val trainingRepository: TrainingRepository = DefaultTrainingRepository(networkModule.trainingApi)
     val rehabRepository: RehabRepository = DefaultRehabRepository(networkModule.rehabApi)
+    val sessionResourceCleaner: SessionResourceCleaner =
+        DefaultSessionResourceCleaner(
+            audioCapture = audioCapture,
+            audioPlayback = audioPlayback,
+            audioFileStore = audioFileStore,
+            plpExtractor = plpExtractor,
+            avatarImageProcessor = avatarImageProcessor,
+        )
 }

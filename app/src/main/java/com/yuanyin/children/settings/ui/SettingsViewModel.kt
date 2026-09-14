@@ -3,6 +3,7 @@ package com.yuanyin.children.settings.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.yuanyin.children.core.session.SessionScopedViewModel
 import com.yuanyin.children.settings.data.SettingsRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,7 +27,7 @@ enum class SettingsMessage {
 
 class SettingsViewModel(
     private val repository: SettingsRepository,
-) : ViewModel() {
+) : SessionScopedViewModel() {
     private val mutableUiState = MutableStateFlow(SettingsUiState(wifiOnly = repository.isWifiOnlyEnabled()))
     private var cacheJob: Job? = null
     val uiState: StateFlow<SettingsUiState> = mutableUiState.asStateFlow()

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.yuanyin.children.auth.model.UserMode
 import com.yuanyin.children.core.network.AppError
+import com.yuanyin.children.core.session.SessionScopedViewModel
 import com.yuanyin.children.course.data.CourseDetailResult
 import com.yuanyin.children.course.data.CourseListResult
 import com.yuanyin.children.course.data.CoursePurchaseResult
@@ -58,7 +59,7 @@ enum class CoursePurchaseMessage {
 
 class CourseViewModel(
     private val courseRepository: CourseRepository,
-) : ViewModel() {
+) : SessionScopedViewModel() {
     private val mutableListUiState = MutableStateFlow(CourseListUiState())
     private val mutableDetailUiState = MutableStateFlow(CourseDetailUiState())
     private val mutablePurchaseUiState = MutableStateFlow(CoursePurchaseUiState())

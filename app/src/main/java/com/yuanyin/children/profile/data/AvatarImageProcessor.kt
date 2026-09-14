@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import androidx.core.graphics.scale
 import androidx.core.net.toUri
+import com.yuanyin.children.core.storage.TemporaryFileCleanupResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -54,6 +55,8 @@ interface AvatarImageProcessor {
     ): AvatarImageResult<ByteArray>
 
     suspend fun delete(draft: AvatarDraft)
+
+    suspend fun clearTemporary(): TemporaryFileCleanupResult
 }
 
 class AndroidAvatarImageProcessor(
@@ -158,6 +161,22 @@ class AndroidAvatarImageProcessor(
     override suspend fun delete(draft: AvatarDraft) {
         withContext(dispatcher) { draft.ownedFile()?.delete() }
     }
+
+    override suspend fun clearTemporary(): TemporaryFileCleanupResult =
+        withContext(dispatcher) {
+            if (!root.exists()) return@withContext TemporaryFileCleanupResult(0, 0)
+            val files = root.listFiles() ?: return@withContext TemporaryFileCleanupResult(0, 1)
+            var deletedFiles = 0
+            var failedFiles = 0
+            files.forEach { file ->
+                if (file.isFile && file.delete()) {
+                    deletedFiles += 1
+                } else {
+                    failedFiles += 1
+                }
+            }
+            TemporaryFileCleanupResult(deletedFiles, failedFiles)
+        }
 
     private fun AvatarDraft.ownedFile(): File? {
         val file = runCatching { File(absolutePath).canonicalFile }.getOrNull() ?: return null

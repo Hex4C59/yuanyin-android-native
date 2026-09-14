@@ -96,6 +96,8 @@ import com.yuanyin.children.training.ui.TrainingPlaybackUiState
 import com.yuanyin.children.training.ui.TrainingQuestionUiState
 import com.yuanyin.children.training.ui.TrainingStageUiState
 import com.yuanyin.children.training.ui.TrainingViewModel
+import com.yuanyin.children.ui.session.AuthenticatedSessionState
+import com.yuanyin.children.ui.session.AuthenticatedSessionViewModel
 import com.yuanyin.children.ui.theme.YuanyinTheme
 import kotlinx.serialization.Serializable
 import okhttp3.OkHttpClient
@@ -156,45 +158,58 @@ private data object SettingsRoute
 private data object AboutRoute
 
 @Composable
-fun YuanyinApp(
+internal fun YuanyinApp(
     loginViewModel: LoginViewModel,
-    trainingViewModel: TrainingViewModel,
-    evaluationViewModel: EvaluationViewModel,
-    courseViewModel: CourseViewModel,
-    newsViewModel: NewsViewModel,
-    profileViewModel: ProfileViewModel,
-    historyViewModel: HistoryViewModel,
-    rehabViewModel: RehabViewModel,
-    settingsViewModel: SettingsViewModel,
+    sessionViewModel: AuthenticatedSessionViewModel,
     authenticatedMediaHttpClient: OkHttpClient,
+    onLogout: () -> Unit,
 ) {
     val loginUiState by loginViewModel.uiState.collectAsState()
+    val sessionState by sessionViewModel.state.collectAsState()
     val userId = loginUiState.userId
     val userMode = loginUiState.userMode
+    val activeIdentity =
+        userId.takeIf {
+            loginUiState.isAuthenticated &&
+                !loginUiState.isSigningOut &&
+                userMode != null
+        }
+    val activeSession = sessionState as? AuthenticatedSessionState.Active
+
+    LaunchedEffect(activeIdentity) {
+        if (activeIdentity == null) {
+            sessionViewModel.endSession()
+        } else {
+            sessionViewModel.activate(activeIdentity)
+        }
+    }
 
     CompositionLocalProvider(LocalAuthenticatedMediaHttpClient provides authenticatedMediaHttpClient) {
         YuanyinTheme {
             when {
-                loginUiState.isRestoringSession -> SessionLoadingScreen()
-                loginUiState.isAuthenticated && userId != null && userMode != null ->
+                sessionState is AuthenticatedSessionState.CleanupFailed ->
+                    SessionCleanupFailedScreen(onRetry = sessionViewModel::retryCleanup)
+                loginUiState.isRestoringSession || loginUiState.isSigningOut -> SessionLoadingScreen()
+                activeSession != null && activeSession.userId == activeIdentity && userMode != null ->
                     AuthenticatedApp(
-                        userId = userId,
+                        userId = activeSession.userId,
                         userMode = userMode,
-                        trainingViewModel = trainingViewModel,
-                        evaluationViewModel = evaluationViewModel,
-                        courseViewModel = courseViewModel,
-                        newsViewModel = newsViewModel,
-                        profileViewModel = profileViewModel,
-                        historyViewModel = historyViewModel,
-                        rehabViewModel = rehabViewModel,
-                        settingsViewModel = settingsViewModel,
+                        trainingViewModel = activeSession.viewModels.training,
+                        evaluationViewModel = activeSession.viewModels.evaluation,
+                        courseViewModel = activeSession.viewModels.course,
+                        newsViewModel = activeSession.viewModels.news,
+                        profileViewModel = activeSession.viewModels.profile,
+                        historyViewModel = activeSession.viewModels.history,
+                        rehabViewModel = activeSession.viewModels.rehab,
+                        settingsViewModel = activeSession.viewModels.settings,
                         onUserModeChange = loginViewModel::selectUserMode,
                         isSelectingUserMode = loginUiState.isSelectingUserMode,
                         userModeSelectionFailed = loginUiState.userModeSelectionFailed,
                         onDismissUserModeSelectionFailure = loginViewModel::dismissUserModeSelectionFailure,
-                        onLogout = loginViewModel::logout,
+                        onLogout = onLogout,
                         isSigningOut = loginUiState.isSigningOut,
                     )
+                activeIdentity != null || sessionState is AuthenticatedSessionState.Closing -> SessionLoadingScreen()
                 else ->
                     LoginScreen(
                         uiState = loginUiState,
@@ -1276,6 +1291,24 @@ private fun SessionLoadingScreen() {
         verticalArrangement = Arrangement.Center,
     ) {
         CircularProgressIndicator()
+    }
+}
+
+@Composable
+private fun SessionCleanupFailedScreen(onRetry: () -> Unit) {
+    Column(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .padding(horizontal = YuanyinLayout.pageHorizontalPadding),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text("会话清理未完成，请重试后继续。")
+        Spacer(Modifier.height(YuanyinLayout.sectionSpacing))
+        Button(onClick = onRetry, shape = RoundedCornerShape(4.dp)) {
+            Text("重试")
+        }
     }
 }
 

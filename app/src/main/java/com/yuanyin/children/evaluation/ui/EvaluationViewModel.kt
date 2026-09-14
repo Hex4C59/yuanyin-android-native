@@ -26,6 +26,7 @@ import com.yuanyin.children.core.audio.analysis.PlpFeatureFile
 import com.yuanyin.children.core.audio.analysis.VoiceAnalysisResult
 import com.yuanyin.children.core.audio.analysis.VoiceAnalyzer
 import com.yuanyin.children.core.network.AppError
+import com.yuanyin.children.core.session.SessionScopedViewModel
 import com.yuanyin.children.core.stage.StageTemplate
 import com.yuanyin.children.evaluation.data.CognitiveQuestionsResult
 import com.yuanyin.children.evaluation.data.EvaluationCatalogResult
@@ -104,7 +105,7 @@ class EvaluationViewModel(
     private val wavUploadPreparer: WavUploadPreparer,
     private val voiceAnalyzer: VoiceAnalyzer,
     private val plpExtractor: PlpExtractor,
-) : ViewModel() {
+) : SessionScopedViewModel() {
     private val mutableCatalogState = MutableStateFlow(EvaluationCatalogUiState())
     private val mutableStageState = MutableStateFlow(EvaluationStageUiState())
     private val mutableCognitiveState = MutableStateFlow(CognitiveUiState())

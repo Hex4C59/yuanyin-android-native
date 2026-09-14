@@ -19,11 +19,11 @@
 
 - 优先级：高。
 - 当前状态：[查看权威状态与关闭条件](docs/RISKS.md#r-023)。
-- 事实证据：`MainActivity`以Activity生命周期持有全部功能ViewModel；退出登录只更新认证状态。训练、评估和康复的离页清理挂在主壳目的地变化上，认证界面直接退出组合时不会触发该路径。
+- 整改前证据：`MainActivity`曾以Activity生命周期持有全部功能ViewModel；退出登录只更新认证状态。训练、评估和康复的离页清理挂在主壳目的地变化上，认证界面直接退出组合时不会触发该路径。
 - 影响：退出或会话过期后，录音、播放、上传、分析任务可能继续；重新登录可能看到前一用户的内存状态。
-- 主要位置：`MainActivity.kt:35`、`ui/YuanyinApp.kt:177`、`ui/YuanyinApp.kt:676`、`auth/ui/LoginViewModel.kt:350`。
-- 整改方向：让已认证导航图或显式会话作用域拥有功能ViewModel；统一处理登出、会话过期和用户切换时的取消、停止、文件清理及状态销毁。
-- 验收：覆盖录音、播放、上传期间登出以及A用户退出后B用户登录；证明任务已取消、音频已停止、临时文件已清理且无跨用户状态残留。
+- 当前边界：`AuthenticatedSessionViewModel`串行拥有独立会话`ViewModelStore`，全部功能ViewModel实现`SessionScopedViewModel`；登出、会话过期和用户ID变化共用15秒关闭流程，失败时阻止后续会话并提供重试。
+- 主要位置：`MainActivity.kt`、`ui/YuanyinApp.kt`、`ui/session/AuthenticatedSessionViewModel.kt`、`core/session/SessionResourceCleaner.kt`、`auth/ui/LoginViewModel.kt`。
+- 验收证据：会话协调、资源清理及四类可控挂起任务由JVM测试覆盖；华为Android 12平板完成录音、播放、真实上传期间登出和child到elder切换。公开脱敏摘要见[`evidence/r023/session-lifecycle-verification.json`](evidence/r023/session-lifecycle-verification.json)。
 
 ## R-024 根UI承担过多功能协调
 

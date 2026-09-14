@@ -1,0 +1,38 @@
+{
+  "riskId": "R-023",
+  "verifiedAt": "2026-09-15",
+  "device": {
+    "manufacturer": "Huawei",
+    "model": "MRO-W00",
+    "androidVersion": "12"
+  },
+  "privacy": "Synthetic child and elder credentials were read only from Git-ignored private evidence and are not recorded here.",
+  "network": {
+    "origin": "approved production HTTPS origin",
+    "transport": "The device access point had no egress, so the run used a temporary ADB reverse HTTP CONNECT tunnel through the development host.",
+    "tls": "Application TLS hostname and certificate validation remained enabled end to end.",
+    "cleanup": "The device proxy, ADB reverse mapping, stay-awake override, and local tunnel process were removed after verification."
+  },
+  "checks": [
+    {
+      "name": "temporary audio ownership",
+      "result": "PASS",
+      "detail": "4 instrumentation tests; Recording and AlgorithmIntermediate files were removed while PlaybackCache was retained."
+    },
+    {
+      "name": "playback logout and account isolation",
+      "result": "PASS",
+      "detail": "2 instrumentation tests; shared playback stopped, OkHttp reached zero running and queued calls, and all eight feature ViewModels were replaced for child-to-elder login."
+    },
+    {
+      "name": "recording and upload logout",
+      "result": "PASS",
+      "detail": "2 instrumentation tests; logout during real recording caused no rehabilitation upload, and logout during an active real upload canceled client work and cleared PCM, WAV, PLP, and avatar draft files."
+    },
+    {
+      "name": "static and build gates",
+      "result": "PASS",
+      "detail": "quickCheck, debugGate, and qualityGate passed, including all build variants, unit tests, lint, ABI, 16 KB alignment, launcher, and native-library audits."
+    }
+  ]
+}

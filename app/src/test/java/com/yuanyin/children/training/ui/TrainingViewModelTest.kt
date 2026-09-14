@@ -35,6 +35,7 @@ import com.yuanyin.children.core.audio.analysis.VoiceStrength
 import com.yuanyin.children.core.audio.analysis.VoiceTone
 import com.yuanyin.children.core.network.AppError
 import com.yuanyin.children.core.stage.StageTemplate
+import com.yuanyin.children.core.storage.TemporaryFileCleanupResult
 import com.yuanyin.children.training.data.TrainingCompletionResult
 import com.yuanyin.children.training.data.TrainingCourseListResult
 import com.yuanyin.children.training.data.TrainingQuestionResult
@@ -556,6 +557,23 @@ class TrainingViewModelTest {
 
             assertEquals(TrainingQuestionUiState(), viewModel.questionState.value)
             assertEquals(listOf("training-recording", "training-analysis"), fileStore.deletedIds)
+        }
+
+    @Test
+    fun `ending the authenticated session permanently cancels native analysis`() =
+        runTest(dispatcher) {
+            openDurationQuestion()
+            voiceAnalyzer.waitForever = true
+            viewModel.startPracticeRecording()
+            advanceUntilIdle()
+            viewModel.stopPracticeRecording()
+            runCurrent()
+
+            viewModel.cancelSessionWork().join()
+            runCurrent()
+
+            assertEquals(true, voiceAnalyzer.waitWasCancelled)
+            assertEquals(true, viewModel.cancelSessionWork().isCancelled)
         }
 
     @Test
@@ -1857,10 +1875,17 @@ private class FakeTrainingVoiceAnalyzer : VoiceAnalyzer {
     var toneResult: VoiceAnalysisResult<VoiceTone> = VoiceAnalysisResult.Success(VoiceTone(1))
     var waitForever = false
     var silenceWaitForever = false
+    var waitWasCancelled = false
 
     override suspend fun detectDuration(wav: AudioFile): VoiceAnalysisResult<VoiceDurationSeconds> {
         durationFiles += wav
-        if (waitForever) awaitCancellation()
+        if (waitForever) {
+            try {
+                awaitCancellation()
+            } finally {
+                waitWasCancelled = true
+            }
+        }
         return durationResult
     }
 
@@ -1898,6 +1923,8 @@ private class FakeTrainingPlpExtractor : PlpExtractor {
         deleted += file
         return true
     }
+
+    override suspend fun clearTemporary() = TemporaryFileCleanupResult(0, 0)
 }
 
 private class FakeTrainingAudioPlayback : AudioPlayback {

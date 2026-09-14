@@ -1,6 +1,7 @@
 package com.yuanyin.children.core.audio.analysis
 
 import com.yuanyin.children.core.audio.AudioFile
+import com.yuanyin.children.core.storage.TemporaryFileCleanupResult
 
 enum class PlpExtractionError {
     FileUnavailable,
@@ -38,4 +39,6 @@ interface PlpExtractor {
     suspend fun extract(wav: AudioFile): PlpExtractionResult
 
     suspend fun delete(file: PlpFeatureFile): Boolean
+
+    suspend fun clearTemporary(): TemporaryFileCleanupResult
 }

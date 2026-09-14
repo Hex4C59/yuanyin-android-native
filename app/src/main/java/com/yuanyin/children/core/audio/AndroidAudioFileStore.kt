@@ -85,6 +85,28 @@ class AndroidAudioFileStore(
             AudioCleanupResult(deletedFiles, reclaimedBytes, failedFiles)
         }
 
+    override suspend fun clearTemporary(purposes: Set<AudioFilePurpose>): AudioCleanupResult =
+        withContext(dispatcher) {
+            if (!root.exists()) return@withContext AudioCleanupResult(0, 0, 0)
+            val files = root.listFiles() ?: return@withContext AudioCleanupResult(0, 0, 1)
+            val prefixes = purposes.map { purpose -> "${purpose.filePrefix}-" }
+            var deletedFiles = 0
+            var reclaimedBytes = 0L
+            var failedFiles = 0
+            files
+                .filter { file -> prefixes.any(file.name::startsWith) }
+                .forEach { file ->
+                    val size = file.length()
+                    if (file.isFile && file.delete()) {
+                        deletedFiles += 1
+                        reclaimedBytes += size
+                    } else {
+                        failedFiles += 1
+                    }
+                }
+            AudioCleanupResult(deletedFiles, reclaimedBytes, failedFiles)
+        }
+
     private fun File.toAudioFile(
         id: String,
         purpose: AudioFilePurpose,

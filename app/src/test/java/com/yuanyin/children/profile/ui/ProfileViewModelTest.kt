@@ -1,6 +1,7 @@
 package com.yuanyin.children.profile.ui
 
 import com.yuanyin.children.core.network.AppError
+import com.yuanyin.children.core.storage.TemporaryFileCleanupResult
 import com.yuanyin.children.profile.data.AvatarCrop
 import com.yuanyin.children.profile.data.AvatarDraft
 import com.yuanyin.children.profile.data.AvatarImageProcessor
@@ -213,6 +214,8 @@ private class FakeAvatarImageProcessor : AvatarImageProcessor {
     ): AvatarImageResult<ByteArray> = AvatarImageResult.Success(jpeg)
 
     override suspend fun delete(draft: AvatarDraft) = Unit
+
+    override suspend fun clearTemporary() = TemporaryFileCleanupResult(0, 0)
 }
 
 private class FakeRegionRepository : RegionRepository {

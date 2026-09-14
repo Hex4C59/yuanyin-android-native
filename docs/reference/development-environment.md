@@ -143,7 +143,8 @@ Physical density: 360
 - 最低系统：Android 12/API 31，按2026年向前约5年的Android版本范围。
 - 本地交付ABI：`arm64-v8a`必须覆盖；x86_64仅用于模拟器开发验证。
 - 已覆盖真机：华为 `MRO-W00`平板，Android 12/API 31、ARM64。
-- 待补真机：Android 12最低版本手机和当前主流Android版本手机各一台。
+- 已覆盖当前版本手机：Galaxy S23 `SM-S9110`，Android 16/API 36、ARM64；人工听感、耳机路由与真实来电仍待验。
+- 待补真机：Android 12/API 31最低版本手机一台。
 - 当前不进行任何渠道发布，只生成本地安装APK；目标API在P1按工具链兼容性锁定。
 
 ## 开发后端

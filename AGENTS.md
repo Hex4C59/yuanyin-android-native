@@ -8,6 +8,7 @@
 - 当前版本控制只允许本地Git提交。存在远程或跟踪配置不代表获准push、建仓库、PR或平台CI；必须有用户明确授权。
 - 不提交或输出真实账号、手机号、令牌、录音、资料、生产密钥或私有证据。普通内部测试使用合成数据，凭据只进Git忽略的`evidence/private/`。实名、付费、正式供应商/商店账号、法律接受或生产凭据先获明确授权。
 - 不关闭证书或校验、不吞异常、不硬编码成功、不复制旧Secret。未知风险按较高等级处理。
+- Gradle构建中的Google Maven仓库（包括Android Gradle Plugin和AndroidX）必须使用国内镜像`https://maven.aliyun.com/repository/google`，不得直连`dl.google.com`或`maven.google.com`；`pluginManagement`与`dependencyResolutionManagement`均适用。只替换Google Maven来源，不得因此关闭、放宽或自动改写`gradle/verification-metadata.xml`中的依赖校验。
 
 ## 按需加载
 

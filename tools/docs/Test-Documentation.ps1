@@ -25,6 +25,9 @@ foreach ($file in $docs) {
     $slugs = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     foreach ($line in $lines) {
         if ($line -match '^#{1,6}\s+(.+?)\s*$') { [void]$slugs.Add((Get-Slug $Matches[1])) }
+        foreach ($anchorMatch in [regex]::Matches($line, '<a\s+[^>]*id=["'']([^"'']+)["''][^>]*>')) {
+            [void]$slugs.Add((Get-Slug $anchorMatch.Groups[1].Value))
+        }
     }
     $headingCache[$file.FullName] = $slugs
 
@@ -49,7 +52,12 @@ foreach ($file in $docs) {
                 if (-not $headingCache.ContainsKey($targetFile)) {
                     $targetLines = @(Get-Content -LiteralPath $targetFile -Encoding UTF8)
                     $targetSlugs = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-                    foreach ($targetLine in $targetLines) { if ($targetLine -match '^#{1,6}\s+(.+?)\s*$') { [void]$targetSlugs.Add((Get-Slug $Matches[1])) } }
+                    foreach ($targetLine in $targetLines) {
+                        if ($targetLine -match '^#{1,6}\s+(.+?)\s*$') { [void]$targetSlugs.Add((Get-Slug $Matches[1])) }
+                        foreach ($anchorMatch in [regex]::Matches($targetLine, '<a\s+[^>]*id=["'']([^"'']+)["''][^>]*>')) {
+                            [void]$targetSlugs.Add((Get-Slug $anchorMatch.Groups[1].Value))
+                        }
+                    }
                     $headingCache[$targetFile] = $targetSlugs
                 }
                 if (-not $headingCache[$targetFile].Contains($anchor)) { Add-DocError "$($file.FullName):$($i + 1): missing anchor '$anchor' in '$targetFile'" }

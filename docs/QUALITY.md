@@ -49,6 +49,8 @@ L1单项视觉反馈以Codex实际墙钟3-8分钟为操作目标，超过10分�
 - 不引入未记录的权限、网络域名、后台任务或第三方 SDK。
 - 只在对应事实变化时更新功能、任务、决策或风险的唯一事实源；不得复制一份任务经过。
 
+`qualityGate`包含`verifyClientSecrets`：扫描可交付源码、构建配置和Debug/Staging/Release APK，拒绝旧七牛、短信、微信、支付、推送供应商SDK/插件标识以及客户端长期凭据赋值。扫描不读取Git忽略的私有证据，失败输出不得包含疑似凭据值。
+
 `qualityGate`包含`verifyLauncherIcons`：历史启动图标只允许四个已批准密度PNG，校验源字节哈希、像素尺寸、传统Manifest契约及Debug/Staging/Release APK内解码像素。仅这四个哈希锁定资源允许对`IconLauncherShape`和`IconDipSize`作路径级Lint豁免。
 
 ## 设备与性能

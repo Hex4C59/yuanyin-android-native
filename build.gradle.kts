@@ -32,10 +32,25 @@ tasks.register("qualityGate") {
     description = "Runs repeatable builds, unit tests, Android Lint, and Kotlin style checks."
     dependsOn(
         "verifyAndroidCompatibility",
+        "verifyClientSecrets",
         "verifyLauncherIcons",
         "verifyNativeLibraries",
         ":app:lint",
         ":app:ktlintCheck",
+    )
+}
+
+tasks.register<Exec>("verifyClientSecrets") {
+    group = "verification"
+    description = "Rejects legacy provider SDKs and long-lived credentials in client sources and APKs."
+    dependsOn("verifyLocal")
+    commandLine(
+        "powershell",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        layout.projectDirectory.file("tools/android/Test-ClientSecrets.ps1").asFile.absolutePath,
     )
 }
 

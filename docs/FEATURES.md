@@ -32,7 +32,7 @@
 | 启动图标 | 平板旧客户端蓝色 `SpeakNow/S` 图标 | 同源原始资源的原生传统启动图标 | VERIFIED | 从旧正式APK提取mdpi/hdpi/xhdpi/xxhdpi四张原图，尺寸72/96/114/144 px，SHA-256依次为`327A3811...2069`、`8AD005BC...4C55`、`86DEA827...D96`、`F09ACE69...FA50`；原包无adaptive/roundIcon。三变体打包像素、平板新旧并存、Pixel圆形遮罩和Android 15启动页通过。 |
 | 头像裁剪 | `imageCrop`+旧七牛模块/本地路径 | Photo Picker+裁剪+安全上传 | VERIFIED | 系统Photo Picker无需存储权限；原生圆形预览支持平移/缩放，客户端生成512x512 JPEG并由后端再次验证、重编码和持久化；平板真实回读及强停恢复通过 |
 | 城市选择 | `UIActionSelector` | 原生分级选择器 | VERIFIED | Widget三级JSON原样复用且哈希一致；原生三列联动、初值定位、错误重试、横竖屏和真实保存通过；不申请位置权限 |
-| 七牛上传 | 客户端含密钥 | 不再使用；改为Java后端会话上传 | VERIFIED | P4.1头像与P7.2c-b声调训练均已使用Java后端受控上传，客户端不含旧七牛Secret。P7.4b评估上传的公网与绑定缺口属于评估服务端风险，不恢复七牛；见`tasks/current.md`与R-003。 |
+| 七牛上传 | 客户端含密钥 | 不再使用；改为Java后端会话上传 | VERIFIED | P4.1头像、P7.2c-b声调训练及P7.4b客户端候选均使用Java后端受控上传，客户端不含旧七牛Secret，并由三变体APK门禁持续审计。P7.4b公网与绑定缺口继续由`tasks/current.md`独立跟踪，不恢复七牛。 |
 
 新增功能前先在本表登记；删除旧功能需要产品决策记录。
 

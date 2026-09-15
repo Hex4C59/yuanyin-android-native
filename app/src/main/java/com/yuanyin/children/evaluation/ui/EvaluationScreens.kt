@@ -616,8 +616,8 @@ private fun EvaluationExerciseContent(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
-                visual(Modifier.fillMaxWidth().widthIn(max = 620.dp).heightIn(max = 440.dp))
-                controls(Modifier.fillMaxWidth().widthIn(max = 620.dp))
+                visual(Modifier.widthIn(max = 620.dp).fillMaxWidth().heightIn(max = 440.dp))
+                controls(Modifier.widthIn(max = 620.dp).fillMaxWidth())
             }
         }
     }
@@ -691,7 +691,7 @@ private fun CognitiveQuestionContent(
     BoxWithConstraints(modifier) {
         val wide = maxWidth >= 760.dp
         val content: @Composable (Modifier) -> Unit = { contentModifier ->
-            QuestionVisual(question, contentModifier)
+            QuestionVisual(question, contentModifier.testTag("cognitive-visual"))
         }
         if (wide) {
             Row(
@@ -735,7 +735,7 @@ private fun QuestionDetails(
     modifier: Modifier,
 ) {
     Column(
-        modifier = modifier.padding(vertical = 14.dp),
+        modifier = modifier.testTag("cognitive-details").padding(vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

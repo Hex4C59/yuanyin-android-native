@@ -815,7 +815,7 @@ private fun QuestionContent(
                     ).coerceAtLeast(150.dp)
                 val wideCardWidth = minOf(360.dp, horizontalBudget, verticalBudget).coerceAtLeast(150.dp)
                 LazyVerticalGrid(
-                    columns = if (isWide) GridCells.Fixed(columnCount) else GridCells.Adaptive(150.dp),
+                    columns = GridCells.Fixed(columnCount),
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(YuanyinLayout.sectionSpacing),
                     horizontalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),

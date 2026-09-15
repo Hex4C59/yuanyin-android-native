@@ -1,0 +1,146 @@
+{
+  "schemaVersion": 1,
+  "riskId": "R-008",
+  "status": "VERIFIED",
+  "verifiedAt": "2026-09-15",
+  "scope": {
+    "included": [
+      "training choice and guided question layout",
+      "speech evaluation execution layout",
+      "cognitive question layout",
+      "six-vowel rehabilitation layout",
+      "existing P3 navigation, course, news, training catalog, and profile evidence"
+    ],
+    "excluded": [
+      "backend behavior",
+      "recording, playback, analysis, and upload behavior",
+      "Widget changes"
+    ]
+  },
+  "defectsFixed": [
+    {
+      "area": "training choice questions",
+      "before": "The Compact branch calculated one column but GridCells.Adaptive(150.dp) could still create two columns at 388dp.",
+      "after": "The grid now uses the already calculated fixed column count: one column below 600dp and bounded multi-column layouts above it."
+    },
+    {
+      "area": "speech evaluation execution",
+      "before": "At 720dp, fillMaxWidth preceded widthIn, so the visual measured about 680dp wide and overlapped the controls by about 11dp.",
+      "after": "Width constraints now precede fillMaxWidth; Compact and Medium stack within 620dp while Expanded keeps related visual and control panes side by side."
+    }
+  ],
+  "adaptiveMatrix": [
+    {
+      "test": "speechEvaluationReflowsAcrossCompactMediumAndExpandedWidths",
+      "widthDp": [388, 720, 960],
+      "assertions": "Compact/Medium stack without overlap; Expanded uses visual and controls side by side; both regions remain inside the viewport."
+    },
+    {
+      "test": "cognitiveQuestionReflowsAcrossCompactMediumAndExpandedWidths",
+      "widthDp": [388, 720, 960],
+      "assertions": "Compact/Medium stack details and visual; Expanded uses related detail and visual panes; both regions remain inside the viewport."
+    },
+    {
+      "test": "trainingChoicesUseOneColumnThenBoundedGridColumns",
+      "widthDp": [388, 720, 960],
+      "assertions": "Compact uses one column; Medium/Expanded use a row of bounded cards no wider than 360dp; cards remain inside the viewport."
+    },
+    {
+      "test": "pronunciationAndRehabMediaSwitchFromStacksToRelatedPanes",
+      "widthDp": [388, 620, 720, 960],
+      "assertions": "Pronunciation and rehabilitation media stack on narrow windows and form related side-by-side panes on Expanded windows."
+    }
+  ],
+  "device": {
+    "serial": "3KQYD25913200387",
+    "model": "MRO-W00",
+    "android": "12",
+    "api": 31,
+    "abi": "arm64-v8a",
+    "physicalPixels": "2800x1840",
+    "densityDpi": 360,
+    "expandedAppWidthDp": 1244
+  },
+  "verification": [
+    {
+      "command": "gradlew.bat quickCheck :app:assembleDebug :app:assembleDebugAndroidTest",
+      "result": "PASS",
+      "summary": "90 actionable tasks; Debug application and AndroidTest APK built."
+    },
+    {
+      "command": "adb -s 3KQYD25913200387 shell am instrument -w -r -e class com.yuanyin.children.ui.AdaptiveContentLayoutsInstrumentedTest com.yuanyin.children.debug.test/androidx.test.runner.AndroidJUnitRunner",
+      "result": "PASS",
+      "summary": "4 tests, 0 failures."
+    },
+    {
+      "command": "TrainingScreensInstrumentedTest#auditoryDiscriminationPreservesHelpPlaybackAndCompletionControls",
+      "result": "PASS",
+      "summary": "1 test, 0 failures."
+    },
+    {
+      "command": "YuanyinAppTest#qualityEvaluationOptionShowsSingleSelectionFeedback",
+      "result": "PASS",
+      "summary": "1 test, 0 failures."
+    },
+    {
+      "command": "gradlew.bat debugGate",
+      "result": "PASS",
+      "summary": "99 actionable tasks."
+    },
+    {
+      "command": "gradlew.bat --no-daemon qualityGate",
+      "result": "PASS",
+      "summary": "176 actionable tasks; Debug/Staging/Release SDK, ABI, 16KB alignment, client secret, launcher icon, and native library checks passed."
+    }
+  ],
+  "existingVisualEvidence": [
+    {
+      "path": "evidence/p3/p3.8-navigation-bottom-tablet.png",
+      "sha256": "ADABA676C7AFE276972646B6CAC15EBC377D79858811B2DD5C9C9A272CEBE0EF"
+    },
+    {
+      "path": "evidence/p3/p3.10-training-content-tablet.png",
+      "sha256": "56E7EC7B560FD42EA148EEFF9B4CE4676B11B89569A3E678F8F168E01A11F752"
+    },
+    {
+      "path": "evidence/p3/p3.11-profile-phone.png",
+      "sha256": "CA74AD50650CAE2FBCD37E6690CC16F7088397260717208418CBE5076DDA4289"
+    },
+    {
+      "path": "evidence/p3/p3.11-profile-tablet.png",
+      "sha256": "6E72553C7A7AC9C566EBE39205E443E53BC162D7BA2B9B7E418B01BA4C601002"
+    },
+    {
+      "path": "evidence/p7/p7.3a-auditory-expanded-tablet.png",
+      "sha256": "26E17191A541B172962CB8EEE7E6884059908F9F6D4FECC9A9E1B5BD2BFAA543"
+    },
+    {
+      "path": "evidence/p7/p7.3d-duration-layout-tablet.png",
+      "sha256": "B728859439A4DE301116C6EB9E56F38CBC0553190E33814D55762DA49E8B9B62"
+    },
+    {
+      "path": "evidence/p7/p7.3h-real-pronounce-tablet.png",
+      "sha256": "984C8D1AE506B7A459B59AC0AD01A67CAB99D4EBEC2EF31CE2D789E05360BAFD"
+    },
+    {
+      "path": "evidence/p7/p7.3k-real-word-tablet.png",
+      "sha256": "6D95EF04FD531BAEBC9FC72F0F5A0F26635ECA6A08326AB72CF22E5BF11F230E"
+    },
+    {
+      "path": "evidence/p7/p7.5c-rehab-compact-phone.png",
+      "sha256": "A30452BF09BE03A6FFEC80E4CE91E0720F7C28ACC9E8592E0EAC5D269D4E9F23"
+    },
+    {
+      "path": "evidence/p7/p7.5c-rehab-expanded-tablet.png",
+      "sha256": "DB30D1F2ECAB63B6E89AF90056EDEAEFF208681248D1E2705C4EF62060F58EFE"
+    }
+  ],
+  "finalDeviceState": {
+    "testPackageRemoved": true,
+    "debugPackageInstalled": true,
+    "debugPackageStarted": true,
+    "windowOverridePreserved": "1840x2800",
+    "accelerometerRotationPreserved": 1,
+    "userRotationRestored": 1
+  }
+}

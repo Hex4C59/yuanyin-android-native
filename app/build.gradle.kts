@@ -1,3 +1,5 @@
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.tasks.Sync
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.net.URI
 
@@ -16,6 +18,22 @@ val apiBaseUrl =
         .orElse(defaultApiBaseUrl)
         .get()
 val parsedApiBaseUrl = URI(apiBaseUrl)
+val generatedLicenseAssets = layout.buildDirectory.dir("generated/license-assets")
+val generateLicenseAssets by tasks.registering(Sync::class) {
+    from(rootProject.file("LICENSE")) {
+        into("licenses")
+    }
+    from(rootProject.file("NOTICE")) {
+        into("licenses")
+    }
+    from(rootProject.file("THIRD_PARTY_NOTICES.md")) {
+        into("licenses")
+    }
+    from(rootProject.file("licenses")) {
+        into("licenses/third_party")
+    }
+    into(generatedLicenseAssets)
+}
 
 require(
     parsedApiBaseUrl.scheme == "https" &&
@@ -75,6 +93,10 @@ android {
         compose = true
     }
 
+    sourceSets {
+        getByName("main").assets.srcDir(generatedLicenseAssets)
+    }
+
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
@@ -117,6 +139,48 @@ ktlint {
     android.set(true)
     ignoreFailures.set(false)
     outputToConsole.set(true)
+}
+
+tasks.named("preBuild") {
+    dependsOn(generateLicenseAssets)
+}
+
+tasks.register("verifyRuntimeLicenseInventory") {
+    group = "verification"
+    description = "Rejects unreviewed changes to the complete Release runtime component inventory."
+    val inventory = rootProject.layout.projectDirectory.file("licenses/runtime-components.txt")
+    inputs.file(inventory)
+
+    doLast {
+        val expected =
+            inventory.asFile
+                .readLines()
+                .map(String::trim)
+                .filter { it.isNotEmpty() && !it.startsWith("#") }
+                .toSortedSet()
+        val actual =
+            configurations
+                .getByName("releaseRuntimeClasspath")
+                .incoming
+                .resolutionResult
+                .allComponents
+                .mapNotNull { component ->
+                    val id = component.id as? ModuleComponentIdentifier ?: return@mapNotNull null
+                    "${id.group}:${id.module}:${id.version}"
+                }.toSortedSet()
+        val missing = actual - expected
+        val stale = expected - actual
+        check(missing.isEmpty() && stale.isEmpty()) {
+            buildString {
+                appendLine("Release runtime license inventory is stale.")
+                if (missing.isNotEmpty()) appendLine("Missing: ${missing.joinToString(", ")}")
+                if (stale.isNotEmpty()) appendLine("Stale: ${stale.joinToString(", ")}")
+                appendLine("Resolved inventory:")
+                actual.forEach(::appendLine)
+            }
+        }
+        logger.lifecycle("VERIFIED Release runtime license inventory: ${actual.size} components")
+    }
 }
 
 dependencies {

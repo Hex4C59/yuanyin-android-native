@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "riskId": "R-015",
+  "status": "VERIFIED",
+  "verifiedAt": "2026-09-15",
+  "scope": "Local Android APK distribution of the JNI-linked application under ADR-089.",
+  "licenseRoute": {
+    "applicationLicense": "GPL-3.0-or-later",
+    "distributionUnit": "One bundle containing the APK, complete source archive from the same clean Git commit, LICENSE, NOTICE, third-party notices, and a SHA-256 manifest.",
+    "standaloneApkApproved": false,
+    "basis": "Kotlin loads yuanyin_audio_jni, which directly links yuanyin_audio_core; the core compiles Praat-derived GPL-2.0-or-later files. The engineering control treats the result as a combined program.",
+    "decision": "docs/decisions/ADR-089-gpl-distribution.md"
+  },
+  "authoritativeSources": [
+    {
+      "component": "GNU GPL v2",
+      "url": "https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html"
+    },
+    {
+      "component": "GNU GPL FAQ",
+      "url": "https://www.gnu.org/licenses/gpl-faq.en.html"
+    },
+    {
+      "component": "Praat 5.0.20",
+      "url": "https://github.com/praat/praat/tree/v5.0.20",
+      "commit": "703047929069289afd2d60277e65222231881bb5"
+    },
+    {
+      "component": "LIBSVM 3.00",
+      "url": "https://www.csie.ntu.edu.tw/~cjlin/libsvm/faq.html",
+      "commit": "90c47ca2061a5bde753990ddfbf1ae312e22d90e"
+    }
+  ],
+  "inventories": {
+    "nativeFiles": 30,
+    "cmakeLegacySources": 15,
+    "releaseRuntimeComponents": 184,
+    "source": [
+      "licenses/native-components.json",
+      "licenses/runtime-components.txt"
+    ]
+  },
+  "verification": {
+    "qualityGate": {
+      "result": "PASS",
+      "variants": [
+        "debug",
+        "staging",
+        "release"
+      ],
+      "checks": [
+        "unit tests and lint",
+        "runtime dependency inventory",
+        "license text hashes and Native provenance",
+        "license assets embedded in all APK variants",
+        "client secret boundary",
+        "ABI and 16 KB ELF alignment"
+      ]
+    },
+    "cleanTreePackage": {
+      "result": "PASS",
+      "manifestCommitMatchedHead": true,
+      "manifestHashesMatchedFiles": true,
+      "sourceArchiveInspected": true,
+      "privateEvidenceIncluded": false,
+      "gitMetadataIncluded": false
+    },
+    "negativeControls": [
+      "An empty runtime inventory was rejected with all 184 missing components.",
+      "A pre-control staging APK was rejected for missing license assets.",
+      "The delivery packager rejected a dirty worktree.",
+      "A WSL-created worktree initially failed under Windows Git; path normalization was added and the same package scenario then passed."
+    ],
+    "device": {
+      "serial": "3KQYD25913200387",
+      "model": "MRO-W00",
+      "android": "12",
+      "api": 31,
+      "install": "PASS",
+      "launch": "PASS"
+    }
+  },
+  "openWorkBoundary": {
+    "p8Complete": false,
+    "statement": "Closing R-015 verifies the local GPL-compatible delivery mechanism only; signing, store publication, and other P8 gates remain outside this result."
+  },
+  "legalBoundary": "This records engineering controls and source provenance, not legal advice for a specific distributor or jurisdiction.",
+  "privacy": "No account, phone number, token, recording, production secret, or private evidence is included."
+}

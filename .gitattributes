@@ -1,2 +1,3 @@
 app/src/main/res/raw/china_city_picker.json -text
 app/src/main/assets/audio/tone/*.model binary
+licenses/GPL-2.0-Praat.txt whitespace=-blank-at-eol

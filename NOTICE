@@ -1,0 +1,17 @@
+Yuanyin Native Android Client
+
+The application code and build scripts in this repository are distributed
+under GPL-3.0-or-later unless a file or component states different terms.
+The complete license text is in LICENSE.
+
+This program contains modified source derived from Praat 5.0.20 under
+GPL-2.0-or-later and LIBSVM 3.0 under the BSD 3-Clause license. Runtime
+dependency and native-source attribution is recorded in THIRD_PARTY_NOTICES.md
+and the licenses directory.
+
+Every supported APK handoff must use the packageLocalDelivery Gradle task.
+The resulting bundle accompanies the APK with the complete corresponding source
+for the exact Git commit, license material, and SHA-256 manifest. A standalone
+APK is a development artifact and is not an approved delivery package.
+
+This program is provided without warranty; see LICENSE for details.

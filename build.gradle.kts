@@ -29,14 +29,45 @@ tasks.register("debugGate") {
 
 tasks.register("qualityGate") {
     group = "verification"
-    description = "Runs repeatable builds, unit tests, Android Lint, and Kotlin style checks."
+    description = "Runs repeatable builds, tests, static checks, and distribution audits."
     dependsOn(
         "verifyAndroidCompatibility",
         "verifyClientSecrets",
+        "verifyDistributionLicenses",
         "verifyLauncherIcons",
         "verifyNativeLibraries",
         ":app:lint",
         ":app:ktlintCheck",
+    )
+}
+
+tasks.register<Exec>("verifyDistributionLicenses") {
+    group = "verification"
+    description = "Verifies source provenance, license inventories, and license material in every APK."
+    dependsOn("verifyLocal", ":app:verifyRuntimeLicenseInventory")
+    commandLine(
+        "powershell",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        layout.projectDirectory.file("tools/android/Test-DistributionLicenses.ps1").asFile.absolutePath,
+    )
+}
+
+tasks.register<Exec>("packageLocalDelivery") {
+    group = "distribution"
+    description = "Packages a Debug APK with its exact Git source, license material, and checksums."
+    dependsOn("qualityGate")
+    commandLine(
+        "powershell",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        layout.projectDirectory.file("tools/release/New-LocalDelivery.ps1").asFile.absolutePath,
+        "-Variant",
+        "debug",
     )
 }
 

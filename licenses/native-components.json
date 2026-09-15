@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "verifiedAt": "2026-09-15",
+  "linkage": {
+    "applicationToJni": "Kotlin System.loadLibrary and JNI calls",
+    "jniToCore": "libyuanyin_audio_jni.so directly links libyuanyin_audio_core.so",
+    "distributionConclusion": "Treat the Android application as one GPL-3.0-or-later combined program."
+  },
+  "components": [
+    {
+      "name": "Praat-derived libdetecttone core",
+      "version": "Praat 5.0.20 derivatives",
+      "license": "GPL-2.0-or-later",
+      "upstream": "https://github.com/praat/praat/tree/v5.0.20",
+      "upstreamCommit": "703047929069289afd2d60277e65222231881bb5",
+      "files": [
+        "app/src/main/cpp/libdetecttone/legacy/NUM.cpp",
+        "app/src/main/cpp/libdetecttone/legacy/NUM.h",
+        "app/src/main/cpp/libdetecttone/legacy/NUM2.cpp",
+        "app/src/main/cpp/libdetecttone/legacy/NUM2.h",
+        "app/src/main/cpp/libdetecttone/legacy/NUMMatrix.cpp",
+        "app/src/main/cpp/libdetecttone/legacy/NUMMatrix.h",
+        "app/src/main/cpp/libdetecttone/legacy/NUMcblas.cpp",
+        "app/src/main/cpp/libdetecttone/legacy/NUMcblas.h",
+        "app/src/main/cpp/libdetecttone/legacy/NUMfft.cpp",
+        "app/src/main/cpp/libdetecttone/legacy/NUMfft.h",
+        "app/src/main/cpp/libdetecttone/legacy/NUMfft_core.cpp",
+        "app/src/main/cpp/libdetecttone/legacy/NUMfft_core.h",
+        "app/src/main/cpp/libdetecttone/legacy/NUMmachar.cpp",
+        "app/src/main/cpp/libdetecttone/legacy/NUMmachar.h",
+        "app/src/main/cpp/libdetecttone/legacy/Pitch.cpp",
+        "app/src/main/cpp/libdetecttone/legacy/Pitch.h",
+        "app/src/main/cpp/libdetecttone/legacy/Sampled.h",
+        "app/src/main/cpp/libdetecttone/legacy/Sound.cpp",
+        "app/src/main/cpp/libdetecttone/legacy/Sound.h",
+        "app/src/main/cpp/libdetecttone/legacy/Sound_to_Pitch.cpp",
+        "app/src/main/cpp/libdetecttone/legacy/Sound_to_Pitch.h",
+        "app/src/main/cpp/libdetecttone/legacy/TimeSoundAnalysis.cpp",
+        "app/src/main/cpp/libdetecttone/legacy/TimeSoundAnalysis.h"
+      ]
+    },
+    {
+      "name": "LIBSVM",
+      "version": "3.0 with historical modifications",
+      "license": "BSD-3-Clause",
+      "upstream": "https://github.com/cjlin1/libsvm/tree/v300",
+      "upstreamCommit": "90c47ca2061a5bde753990ddfbf1ae312e22d90e",
+      "files": [
+        "app/src/main/cpp/libdetecttone/legacy/svm.cpp",
+        "app/src/main/cpp/libdetecttone/legacy/svm.h",
+        "app/src/main/cpp/libdetecttone/legacy/svm_predict.cpp",
+        "app/src/main/cpp/libdetecttone/legacy/svm_scale.cpp"
+      ]
+    },
+    {
+      "name": "Historical libdetecttone integration",
+      "version": "Yuanyin migration source",
+      "license": "GPL-3.0-or-later",
+      "files": [
+        "app/src/main/cpp/libdetecttone/legacy/Common.h",
+        "app/src/main/cpp/libdetecttone/legacy/test.cpp",
+        "app/src/main/cpp/libdetecttone/legacy/test.h"
+      ]
+    }
+  ],
+  "cmakeSources": [
+    "libdetecttone/legacy/NUM.cpp",
+    "libdetecttone/legacy/NUM2.cpp",
+    "libdetecttone/legacy/NUMcblas.cpp",
+    "libdetecttone/legacy/NUMfft.cpp",
+    "libdetecttone/legacy/NUMfft_core.cpp",
+    "libdetecttone/legacy/NUMmachar.cpp",
+    "libdetecttone/legacy/NUMMatrix.cpp",
+    "libdetecttone/legacy/Pitch.cpp",
+    "libdetecttone/legacy/Sound.cpp",
+    "libdetecttone/legacy/Sound_to_Pitch.cpp",
+    "libdetecttone/legacy/TimeSoundAnalysis.cpp",
+    "libdetecttone/legacy/svm.cpp",
+    "libdetecttone/legacy/svm_predict.cpp",
+    "libdetecttone/legacy/svm_scale.cpp",
+    "libdetecttone/legacy/test.cpp"
+  ]
+}

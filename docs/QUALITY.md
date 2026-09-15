@@ -53,6 +53,8 @@ L1单项视觉反馈以Codex实际墙钟3-8分钟为操作目标，超过10分�
 
 `qualityGate`包含`verifyLauncherIcons`：历史启动图标只允许四个已批准密度PNG，校验源字节哈希、像素尺寸、传统Manifest契约及Debug/Staging/Release APK内解码像素。仅这四个哈希锁定资源允许对`IconLauncherShape`和`IconDipSize`作路径级Lint豁免。
 
+`qualityGate`包含`verifyDistributionLicenses`和Release运行时清单校验：三变体APK必须内置GPLv3、NOTICE、Praat/LIBSVM/Apache许可及精确来源清单；Gradle解析出的每个运行时组件和CMake编译的每个Native源文件必须已审查，任何漂移都失败。批准的本地APK交付只能运行`packageLocalDelivery`，且工作树必须干净；交付ZIP必须同时包含APK、同一提交的完整对应源码、许可材料和SHA-256清单，禁止单独交付`app/build/outputs`中的开发产物。
+
 ## 设备与性能
 
 P1 建立设备与窗口矩阵，本地交付前至少覆盖最低 Android 版本手机、当前主流版本手机、业务平板横屏、Android 15+ 16 KB 环境，以及 Compact、Medium、Expanded、旋转和分屏。
@@ -114,3 +116,4 @@ P0 先测旧客户端，P1 后批准阈值。至少采集：
 - 无高危依赖漏洞、明文 Secret、敏感日志或调试入口。
 - 权限清单和本地数据处理方式已核验；APK不包含短信SDK/权限/供应商配置、微信、支付、推送、商店配置、非批准域名或内网明文例外。
 - 若未来恢复渠道发布，必须先修订路线图，并依据 `reference/sources.md` 重新建立签名、隐私、商店、灰度和回滚门禁。
+- 本地交付使用`packageLocalDelivery`生成GPL-3.0-or-later组合包；不得把裸APK作为已批准交付物。

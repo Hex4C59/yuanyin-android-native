@@ -16,5 +16,6 @@
 - 安全凭据不明文落盘，长期服务端Secret不进入客户端。
 - 语音算法以黄金样本等价，旧未验证二进制不进入APK。
 - 纵向切片、风险分层、节点级验证与本地提交。
+- ADR-089：含Praat衍生核心的Android组合程序按GPL-3.0-or-later交付；APK必须与同提交完整源码及许可材料共同打包。
 
 替代链及待决策见[decisions/applicability.md](decisions/applicability.md)。形成新的长期取舍时追加稳定ADR编号并同时登记适用范围；不得覆盖历史原文。

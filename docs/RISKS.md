@@ -17,7 +17,7 @@
 | R-012 | Codex会话间上下文丢失 | 重复决策、偏离计划 | AGENTS入口、PROGRESS、ADR和证据路径 | VERIFIED |
 | R-013 | 旧客户端基线包含真实账号资料 | 证据泄露真实用户数据 | 用户授权采集，文件仅存 `evidence/private/` 且Git忽略 | VERIFIED |
 | R-014 | 客户端直接使用内网HTTP | 会话和数据可能被监听，且外网设备不可达 | P1.9统一切换到批准公网HTTPS域名，移除明文例外并保持系统证书校验；Cookie仅回送同源`/lansys`且标记Secure。完整质量门禁及华为Android 12会话恢复、动态媒体和视频仪器验收通过 | VERIFIED |
-| R-015 | 迁入的Praat衍生源码含GPL-2.0-or-later声明，完整来源与分发义务尚未审计 | 本地APK分发可能产生源码提供、许可声明或兼容性义务 | 保留原版权头和来源路径；P8任何APK交付前完成第三方许可清单、GPL合规方案和冲突审查 | IN_PROGRESS |
+| <a id="r-015"></a>R-015 | 迁入的Praat衍生源码含GPL-2.0-or-later声明，完整来源与分发义务尚未审计 | 本地APK分发可能产生源码提供、许可声明或兼容性义务 | ADR-089按JNI直接链接形成的组合程序选择GPL-3.0-or-later交付，并锁定Praat 5.0.20、LIBSVM 3.00、30个Native文件和184个Release运行时组件。三变体APK内置完整许可材料；`qualityGate`拒绝来源、依赖、链接或APK声明漂移；唯一批准入口`packageLocalDelivery`只从干净Git提交生成APK、同提交完整源码、NOTICE和SHA-256清单的单一交付包。完整门禁、故障注入、归档复核及华为Android 12干净APK安装启动通过。证据：`evidence/r015/license-distribution-verification.json`。本项关闭不代表P8其他发布门禁完成 | VERIFIED |
 | R-016 | 记住密码增加设备本地凭据暴露面 | 设备或应用进程被攻破时账号可能被接管 | 默认关闭；只在成功登录后写入独立Keystore AES-GCM密文，应用备份关闭；取消、损坏、密钥失效和写入失败均清除；普通偏好无手机号或密码明文 | VERIFIED |
 | R-018 | 旧康复流程把MP3内容命名为`.wav`，并接受任意HTTP AI输出地址 | 录音容器与服务端解析不一致，或加载不可信媒体 | P7.5a冻结真实16 kHz单声道RIFF WAV、`file+vowel+outputFormat`、180秒和固定路径结果；P7.5b/c已实现并测试WAV字节、专用无重试客户端、批准同域HTTPS轨迹白名单、手工重试及成功/取消/离页/过期清理。六参考MP4在华为真机加载，固定非用户元音在华为/Galaxy均完成真实麦克风、单次AI与轨迹回显，录音中/上传中离页清理通过；原生180秒真实超时与ADR-056外部音频门禁未关闭前继续跟踪 | IN_PROGRESS |
 | R-019 | 当前Widget `AU` 图标与用户指定的历史 `SpeakNow/S` 图标不同 | 新旧客户端桌面图标不一致，或从截图/不明来源得到失真资产 | 已从平板旧正式APK（SHA-256 `4860AEF2...D1209`）的四个`uz_icon.png`提取原始字节，记录尺寸/哈希并由`verifyLauncherIcons`锁定；平板新旧并存、Pixel圆形遮罩和启动页交叉验证，不使用截图资产 | VERIFIED |

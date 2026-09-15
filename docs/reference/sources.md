@@ -86,6 +86,18 @@
 - 结论：剥离native库可减小体积，但缺少调试符号会让Play Console无法还原函数名和调用栈；应生成并上传符号文件。
 - 落实：P6/P8为JNI库配置本地符号归档和版本对应关系；当前不上传商店平台。
 
+## GPL与Native来源
+
+核验日期：2026-09-15。
+
+- GNU GPL v2正文：https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html
+- GNU GPL FAQ（插件、动态链接和组合程序）：https://www.gnu.org/licenses/gpl-faq.en.html
+- Praat官方源码入口：https://praat.org/download_sources.html
+- Praat 5.0.20源码标签：https://github.com/praat/praat/tree/v5.0.20 ，精确提交为`703047929069289afd2d60277e65222231881bb5`。
+- LIBSVM官方FAQ与许可入口：https://www.csie.ntu.edu.tw/~cjlin/libsvm/faq.html ，3.00标签精确提交为`90c47ca2061a5bde753990ddfbf1ae312e22d90e`。
+- 结论：仓库中的Praat衍生源文件声明GPL-2.0-or-later，JNI库直接链接包含这些文件的Native核心；因此ADR-089按组合程序处理，并选择GPL-3.0-or-later交付。该结论用于工程交付控制，不代替针对具体分发主体和司法辖区的法律意见。
+- 落实：来源、许可证正文及运行时依赖由`licenses/`锁定；三变体APK声明和完整对应源码交付由`qualityGate`与`packageLocalDelivery`强制执行。
+
 ## 发布前继续复核
 
 - Data Safety、隐私政策、通知权限和目标API最新变化。

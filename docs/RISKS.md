@@ -11,7 +11,7 @@
 | R-007 | 公网域名入口不可用或未指向当前后端 | 客户端无法从公网访问 | 2026-07-15确认域名解析、TLS、`/lansys`反向代理、本机Nginx访问日志和Java健康检查完整打通；客户端只使用该批准入口 | VERIFIED |
 | R-008 | 平板只做等比放大 | 继续出现布局与可用性问题 | 课程/资讯、训练目录、个人中心和底部五入口沿用P3真机验收；训练题目按Choice/Guided内容关系切换单列、网格或双媒体，评估执行/认知题及康复按可用宽度切换纵向与关联双栏。2026-09-15修复Compact训练选项误排双列和Medium评估视觉区限宽失效重叠，并在华为Android 12平板以388/720/960dp四组几何测试、2项既有交互回归、`debugGate`及`qualityGate`关闭风险。证据：`evidence/r008/adaptive-layout-verification.json` | VERIFIED |
 | R-017 | 历史用户资料字段可为空或含旧外部头像 | 原生将可补全资料误报为无效响应，或为兼容而放宽媒体安全 | P3.7区分不可协商的`result`/会话用户ID与可选资料字段；空字段映射未设置，外部头像只降级默认图，不请求、不存储或回显。Repository边界测试与真实Java后端可逆历史形态夹具共同验证只读加载、补全及全新登录回读 | VERIFIED |
-| R-009 | 录音格式由扩展名推断 | 算法输入错误或评分漂移 | P5显式固定格式且P6.5拒绝损坏、8 kHz、立体声和过短WAV；华为Android 12平板和Galaxy S23 Android 16已验证真实PCM字节链路与锁屏清理。P7.3c以逐缓冲区PCM电平关闭气息训练当前设备切片，P7.3d又以受控Raw PCM封装RIFF WAV、双设备真实麦克风和Native `detectDuration`关闭音长训练当前设备切片，两者成功/失败/离页均清理私有音频。按ADR-056延期的主观听感、耳机路由、真实来电及Android 12手机仍是P5/P7/P8硬门禁，不得由可控音源或后续实现状态覆盖 | IN_PROGRESS |
+| <a id="r-009"></a>R-009 | 录音格式由扩展名推断 | 算法输入错误或评分漂移 | 生产音频链路以`AudioContainer`和固定`PcmAudioFormat`传递格式，不从路径读取类型；受管文件与上传文件名的扩展名只由已声明容器/上传格式单向生成。Raw PCM转WAV显式写入RIFF头，Voice Analyzer和PLP在JNI/算法前解析并校验实际字节。新增反向后缀契约证明`.pcm`名的合法WAV按内容接受、`.wav`名的裸PCM按内容拒绝，Raw/WAV路径后缀颠倒也不改变转换结果；P6.5的21样本及损坏、8 kHz、立体声、过短矩阵在华为Android 12平板复验9项0失败，完整`qualityGate`通过。证据：`evidence/r009/audio-format-verification.json`。ADR-056延期的听感、耳机路由、真实来电及Android 12手机仍按`tasks/current.md`阻止P5、依赖录放的P7和P8，但不再与格式推断风险混为同一关闭条件 | VERIFIED |
 | R-010 | 旧短信、微信、支付和推送SDK过旧或收集数据不透明 | 引入不必要权限和供应链风险 | 继续排除全部旧SDK；P2.4注册只调用现有Java后端固定开发码接口，不声明短信权限、不含供应商凭据，并明确拒绝服务端禁用状态 | VERIFIED |
 | R-011 | 全量重写周期过长 | 无法持续交付 | 纵向切片、每阶段可演示、严格退出门禁 | IN_PROGRESS |
 | R-012 | Codex会话间上下文丢失 | 重复决策、偏离计划 | AGENTS入口、PROGRESS、ADR和证据路径 | VERIFIED |

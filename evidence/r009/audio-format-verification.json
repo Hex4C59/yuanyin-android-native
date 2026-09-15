@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "riskId": "R-009",
+  "status": "VERIFIED",
+  "verifiedAt": "2026-09-15",
+  "scope": {
+    "included": [
+      "explicit capture PCM format and container metadata",
+      "managed Raw PCM to canonical RIFF WAV conversion",
+      "WAV byte validation before Voice Analyzer JNI",
+      "WAV byte validation before PLP extraction",
+      "extension-independent regression contracts"
+    ],
+    "excluded": [
+      "subjective microphone or speaker quality",
+      "wired, USB-C, and Bluetooth routing",
+      "real incoming-call interruption and recovery",
+      "Android 12 phone hardware repetition"
+    ]
+  },
+  "controls": [
+    "AudioFile carries an explicit AudioContainer instead of deriving it from absolutePath.",
+    "Speech capture is fixed to 16000 Hz mono signed 16-bit little-endian Raw PCM.",
+    "PcmWavUploadPreparer accepts only the declared speech Raw PCM contract and writes a canonical RIFF WAV header.",
+    "DefaultVoiceAnalyzer validates RIFF structure and PCM fields before any JNI call.",
+    "DefaultPlpExtractor parses RIFF chunks and rejects unsupported PCM fields before feature extraction.",
+    "Production extension use is output-only naming from an already declared container or upload format; no path is read to infer audio type."
+  ],
+  "regressionContracts": [
+    {
+      "test": "AudioFormatBoundaryTest",
+      "assertions": [
+        "A valid canonical WAV named with a .pcm suffix is accepted by byte validation.",
+        "Raw PCM bytes named with a .wav suffix are rejected as InvalidWav.",
+        "AudioFile analysis eligibility follows AudioContainer and ignores the suffix."
+      ]
+    },
+    {
+      "test": "PcmWavUploadPreparerTest",
+      "assertion": "A declared Raw PCM source named .wav is converted to a declared WAV output named .pcm with a canonical header and unchanged samples."
+    }
+  ],
+  "verification": {
+    "debugUnitTests": {
+      "result": "PASS",
+      "tests": 244,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "qualityGate": {
+      "result": "PASS",
+      "tasks": 176,
+      "checks": [
+        "Debug, Staging, and Release SDK and ABI contracts",
+        "16 KB ELF and APK alignment",
+        "client secret boundary",
+        "launcher source and APK integrity",
+        "native library whitelist and dependencies"
+      ]
+    },
+    "instrumentation": {
+      "result": "PASS",
+      "tests": 9,
+      "failures": 0,
+      "classes": [
+        "AndroidAudioFileStoreInstrumentedTest",
+        "NativeVoiceAnalyzerInstrumentedTest",
+        "PlpExtractorInstrumentedTest",
+        "AudioGoldenMatrixInstrumentedTest"
+      ],
+      "matrix": "21 deterministic audio cases plus missing, corrupt, 8 kHz, stereo, and too-short inputs"
+    },
+    "device": {
+      "serial": "3KQYD25913200387",
+      "manufacturer": "HUAWEI",
+      "model": "MRO-W00",
+      "android": "12",
+      "api": 31,
+      "abi": "arm64-v8a"
+    },
+    "debugApkSha256": "093b65aca2301b502b65ad2acbf4ed9dd1b63e05433e95cbb0b4ecb6cc06b4c7",
+    "finalDeviceState": {
+      "testPackageRemoved": true,
+      "debugPackageInstalled": true,
+      "debugPackageStarted": true
+    }
+  },
+  "existingDeviceEvidence": [
+    "evidence/p5/p5.4b2a-device.json",
+    "evidence/p7/p7.3d-duration-contract.json",
+    "evidence/p7/p7.3d-real-duration-phone.png",
+    "evidence/p7/p7.3d-real-duration-tablet.png"
+  ],
+  "separateOpenGates": "P5.4b2a2 and P5.4b2b remain BLOCKED in docs/tasks/current.md and continue to block P5, recording-dependent P7 completion, and P8 delivery. Closing R-009 does not waive them.",
+  "privacy": "No account, token, recording, production secret, or private evidence is included."
+}

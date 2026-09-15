@@ -10,11 +10,23 @@ import java.io.ByteArrayOutputStream
 
 class PcmWavUploadPreparerTest {
     @Test
-    fun `writes a canonical riff header followed by unchanged pcm`() =
+    fun `writes canonical riff from declared pcm without using path extensions`() =
         runTest {
             val pcm = byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8)
-            val source = audioFile("source", AudioFilePurpose.Recording, AudioContainer.RawPcm)
-            val output = audioFile("output", AudioFilePurpose.AlgorithmIntermediate, AudioContainer.Wav)
+            val source =
+                audioFile(
+                    "source",
+                    AudioFilePurpose.Recording,
+                    AudioContainer.RawPcm,
+                    absolutePath = "/audio/source.wav",
+                )
+            val output =
+                audioFile(
+                    "output",
+                    AudioFilePurpose.AlgorithmIntermediate,
+                    AudioContainer.Wav,
+                    absolutePath = "/audio/output.pcm",
+                )
             val store = FakeRehabAudioFileStore(source, pcm.size.toLong(), output)
             val written = ByteArrayOutputStream()
             val preparer =
@@ -83,7 +95,8 @@ class PcmWavUploadPreparerTest {
         id: String,
         purpose: AudioFilePurpose,
         container: AudioContainer,
-    ) = AudioFile(id, "/audio/$id", purpose, container)
+        absolutePath: String = "/audio/$id",
+    ) = AudioFile(id, absolutePath, purpose, container)
 }
 
 private class FakeRehabAudioFileStore(

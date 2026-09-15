@@ -22,6 +22,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.yuanyin.children.MainActivity
+import com.yuanyin.children.core.media.Media3VideoPlayerFactory
 import com.yuanyin.children.core.stage.StageTemplate
 import com.yuanyin.children.training.model.TrainingChoiceFeedback
 import com.yuanyin.children.training.model.TrainingChoiceOption
@@ -31,7 +32,7 @@ import com.yuanyin.children.training.model.TrainingQuestion
 import com.yuanyin.children.training.model.TrainingQuestionContent
 import com.yuanyin.children.training.model.TrainingStage
 import com.yuanyin.children.training.model.TrainingStageCatalog
-import com.yuanyin.children.ui.LocalAuthenticatedMediaHttpClient
+import com.yuanyin.children.ui.LocalMediaVideoPlayerFactory
 import com.yuanyin.children.ui.theme.YuanyinTheme
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
@@ -46,6 +47,10 @@ import java.io.FileOutputStream
 class TrainingScreensInstrumentedTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
+
+    private val mediaVideoPlayerFactory by lazy {
+        Media3VideoPlayerFactory(composeRule.activity, OkHttpClient())
+    }
 
     @Test
     fun opensStagesAndReturnsToOwnedCoursesOnCompactLayout() {
@@ -333,7 +338,7 @@ class TrainingScreensInstrumentedTest {
         var completionClicks = 0
         val practiceState = mutableStateOf(TrainingPracticeUiState())
         composeRule.activity.setContent {
-            CompositionLocalProvider(LocalAuthenticatedMediaHttpClient provides OkHttpClient()) {
+            CompositionLocalProvider(LocalMediaVideoPlayerFactory provides mediaVideoPlayerFactory) {
                 YuanyinTheme {
                     TrainingCatalogScreen(
                         courseState = TrainingCourseUiState(hasLoaded = true, courses = listOf(course)),
@@ -445,7 +450,7 @@ class TrainingScreensInstrumentedTest {
         var stopClicks = 0
         var completionClicks = 0
         composeRule.activity.setContent {
-            CompositionLocalProvider(LocalAuthenticatedMediaHttpClient provides OkHttpClient()) {
+            CompositionLocalProvider(LocalMediaVideoPlayerFactory provides mediaVideoPlayerFactory) {
                 YuanyinTheme {
                     TrainingCatalogScreen(
                         courseState = TrainingCourseUiState(hasLoaded = true, courses = listOf(course)),
@@ -590,7 +595,7 @@ class TrainingScreensInstrumentedTest {
         var stopClicks = 0
         var completionClicks = 0
         composeRule.activity.setContent {
-            CompositionLocalProvider(LocalAuthenticatedMediaHttpClient provides OkHttpClient()) {
+            CompositionLocalProvider(LocalMediaVideoPlayerFactory provides mediaVideoPlayerFactory) {
                 YuanyinTheme {
                     TrainingCatalogScreen(
                         courseState = TrainingCourseUiState(hasLoaded = true, courses = listOf(course)),
@@ -706,7 +711,7 @@ class TrainingScreensInstrumentedTest {
         var stopClicks = 0
         var nextClicks = 0
         composeRule.activity.setContent {
-            CompositionLocalProvider(LocalAuthenticatedMediaHttpClient provides OkHttpClient()) {
+            CompositionLocalProvider(LocalMediaVideoPlayerFactory provides mediaVideoPlayerFactory) {
                 YuanyinTheme {
                     TrainingCatalogScreen(
                         courseState = TrainingCourseUiState(hasLoaded = true, courses = listOf(course)),
@@ -820,7 +825,7 @@ class TrainingScreensInstrumentedTest {
         var playbackClicks = 0
         var completionClicks = 0
         composeRule.activity.setContent {
-            CompositionLocalProvider(LocalAuthenticatedMediaHttpClient provides OkHttpClient()) {
+            CompositionLocalProvider(LocalMediaVideoPlayerFactory provides mediaVideoPlayerFactory) {
                 YuanyinTheme {
                     TrainingCatalogScreen(
                         courseState = TrainingCourseUiState(hasLoaded = true, courses = listOf(course)),
@@ -942,7 +947,7 @@ class TrainingScreensInstrumentedTest {
         var nextClicks = 0
         var completionClicks = 0
         composeRule.activity.setContent {
-            CompositionLocalProvider(LocalAuthenticatedMediaHttpClient provides OkHttpClient()) {
+            CompositionLocalProvider(LocalMediaVideoPlayerFactory provides mediaVideoPlayerFactory) {
                 YuanyinTheme {
                     TrainingCatalogScreen(
                         courseState = TrainingCourseUiState(hasLoaded = true, courses = listOf(course)),
@@ -1070,7 +1075,7 @@ class TrainingScreensInstrumentedTest {
         var playbackClicks = 0
         var nextClicks = 0
         composeRule.activity.setContent {
-            CompositionLocalProvider(LocalAuthenticatedMediaHttpClient provides OkHttpClient()) {
+            CompositionLocalProvider(LocalMediaVideoPlayerFactory provides mediaVideoPlayerFactory) {
                 YuanyinTheme {
                     TrainingCatalogScreen(
                         courseState = TrainingCourseUiState(hasLoaded = true, courses = listOf(course)),
@@ -1184,7 +1189,7 @@ class TrainingScreensInstrumentedTest {
         var playbackClicks = 0
         var nextClicks = 0
         composeRule.activity.setContent {
-            CompositionLocalProvider(LocalAuthenticatedMediaHttpClient provides OkHttpClient()) {
+            CompositionLocalProvider(LocalMediaVideoPlayerFactory provides mediaVideoPlayerFactory) {
                 YuanyinTheme {
                     TrainingCatalogScreen(
                         courseState = TrainingCourseUiState(hasLoaded = true, courses = listOf(course)),
@@ -1296,7 +1301,7 @@ class TrainingScreensInstrumentedTest {
         var playbackClicks = 0
         var nextClicks = 0
         composeRule.activity.setContent {
-            CompositionLocalProvider(LocalAuthenticatedMediaHttpClient provides OkHttpClient()) {
+            CompositionLocalProvider(LocalMediaVideoPlayerFactory provides mediaVideoPlayerFactory) {
                 YuanyinTheme {
                     TrainingCatalogScreen(
                         courseState = TrainingCourseUiState(hasLoaded = true, courses = listOf(course)),

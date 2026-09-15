@@ -43,8 +43,8 @@ class MainActivity : ComponentActivity() {
             YuanyinApp(
                 loginViewModel = loginViewModel,
                 sessionViewModel = authenticatedSessionViewModel,
-                authenticatedMediaHttpClient =
-                    (application as YuanyinApplication).appContainer.authenticatedHttpClient,
+                mediaVideoPlayerFactory =
+                    (application as YuanyinApplication).appContainer.mediaVideoPlayerFactory,
                 onLogout = ::requestLogout,
             )
         }

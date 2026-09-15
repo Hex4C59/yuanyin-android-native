@@ -26,7 +26,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -44,43 +43,18 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.okhttp.OkHttpDataSource
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import com.yuanyin.children.R
+import com.yuanyin.children.core.media.MediaVideoPlayerFactory
+import com.yuanyin.children.core.media.MediaVideoRequest
 import com.yuanyin.children.core.network.approvedInternalMediaUrlOrNull
 import kotlinx.coroutines.delay
-import okhttp3.OkHttpClient
 import android.graphics.Color as AndroidColor
 
-val LocalAuthenticatedMediaHttpClient = compositionLocalOf<OkHttpClient?> { null }
-
-private const val PUBLIC_MEDIA_HOST = "emotionannotation.siat.ac.cn"
-private const val REHAB_REFERENCE_PATH_PREFIX =
-    "/lansys/local-media/ai/reference_video_by_vowel/current_reference/"
-
-private fun OkHttpClient.withRehabReferenceRangeWorkaround(): OkHttpClient =
-    newBuilder()
-        .addNetworkInterceptor { chain ->
-            val request = chain.request()
-            val stripsBrokenPublicRange =
-                request.header("Range") != null &&
-                    request.url.host == PUBLIC_MEDIA_HOST &&
-                    request.url.encodedPath.startsWith(REHAB_REFERENCE_PATH_PREFIX)
-            // 公网代理会给 Range 响应转发完整文件；改用 200 后由 Media3 自行跳过目标偏移。
-            chain.proceed(
-                if (stripsBrokenPublicRange) {
-                    request.newBuilder().removeHeader("Range").build()
-                } else {
-                    request
-                },
-            )
-        }.build()
+val LocalMediaVideoPlayerFactory = compositionLocalOf<MediaVideoPlayerFactory?> { null }
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
@@ -97,32 +71,23 @@ fun InternalMediaVideo(
     onPlaybackError: () -> Unit = {},
 ) {
     require(maxPlaybackDurationMillis == null || maxPlaybackDurationMillis > 0)
-    val okHttpClient = requireNotNull(LocalAuthenticatedMediaHttpClient.current)
+    val playerFactory = requireNotNull(LocalMediaVideoPlayerFactory.current)
     val approvedUrl = requireNotNull(videoUrl.approvedInternalMediaUrlOrNull()?.takeIf(String::isNotBlank))
-    val context = LocalContext.current.applicationContext
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentOnPlaybackCompleted by rememberUpdatedState(onPlaybackCompleted)
     val currentOnPlaybackError by rememberUpdatedState(onPlaybackError)
     var videoState by remember(approvedUrl) { mutableStateOf(InternalVideoState.Loading) }
     var isFullscreen by remember(approvedUrl) { mutableStateOf(false) }
-    val mediaHttpClient = remember(okHttpClient) { okHttpClient.withRehabReferenceRangeWorkaround() }
     val videoPlayer =
-        remember(context, approvedUrl, mediaHttpClient, muted, repeat, autoPlay) {
-            ExoPlayer
-                .Builder(context)
-                .build()
-                .apply {
-                    repeatMode =
-                        if (repeat) {
-                            androidx.media3.common.Player.REPEAT_MODE_ONE
-                        } else {
-                            androidx.media3.common.Player.REPEAT_MODE_OFF
-                        }
-                    volume = if (muted) 0f else 1f
-                    setMediaSource(
-                        DefaultMediaSourceFactory(OkHttpDataSource.Factory(mediaHttpClient))
-                            .createMediaSource(MediaItem.fromUri(approvedUrl)),
-                    )
+        remember(playerFactory, approvedUrl, muted, repeat, autoPlay) {
+            playerFactory
+                .create(
+                    MediaVideoRequest(
+                        url = approvedUrl,
+                        muted = muted,
+                        repeat = repeat,
+                    ),
+                ).apply {
                     addListener(
                         object : Player.Listener {
                             override fun onRenderedFirstFrame() {
@@ -232,7 +197,7 @@ fun InternalMediaVideo(
 @androidx.annotation.OptIn(UnstableApi::class)
 @SuppressLint("InflateParams")
 private fun InternalMediaPlayerView(
-    videoPlayer: ExoPlayer,
+    videoPlayer: Player,
     mediaDescription: String,
     videoState: InternalVideoState,
     showControls: Boolean,

@@ -28,6 +28,8 @@ import com.yuanyin.children.core.audio.analysis.DefaultVoiceAnalyzer
 import com.yuanyin.children.core.audio.analysis.JniVoiceAnalysisBindings
 import com.yuanyin.children.core.audio.analysis.PlpExtractor
 import com.yuanyin.children.core.audio.analysis.VoiceAnalyzer
+import com.yuanyin.children.core.media.Media3VideoPlayerFactory
+import com.yuanyin.children.core.media.MediaVideoPlayerFactory
 import com.yuanyin.children.core.network.AndroidNetworkLogSink
 import com.yuanyin.children.core.network.AndroidWifiConnectionChecker
 import com.yuanyin.children.core.network.BackendHealthApi
@@ -117,6 +119,8 @@ class AppContainer(
                 ),
         )
     val authenticatedHttpClient get() = networkModule.okHttpClient
+    val mediaVideoPlayerFactory: MediaVideoPlayerFactory =
+        Media3VideoPlayerFactory(context, networkModule.okHttpClient)
 
     val audioPlayback: AudioPlayback =
         DefaultAudioPlayback(

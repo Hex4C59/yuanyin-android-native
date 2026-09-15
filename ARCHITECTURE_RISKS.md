@@ -59,11 +59,12 @@
 
 - 优先级：中高。
 - 当前状态：[查看权威状态与关闭条件](docs/RISKS.md#r-027)。
-- 事实证据：`InternalMediaVideo`通过CompositionLocal取得具体`OkHttpClient`，在Composable附近添加Range兼容拦截器并直接创建ExoPlayer和媒体数据源。
+- 整改前证据：`InternalMediaVideo`曾通过CompositionLocal取得具体`OkHttpClient`，在Composable附近添加Range兼容拦截器并直接创建ExoPlayer和媒体数据源。
 - 影响：UI与OkHttp、Media3及后端代理兼容逻辑耦合，难以替换、隔离测试，也违反项目定义的UI依赖边界。
-- 主要位置：`ui/YuanyinApp.kt:159`、`ui/InternalMediaVideo.kt:61`、`ui/InternalMediaVideo.kt:67`、`ui/InternalMediaVideo.kt:100`。
-- 整改方向：把认证媒体数据源、Range兼容和播放器构造下沉到媒体基础设施，通过窄接口或工厂注入；UI只管理可见状态、播放器生命周期和用户交互。
-- 验收：UI包不直接依赖OkHttp；Range兼容有独立测试；视频首帧、错误、完成、离页释放、旋转和后台行为回归通过。
+- 当前边界：认证媒体客户端、路径级Range兼容、Media3数据源和ExoPlayer构造已下沉到`core.media`；组合根注入`MediaVideoPlayerFactory`，UI只注册展示回调并管理播放器生命周期。
+- 主要位置：`core/media/MediaVideoPlayerFactory.kt`、`core/media/RehabReferenceRangeInterceptor.kt`、`ui/InternalMediaVideo.kt`、`core/AppContainer.kt`。
+- 已验证：UI包不再依赖OkHttp；Range兼容有独立策略与MockWebServer测试；六文件完成、seek/重播、全屏和控制栏在Galaxy S23通过。证据见[`evidence/r021/range-compatibility-verification.json`](evidence/r021/range-compatibility-verification.json)。
+- 剩余验收：补齐视频错误、离页释放、旋转和后台行为回归后，才能将R-027标记为`VERIFIED`。
 
 ## R-028 共享用户模式由认证功能包拥有
 

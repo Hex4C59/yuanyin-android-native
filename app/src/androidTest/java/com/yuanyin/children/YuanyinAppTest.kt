@@ -49,6 +49,7 @@ import com.yuanyin.children.auth.model.UserMode
 import com.yuanyin.children.auth.ui.LoginMessage
 import com.yuanyin.children.auth.ui.LoginScreen
 import com.yuanyin.children.auth.ui.LoginUiState
+import com.yuanyin.children.core.media.Media3VideoPlayerFactory
 import com.yuanyin.children.core.stage.StageTemplate
 import com.yuanyin.children.course.model.CourseDetail
 import com.yuanyin.children.course.model.CourseSummary
@@ -113,7 +114,7 @@ import com.yuanyin.children.training.model.TrainingStageCatalog
 import com.yuanyin.children.training.ui.TrainingCourseUiState
 import com.yuanyin.children.training.ui.TrainingQuestionUiState
 import com.yuanyin.children.training.ui.TrainingStageUiState
-import com.yuanyin.children.ui.LocalAuthenticatedMediaHttpClient
+import com.yuanyin.children.ui.LocalMediaVideoPlayerFactory
 import com.yuanyin.children.ui.YuanyinLayout
 import com.yuanyin.children.ui.YuanyinMainShell
 import com.yuanyin.children.ui.theme.YuanyinTheme
@@ -132,6 +133,10 @@ import kotlin.math.abs
 class YuanyinAppTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
+
+    private val mediaVideoPlayerFactory by lazy {
+        Media3VideoPlayerFactory(composeRule.activity, OkHttpClient())
+    }
 
     @Test
     fun switchesAcrossAllFiveTopLevelDestinations() {
@@ -300,7 +305,7 @@ class YuanyinAppTest {
         var sampleClicks = 0
         composeRule.activity.setContent {
             androidx.compose.runtime.CompositionLocalProvider(
-                LocalAuthenticatedMediaHttpClient provides OkHttpClient(),
+                LocalMediaVideoPlayerFactory provides mediaVideoPlayerFactory,
             ) {
                 YuanyinTheme {
                     YuanyinMainShell(
@@ -404,7 +409,7 @@ class YuanyinAppTest {
     fun rehabDestinationWaitsForExplicitDemoPlaybackAndKeepsRecordingLockedUntilCompletion() {
         composeRule.activity.setContent {
             androidx.compose.runtime.CompositionLocalProvider(
-                LocalAuthenticatedMediaHttpClient provides OkHttpClient(),
+                LocalMediaVideoPlayerFactory provides mediaVideoPlayerFactory,
             ) {
                 YuanyinTheme {
                     YuanyinMainShell(rehabUiState = RehabUiState())
@@ -444,7 +449,7 @@ class YuanyinAppTest {
             )
         composeRule.activity.setContent {
             androidx.compose.runtime.CompositionLocalProvider(
-                LocalAuthenticatedMediaHttpClient provides OkHttpClient(),
+                LocalMediaVideoPlayerFactory provides mediaVideoPlayerFactory,
             ) {
                 YuanyinTheme {
                     YuanyinMainShell(rehabUiState = completedA)

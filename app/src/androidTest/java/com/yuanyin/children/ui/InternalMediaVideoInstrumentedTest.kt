@@ -19,14 +19,16 @@ import androidx.media3.common.Player
 import androidx.media3.ui.PlayerView
 import androidx.test.espresso.Espresso.pressBack
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.yuanyin.children.MainActivity
 import com.yuanyin.children.R
+import com.yuanyin.children.YuanyinApplication
 import com.yuanyin.children.rehab.model.RehabVowel
 import com.yuanyin.children.ui.theme.YuanyinTheme
-import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -39,13 +41,17 @@ class InternalMediaVideoInstrumentedTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
 
+    private val mediaVideoPlayerFactory
+        get() = (composeRule.activity.application as YuanyinApplication).appContainer.mediaVideoPlayerFactory
+
     @Test
     fun allPublicRehabReferenceVideosReachEndedWithAudio() {
+        signInWithPrivateSyntheticAccount()
         RehabVowel.entries.forEach { vowel ->
             val endedCount = AtomicInteger()
             val playbackError = AtomicReference<PlaybackException?>()
             composeRule.activity.setContent {
-                CompositionLocalProvider(LocalAuthenticatedMediaHttpClient provides OkHttpClient()) {
+                CompositionLocalProvider(LocalMediaVideoPlayerFactory provides mediaVideoPlayerFactory) {
                     YuanyinTheme {
                         Box(Modifier.fillMaxSize().padding(64.dp)) {
                             InternalMediaVideo(
@@ -101,11 +107,12 @@ class InternalMediaVideoInstrumentedTest {
 
     @Test
     fun publicRehabReferenceVideoCompletesAfterSeekAndReplayWithAudio() {
+        signInWithPrivateSyntheticAccount()
         val endedCount = AtomicInteger()
         val lastSeekPositionMillis = AtomicLong(-1L)
         val playbackError = AtomicReference<PlaybackException?>()
         composeRule.activity.setContent {
-            CompositionLocalProvider(LocalAuthenticatedMediaHttpClient provides OkHttpClient()) {
+            CompositionLocalProvider(LocalMediaVideoPlayerFactory provides mediaVideoPlayerFactory) {
                 YuanyinTheme {
                     Box(Modifier.fillMaxSize().padding(64.dp)) {
                         InternalMediaVideo(
@@ -192,7 +199,7 @@ class InternalMediaVideoInstrumentedTest {
     @Test
     fun sharedVideoEntersAndExitsFullscreenWithoutLeavingTheScreen() {
         composeRule.activity.setContent {
-            CompositionLocalProvider(LocalAuthenticatedMediaHttpClient provides OkHttpClient()) {
+            CompositionLocalProvider(LocalMediaVideoPlayerFactory provides mediaVideoPlayerFactory) {
                 YuanyinTheme {
                     Box(Modifier.fillMaxSize().padding(64.dp)) {
                         InternalMediaVideo(
@@ -233,7 +240,7 @@ class InternalMediaVideoInstrumentedTest {
     @Test
     fun singleVideoKeepsOnlyCenteredPlaybackAndSettingsInsideBottomControlBar() {
         composeRule.activity.setContent {
-            CompositionLocalProvider(LocalAuthenticatedMediaHttpClient provides OkHttpClient()) {
+            CompositionLocalProvider(LocalMediaVideoPlayerFactory provides mediaVideoPlayerFactory) {
                 YuanyinTheme {
                     Box(Modifier.fillMaxSize().padding(64.dp)) {
                         InternalMediaVideo(
@@ -298,5 +305,29 @@ class InternalMediaVideoInstrumentedTest {
             "Single-video playback must not show a next-item action",
             composeRule.activity.findViewById<View>(androidx.media3.ui.R.id.exo_next),
         )
+    }
+
+    private fun signInWithPrivateSyntheticAccount() {
+        val arguments = InstrumentationRegistry.getArguments()
+        val phone = arguments.getString("privatePhone").orEmpty()
+        val password = arguments.getString("privatePassword").orEmpty()
+        assumeTrue("Private synthetic credentials were not supplied", phone.isNotBlank() && password.isNotBlank())
+
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            !composeRule.activity.loginViewModel.uiState.value.isRestoringSession
+        }
+        if (composeRule.activity.loginViewModel.uiState.value.isAuthenticated) return
+        composeRule.runOnUiThread {
+            composeRule.activity.loginViewModel.updatePhoneNumber(phone)
+            composeRule.activity.loginViewModel.updatePassword(password)
+            composeRule.activity.loginViewModel.signIn()
+        }
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.activity.loginViewModel.uiState.value.let {
+                it.isAuthenticated || (!it.isSubmitting && it.message != null)
+            }
+        }
+        val state = composeRule.activity.loginViewModel.uiState.value
+        assertTrue("Synthetic sign-in failed: ${state.message}", state.isAuthenticated)
     }
 }

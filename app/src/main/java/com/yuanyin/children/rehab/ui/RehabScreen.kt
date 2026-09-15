@@ -47,7 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.yuanyin.children.rehab.model.RehabVowel
 import com.yuanyin.children.ui.InternalMediaVideo
-import com.yuanyin.children.ui.LocalAuthenticatedMediaHttpClient
+import com.yuanyin.children.ui.LocalMediaVideoPlayerFactory
 
 @Composable
 fun RehabScreen(
@@ -264,7 +264,7 @@ private fun RehabDemoPanel(
     modifier: Modifier = Modifier,
 ) {
     RehabMediaPanel(title = "标准示范", modifier = modifier) {
-        if (LocalAuthenticatedMediaHttpClient.current != null) {
+        if (LocalMediaVideoPlayerFactory.current != null) {
             InternalMediaVideo(
                 videoUrl = uiState.currentVowel.referenceVideoUrl,
                 mediaDescription = "${uiState.currentVowel.displayLabel}元音标准示范",
@@ -301,7 +301,7 @@ private fun RehabResultPanel(
 ) {
     RehabMediaPanel(title = "我的发音轨迹", modifier = modifier) {
         when {
-            resultVideoUrl != null && LocalAuthenticatedMediaHttpClient.current != null -> {
+            resultVideoUrl != null && LocalMediaVideoPlayerFactory.current != null -> {
                 InternalMediaVideo(
                     videoUrl = resultVideoUrl,
                     mediaDescription = "${uiState.currentVowel.displayLabel}元音发音轨迹",

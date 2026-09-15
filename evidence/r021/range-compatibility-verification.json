@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "riskId": "R-021",
+  "status": "IN_PROGRESS",
+  "observedAt": "2026-09-15",
+  "scope": {
+    "affectedPath": "/lansys/local-media/ai/reference_video_by_vowel/current_reference/",
+    "approvedOrigin": "https://emotionannotation.siat.ac.cn",
+    "sampleRange": "bytes=1000-2023",
+    "expectedBytes": 1024
+  },
+  "liveProxyProbe": {
+    "authentication": "A Git-ignored synthetic account established an ordinary protected test session; no account, password, user ID, cookie value, or response body is retained here.",
+    "anonymousRequestStatus": 401,
+    "http11": {
+      "status": 206,
+      "declaredContentLength": 1024,
+      "contentRange": "bytes 1000-2023/71924",
+      "normalCurlDownloadedBytes": 1024,
+      "ignoreContentLengthDownloadedBytes": 71924,
+      "ignoreContentLengthCurlExit": 28,
+      "result": "FAIL",
+      "reason": "Ignoring the declared length receives the complete 71924-byte object and then times out on the keep-alive connection, proving that the edge forwards bytes beyond the 206 framing. Two ordinary sequential requests reused one HTTP/1.1 connection successfully, but that does not satisfy response-body cropping."
+    },
+    "http2": {
+      "status": 206,
+      "declaredContentLength": 1024,
+      "curlExit": 92,
+      "curlError": "PROTOCOL_ERROR",
+      "downloadedBytes": 0,
+      "files": [
+        { "vowel": "a", "totalBytes": 71924, "result": "FAIL" },
+        { "vowel": "o", "totalBytes": 75444, "result": "FAIL" },
+        { "vowel": "e", "totalBytes": 71326, "result": "FAIL" },
+        { "vowel": "i", "totalBytes": 68716, "result": "FAIL" },
+        { "vowel": "u", "totalBytes": 102978, "result": "FAIL" },
+        { "vowel": "v", "totalBytes": 68354, "result": "FAIL" }
+      ]
+    },
+    "noRangeControl": {
+      "vowel": "a",
+      "protocol": "HTTP/2",
+      "status": 200,
+      "downloadedBytes": 71924,
+      "curlExit": 0,
+      "result": "PASS"
+    }
+  },
+  "clientMitigation": {
+    "result": "PASS",
+    "behavior": "A network interceptor removes Range only for the approved HTTPS origin, default HTTPS port, and exact rehabilitation reference directory. Other hosts, schemes, ports, paths, and requests without Range are unchanged.",
+    "architecture": "The interceptor, authenticated media client, data-source construction, and ExoPlayer construction are owned by core.media. UI receives a MediaVideoPlayerFactory and retains only presentation, callbacks, and lifecycle control.",
+    "automatedContract": "RehabReferenceRangeInterceptorTest uses production-policy assertions and MockWebServer request capture."
+  },
+  "verification": {
+    "targetedUnitTests": {
+      "result": "PASS",
+      "tests": 3
+    },
+    "quickCheckAndDebugApk": {
+      "result": "PASS",
+      "debugUnitTests": 247,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "debugApkSha256": "4912989e9b4ba20042a862139f96da7b36b7bbbae208b83247de37d1dd5a04d7"
+    },
+    "qualityGate": {
+      "result": "PASS",
+      "tasks": 179,
+      "checks": [
+        "Debug, Staging, and Release SDK and ABI contracts",
+        "16 KB ELF and APK alignment",
+        "lint and Kotlin formatting",
+        "client secret boundary",
+        "launcher source and APK integrity",
+        "runtime and native distribution license inventory",
+        "native library whitelist and dependencies"
+      ]
+    },
+    "instrumentation": {
+      "result": "PASS",
+      "tests": 4,
+      "deviceSerial": "RFCW60820KN",
+      "model": "SM-S9110",
+      "androidApi": 36,
+      "coverage": [
+        "all six protected reference videos reach STATE_ENDED with a selected audio track",
+        "a-vowel seek and replay complete three times without source, NAL, parser, or decoder errors",
+        "fullscreen entry and exit",
+        "single-video controller layout"
+      ]
+    },
+    "android12Tablet": {
+      "serial": "3KQYD25913200387",
+      "model": "MRO-W00",
+      "androidApi": 31,
+      "result": "BLOCKED",
+      "reason": "The device had no active default network during this verification. The two local UI media tests passed, but the two protected live-media tests correctly stopped at the Offline policy; the final Debug APK was restored, installed, and launched."
+    }
+  },
+  "remainingClosure": "The edge proxy administrator must forward Range upstream and crop the response body to Content-Range. R-021 stays IN_PROGRESS until HTTP/1.1 byte count and keep-alive, HTTP/2, and Media3 regressions all pass without the client interceptor; only then may the compatibility be removed.",
+  "privacy": "No account, phone number, password, token, cookie value, recording, private response body, or production secret is included."
+}

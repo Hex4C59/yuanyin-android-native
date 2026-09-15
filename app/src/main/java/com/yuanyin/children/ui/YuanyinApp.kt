@@ -48,6 +48,7 @@ import androidx.navigation.toRoute
 import com.yuanyin.children.auth.model.UserMode
 import com.yuanyin.children.auth.ui.LoginScreen
 import com.yuanyin.children.auth.ui.LoginViewModel
+import com.yuanyin.children.core.media.MediaVideoPlayerFactory
 import com.yuanyin.children.course.ui.CourseDetailScreen
 import com.yuanyin.children.course.ui.CourseDetailUiState
 import com.yuanyin.children.course.ui.CourseListScreen
@@ -100,7 +101,6 @@ import com.yuanyin.children.ui.session.AuthenticatedSessionState
 import com.yuanyin.children.ui.session.AuthenticatedSessionViewModel
 import com.yuanyin.children.ui.theme.YuanyinTheme
 import kotlinx.serialization.Serializable
-import okhttp3.OkHttpClient
 
 private val LegacyLogoutCoral = Color(0xFFF96D73)
 
@@ -161,7 +161,7 @@ private data object AboutRoute
 internal fun YuanyinApp(
     loginViewModel: LoginViewModel,
     sessionViewModel: AuthenticatedSessionViewModel,
-    authenticatedMediaHttpClient: OkHttpClient,
+    mediaVideoPlayerFactory: MediaVideoPlayerFactory,
     onLogout: () -> Unit,
 ) {
     val loginUiState by loginViewModel.uiState.collectAsState()
@@ -184,7 +184,7 @@ internal fun YuanyinApp(
         }
     }
 
-    CompositionLocalProvider(LocalAuthenticatedMediaHttpClient provides authenticatedMediaHttpClient) {
+    CompositionLocalProvider(LocalMediaVideoPlayerFactory provides mediaVideoPlayerFactory) {
         YuanyinTheme {
             when {
                 sessionState is AuthenticatedSessionState.CleanupFailed ->

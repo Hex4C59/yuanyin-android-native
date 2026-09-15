@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "riskId": "R-018",
+  "status": "BLOCKED",
+  "verifiedAt": "2026-09-15",
+  "verifiedSlice": "P7.5c native 180-second timeout and call cleanup",
+  "productionContract": {
+    "request": "One authenticated multipart request with file, vowel, and outputFormat=mp4",
+    "audio": "RIFF PCM WAV, 16000 Hz, mono, signed 16-bit little-endian",
+    "callTimeoutMillis": 180000,
+    "readTimeoutMillis": 180000,
+    "writeTimeoutMillis": 180000,
+    "automaticRetry": false,
+    "trajectoryPolicy": "Approved same-origin HTTPS path ending in profile_trajectory.mp4",
+    "cleartextPermitted": false,
+    "certificateValidationDisabled": false
+  },
+  "androidTimeoutVerification": {
+    "test": "com.yuanyin.children.rehab.data.RehabTimeoutInstrumentedTest.realAndroidCallTimesOutOnceAtTheConfigured180SecondBoundary",
+    "deviceSerial": "3KQYD25913200387",
+    "deviceModel": "MRO-W00",
+    "android": "12",
+    "api": 31,
+    "transport": "Device-local TLS with a test-only trust anchor; the server accepted one real WAV multipart request and deliberately sent no response.",
+    "elapsedSeconds": 180.118,
+    "exception": "java.io.InterruptedIOException",
+    "connections": 1,
+    "runningCallsAfterTimeout": 0,
+    "queuedCallsAfterTimeout": 0,
+    "result": "PASS"
+  },
+  "negativeControls": [
+    "A first HTTP loopback attempt was rejected before connection because production cleartext traffic remains disabled.",
+    "A system proxy initially diverted loopback traffic to 127.0.0.1:8888; the test-only client bypassed the proxy without changing production proxy behavior.",
+    "The timeout was not shortened for verification."
+  ],
+  "verificationBoundary": {
+    "qualityGate": "PASS; 179 actionable tasks, 16 executed, 1 from cache, and 162 up-to-date.",
+    "connectedDebugAndroidTest": "FAIL; 150 discovered, 119 executed, 31 skipped, and 8 failed.",
+    "connectedFailures": [
+      "showsWidgetStyleProfileAndReadOnlyEntries",
+      "profileDashboardUsesSupportingPaneAtExpandedWidth",
+      "rehabExpandedLayoutShowsSixOrderedVowelsAndSideBySideMedia",
+      "rehabDestinationWaitsForExplicitDemoPlaybackAndKeepsRecordingLockedUntilCompletion",
+      "pronunciationAndRehabMediaSwitchFromStacksToRelatedPanes",
+      "speechEvaluationReflowsAcrossCompactMediumAndExpandedWidths",
+      "allPublicRehabReferenceVideosReachEndedWithAudio",
+      "publicRehabReferenceVideoCompletesAfterSeekAndReplayWithAudio"
+    ],
+    "scope": "The failures are in existing adaptive-layout, playback-timing, and media-source tests. The new opt-in timeout test was skipped by the routine suite and does not modify production code."
+  },
+  "remainingBlocker": {
+    "decision": "ADR-056",
+    "requiredEvidence": [
+      "Galaxy S23 subjective input/output listening checks",
+      "Galaxy S23 wired, USB-C, and Bluetooth input/output routes",
+      "Galaxy S23 route changes during recording",
+      "Galaxy S23 real cellular-call interruption and recovery",
+      "The same matrix on an Android 12/API 31 phone"
+    ],
+    "currentProbe": "Only the MRO-W00 Android 12 tablet was visible through ADB; no mDNS Android target was discovered. The tablet exposes microphone, audio output, and Bluetooth features but no telephony feature and had no active SCO route.",
+    "reason": "The required phones, external audio devices, and real cellular call were not available. Simulator, tablet, or unit-test evidence cannot substitute under docs/QUALITY.md."
+  },
+  "privacy": "The test used four synthetic bytes and a public test-only TLS key pair. No account, phone number, token, recording, production secret, or private evidence is included."
+}

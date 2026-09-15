@@ -1,6 +1,6 @@
 # 当前任务契约
 
-最后更新：2026-09-14
+最后更新：2026-09-15
 
 本文件是P任务当前状态的唯一详细入口；`PROGRESS.md`只提供短指针。状态只使用`NOT_STARTED`、`IN_PROGRESS`、`BLOCKED`、`VERIFIED`。
 
@@ -42,10 +42,10 @@
 - P5.4b2b `BLOCKED`：Android 12/API31手机同类场景，当前缺设备。
 - ADR-056只允许继续实现；上述事项仍阻止P5退出、依赖真实录放的P7节点标记`VERIFIED`及P8交付。
 - P7.3g `IN_PROGRESS`：真实`recordTraining`副作用核验与精确回滚待执行。
-- P7.5c `IN_PROGRESS`：原生180秒真实超时收尾及外部音频门禁待关闭。
+- P7.5c `BLOCKED`：Android 12真机已验证单次TLS multipart在`180.118`秒由原生OkHttp调用边界超时、无自动重试且调用归零；软件收尾完成。仍须关闭P5.4b2a2/b的Galaxy S23真实耳机/路由/来电和Android 12手机同矩阵，当前只有不具备蜂窝通话能力的Android 12平板在线。
 
 ## 严格下一步
 
 1. 由Java后端关闭P7.4b的公网multipart与绑定缺口。
 2. 关闭P7.4b真实验收，再实施P7.4c/P7.4d。
-3. 收尾P7.3g和P3.16；完成P7.5c超时后恢复延期硬件验收，最后进入P8。
+3. 收尾P7.3g和P3.16；恢复P7.5c延期硬件验收，最后进入P8。

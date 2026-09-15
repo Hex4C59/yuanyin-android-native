@@ -13,7 +13,7 @@
 | R-017 | 历史用户资料字段可为空或含旧外部头像 | 原生将可补全资料误报为无效响应，或为兼容而放宽媒体安全 | P3.7区分不可协商的`result`/会话用户ID与可选资料字段；空字段映射未设置，外部头像只降级默认图，不请求、不存储或回显。Repository边界测试与真实Java后端可逆历史形态夹具共同验证只读加载、补全及全新登录回读 | VERIFIED |
 | <a id="r-009"></a>R-009 | 录音格式由扩展名推断 | 算法输入错误或评分漂移 | 生产音频链路以`AudioContainer`和固定`PcmAudioFormat`传递格式，不从路径读取类型；受管文件与上传文件名的扩展名只由已声明容器/上传格式单向生成。Raw PCM转WAV显式写入RIFF头，Voice Analyzer和PLP在JNI/算法前解析并校验实际字节。新增反向后缀契约证明`.pcm`名的合法WAV按内容接受、`.wav`名的裸PCM按内容拒绝，Raw/WAV路径后缀颠倒也不改变转换结果；P6.5的21样本及损坏、8 kHz、立体声、过短矩阵在华为Android 12平板复验9项0失败，完整`qualityGate`通过。证据：`evidence/r009/audio-format-verification.json`。ADR-056延期的听感、耳机路由、真实来电及Android 12手机仍按`tasks/current.md`阻止P5、依赖录放的P7和P8，但不再与格式推断风险混为同一关闭条件 | VERIFIED |
 | R-010 | 旧短信、微信、支付和推送SDK过旧或收集数据不透明 | 引入不必要权限和供应链风险 | 继续排除全部旧SDK；P2.4注册只调用现有Java后端固定开发码接口，不声明短信权限、不含供应商凭据，并明确拒绝服务端禁用状态 | VERIFIED |
-| R-011 | 全量重写周期过长 | 无法持续交付 | 纵向切片、每阶段可演示、严格退出门禁 | IN_PROGRESS |
+| <a id="r-011"></a>R-011 | 全量重写周期过长 | 无法持续交付 | `PROJECT.md`与当前决策固定可演示、可测试、可回归的纵向切片；`QUALITY.md`和开发流程按L0-L3分层，并要求源码节点构建、显式设备验收、事实更新及本地提交。2026-09-15已连续以独立提交交付会话生命周期、客户端Secret边界、训练模板路由、自适应布局和音频格式五个不同风险切片，各自保留自动化或真机证据；未完成项仍由`tasks/current.md`和本台账保持阻塞或进行中，不以风险关闭冒充项目完成。证据：`evidence/r011/incremental-delivery-verification.json` | VERIFIED |
 | R-012 | Codex会话间上下文丢失 | 重复决策、偏离计划 | AGENTS入口、PROGRESS、ADR和证据路径 | VERIFIED |
 | R-013 | 旧客户端基线包含真实账号资料 | 证据泄露真实用户数据 | 用户授权采集，文件仅存 `evidence/private/` 且Git忽略 | VERIFIED |
 | R-014 | 客户端直接使用内网HTTP | 会话和数据可能被监听，且外网设备不可达 | P1.9统一切换到批准公网HTTPS域名，移除明文例外并保持系统证书校验；Cookie仅回送同源`/lansys`且标记Secure。完整质量门禁及华为Android 12会话恢复、动态媒体和视频仪器验收通过 | VERIFIED |

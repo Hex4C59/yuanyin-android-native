@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "riskId": "R-011",
+  "status": "VERIFIED",
+  "verifiedAt": "2026-09-15",
+  "risk": "A full rewrite takes too long to sustain delivery.",
+  "closureCriteria": [
+    {
+      "criterion": "Work is constrained to independently demonstrable, testable, and regression-safe vertical slices.",
+      "sources": [
+        "docs/PROJECT.md",
+        "docs/DECISIONS.md"
+      ],
+      "result": "PASS"
+    },
+    {
+      "criterion": "Risk-based L0-L3 checks and node exit gates define the verification required before local delivery.",
+      "sources": [
+        "docs/QUALITY.md",
+        "docs/guides/development-loop.md",
+        "AGENTS.md"
+      ],
+      "result": "PASS"
+    },
+    {
+      "criterion": "Stage dependencies, current blockers, and strict next steps remain explicit instead of being hidden by partial delivery.",
+      "sources": [
+        "docs/ROADMAP.md",
+        "docs/tasks/current.md",
+        "docs/RISKS.md"
+      ],
+      "result": "PASS"
+    },
+    {
+      "criterion": "Multiple independent slices have passed their own acceptance gates and landed as separate local commits.",
+      "sources": [
+        "git:fb1f0980648fd682d3332444e30b236687da9dd9",
+        "git:d975384615aded1d79bac0123eb478dd740b1f9a",
+        "git:57450844fea5769d1955bdc20d3906f96eef6407",
+        "git:4f85fc54bfb393168a39fabafe22b30eac8426ec",
+        "git:432caabe48866c123a3f0c26e7980c0c5869652d"
+      ],
+      "result": "PASS"
+    }
+  ],
+  "deliveredSlices": [
+    {
+      "commit": "fb1f0980648fd682d3332444e30b236687da9dd9",
+      "riskId": "R-023",
+      "slice": "Authenticated-session lifecycle and resource cleanup",
+      "evidence": "evidence/r023/session-lifecycle-verification.json"
+    },
+    {
+      "commit": "d975384615aded1d79bac0123eb478dd740b1f9a",
+      "riskId": "R-003",
+      "slice": "Client secret and excluded-SDK delivery boundary",
+      "evidence": "evidence/r003/client-secret-verification.json"
+    },
+    {
+      "commit": "57450844fea5769d1955bdc20d3906f96eef6407",
+      "riskId": "R-004",
+      "slice": "Legacy training-template routing and exposure policy",
+      "evidence": "evidence/r004/training-template-routing-verification.json"
+    },
+    {
+      "commit": "4f85fc54bfb393168a39fabafe22b30eac8426ec",
+      "riskId": "R-008",
+      "slice": "Adaptive content layout regression closure",
+      "evidence": "evidence/r008/adaptive-layout-verification.json"
+    },
+    {
+      "commit": "432caabe48866c123a3f0c26e7980c0c5869652d",
+      "riskId": "R-009",
+      "slice": "Extension-independent audio format contract",
+      "evidence": "evidence/r009/audio-format-verification.json"
+    }
+  ],
+  "openWorkBoundary": {
+    "projectComplete": false,
+    "statement": "Closing R-011 verifies the incremental delivery mechanism, not completion of the Android migration.",
+    "authoritativeSources": [
+      "docs/tasks/current.md",
+      "docs/ROADMAP.md",
+      "docs/RISKS.md"
+    ]
+  },
+  "privacy": "No account, phone number, token, recording, production secret, or private evidence is included."
+}

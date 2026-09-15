@@ -25,6 +25,130 @@ import retrofit2.Response
 
 class TrainingRepositoryTest {
     @Test
+    fun `legacy aggregate course exposure is exact and role scoped`() =
+        runTest {
+            val api = FakeTrainingApi()
+            api.courseResponse =
+                OwnedCourseListResponse(
+                    result = "success",
+                    courses =
+                        listOf(
+                            ownedCourse(id = 9001, templateId = 9001),
+                            *
+                                (9002..9009)
+                                    .map { courseId -> ownedCourse(id = courseId, templateId = courseId) }
+                                    .toTypedArray(),
+                            ownedCourse(id = 101, templateId = 8),
+                        ),
+                )
+            val repository = DefaultTrainingRepository(api)
+
+            assertEquals(
+                listOf(9001, 101),
+                (repository.getOwnedCourses("1001", UserMode.Elder) as TrainingCourseListResult.Success)
+                    .courses
+                    .map(TrainingCourse::id),
+            )
+            assertEquals(
+                listOf(101),
+                (repository.getOwnedCourses("1001", UserMode.Child) as TrainingCourseListResult.Success)
+                    .courses
+                    .map(TrainingCourse::id),
+            )
+
+            api.courseResponse =
+                OwnedCourseListResponse(
+                    result = "success",
+                    courses = (9002..9009).map { ownedCourse(id = it, templateId = it) },
+                )
+            assertEquals(
+                TrainingCourseListResult.Empty,
+                repository.getOwnedCourses("1001", UserMode.Elder),
+            )
+
+            api.courseResponse =
+                OwnedCourseListResponse(
+                    result = "success",
+                    courses = listOf(ownedCourse(id = 9001, templateId = 6)),
+                )
+            assertEquals(
+                TrainingCourseListResult.InvalidResponse,
+                repository.getOwnedCourses("1001", UserMode.Elder),
+            )
+        }
+
+    @Test
+    fun `legacy aggregate routes reject hidden courses and mismatched templates before side effects`() =
+        runTest {
+            val api = FakeTrainingApi()
+            val repository = DefaultTrainingRepository(api)
+            val hiddenCourse = course().copy(id = 9002, templateId = 9002)
+            val pitchStage = pitchStage()
+            val pitchCatalog = TrainingStageCatalog(TURN, listOf(pitchStage))
+
+            assertEquals(
+                TrainingStageListResult.InvalidResponse,
+                repository.getStages("1001", hiddenCourse),
+            )
+            assertEquals(
+                TrainingQuestionResult.InvalidResponse,
+                repository.getQuestion("1001", hiddenCourse, pitchStage, 1),
+            )
+            assertEquals(
+                TrainingCompletionResult.InvalidRequest,
+                repository.completePitchControlTraining(
+                    "1001",
+                    hiddenCourse,
+                    pitchCatalog,
+                    pitchStage,
+                    pitchQuestion(),
+                ),
+            )
+            assertEquals(0, api.stageCalls)
+            assertEquals(0, api.questionCalls)
+            assertEquals(0, api.recordCalls)
+
+            val newBreathOneCourse = course().copy(id = 9001, templateId = 9001)
+            api.stageResponse = stageResponse(validStage())
+            assertEquals(
+                TrainingStageListResult.UnsupportedTemplates(setOf("Pitch_control")),
+                repository.getStages("1001", newBreathOneCourse),
+            )
+            assertEquals(1, api.stageCalls)
+
+            api.stageResponse =
+                stageResponse(
+                    validStage().copy(
+                        id = 42,
+                        backendTemplateName = "NewBreathOne_training",
+                    ),
+                )
+            assertEquals(
+                TrainingStageListResult.UnsupportedTemplates(setOf("NewBreathOne_training")),
+                repository.getStages("1001", newBreathOneCourse),
+            )
+            assertEquals(2, api.stageCalls)
+
+            api.stageResponse =
+                stageResponse(
+                    validStage().copy(
+                        id = 9001,
+                        backendTemplateName = "NewBreathOne_training",
+                    ),
+                )
+            val approvedResult = repository.getStages("1001", newBreathOneCourse)
+            assertEquals(
+                StageTemplate.NewBreathOneTraining,
+                (approvedResult as TrainingStageListResult.Success)
+                    .catalog
+                    .stages
+                    .single()
+                    .template,
+            )
+            assertEquals(3, api.stageCalls)
+        }
+
+    @Test
     fun `maps legacy owned course fields and registered training stages`() =
         runTest {
             val api = FakeTrainingApi()
@@ -301,6 +425,7 @@ class TrainingRepositoryTest {
         runTest {
             val api = FakeTrainingApi()
             val repository = DefaultTrainingRepository(api)
+            val course = course().copy(id = 9001, templateId = 9001)
             val stage = newBreathOneStage()
             val catalog = TrainingStageCatalog(TURN, listOf(stage))
 
@@ -308,7 +433,7 @@ class TrainingRepositoryTest {
                 TrainingCompletionResult.InvalidRequest,
                 repository.completeNewBreathOneTraining(
                     "1001",
-                    course(),
+                    course,
                     catalog,
                     durationStage(),
                     newBreathOneQuestion(),
@@ -320,17 +445,30 @@ class TrainingRepositoryTest {
                 TrainingCompletionResult.Success,
                 repository.completeNewBreathOneTraining(
                     "1001",
-                    course(),
+                    course,
                     catalog,
                     stage,
                     newBreathOneQuestion(),
                 ),
             )
             assertEquals(1, api.recordCalls)
+            assertEquals(9001, api.recordCourseId)
             assertEquals(9001, api.recordPartId)
             assertEquals("", api.recordVoiceUrl)
             assertEquals(TURN, api.recordTurn)
             assertEquals(2, api.recordStatus)
+
+            assertEquals(
+                TrainingCompletionResult.InvalidRequest,
+                repository.completeNewBreathOneTraining(
+                    "1001",
+                    course,
+                    catalog,
+                    stage,
+                    newBreathOneQuestion().copy(partId = 42),
+                ),
+            )
+            assertEquals(1, api.recordCalls)
         }
 
     @Test
@@ -603,6 +741,18 @@ class TrainingRepositoryTest {
             learnedStageCount = 0,
             totalStageCount = 1,
         )
+
+    private fun ownedCourse(
+        id: Int,
+        templateId: Int,
+    ) = OwnedCourseDto(
+        id = id,
+        templateId = templateId,
+        title = "课程$id",
+        imageUrl = "https://emotionannotation.siat.ac.cn/course.png",
+        learnedStageCount = 0,
+        totalStageCount = 1,
+    )
 
     private fun validStage() =
         TrainingStageDto(
@@ -957,6 +1107,7 @@ private class FakeTrainingApi : TrainingApi {
     var waitForever = false
     var courseCalls = 0
     var stageCalls = 0
+    var questionCalls = 0
     var recordCalls = 0
     var toneUploadCalls = 0
     var userId: String? = null
@@ -1010,7 +1161,10 @@ private class FakeTrainingApi : TrainingApi {
         courseId: Int,
         stageId: Int,
         page: Int,
-    ): TrainingPartResponse = TrainingPartResponse(result = "success", parts = emptyList())
+    ): TrainingPartResponse {
+        questionCalls += 1
+        return TrainingPartResponse(result = "success", parts = emptyList())
+    }
 
     override suspend fun recordTraining(
         userId: String,

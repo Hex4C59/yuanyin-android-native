@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "riskId": "R-004",
+  "verifiedAt": "2026-09-15",
+  "scope": "Training template routing and deployed legacy aggregate course exposure",
+  "authoritativeContracts": [
+    "evidence/p7/p7.3e-new-breath-one-contract.json",
+    "evidence/p7/p7.3f-new-breath-two-contract.json",
+    "evidence/p7/p7.3g-pitch-control-contract.json"
+  ],
+  "clientPolicy": {
+    "templateRegistry": "19 exact-case entries split into training and evaluation families",
+    "approvedLegacyCourse": {
+      "mode": "elder",
+      "courseId": 9001,
+      "templateId": 9001,
+      "stageId": 9001,
+      "stageTemplate": "NewBreathOne_training",
+      "partsTotal": 1,
+      "partId": 9001
+    },
+    "hiddenLegacyCourseIds": "9002-9009",
+    "defenseInDepth": [
+      "Filter hidden and wrong-role courses from owned-course responses",
+      "Reject hidden course identifiers before stage network calls",
+      "Reject course-to-stage template mismatches before question network calls",
+      "Reject hidden or mismatched routes before upload or completion side effects"
+    ],
+    "futureActivation": "Requires an explicit policy change plus authentic course, role, stage, and part mapping evidence. Registry membership alone is insufficient."
+  },
+  "verification": {
+    "trainingRepositoryTests": {
+      "tests": 19,
+      "failures": 0
+    },
+    "quickCheck": "PASS",
+    "debugGate": {
+      "result": "PASS",
+      "tasks": 99
+    },
+    "qualityGate": {
+      "result": "PASS",
+      "tasks": 176
+    },
+    "instrumentation": {
+      "class": "com.yuanyin.children.training.ui.TrainingScreensInstrumentedTest",
+      "tests": 16,
+      "failures": 0
+    },
+    "device": {
+      "manufacturer": "HUAWEI",
+      "model": "MRO-W00",
+      "androidVersion": "12",
+      "install": "PASS",
+      "coldLaunch": "PASS",
+      "package": "com.yuanyin.children.debug"
+    },
+    "debugApkSha256": "06ac5264bfd17857d789ae2ebeefdee11e560e02267339407242d0fc1eb98d33"
+  },
+  "privacy": "No account, token, recording, production secret, or private evidence is included."
+}

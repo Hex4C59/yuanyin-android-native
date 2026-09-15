@@ -211,7 +211,7 @@ class DefaultTrainingRepository(
                 networkCall { api.getOwnedCourses(userId, userMode.apiValue) }
             } ?: return TrainingCourseListResult.Failure(AppError.Timeout)
         return when (result) {
-            is NetworkResult.Success -> result.value.toResult()
+            is NetworkResult.Success -> result.value.toResult(userMode)
             is NetworkResult.Failure -> TrainingCourseListResult.Failure(result.error)
         }
     }
@@ -220,12 +220,15 @@ class DefaultTrainingRepository(
         userId: String,
         course: TrainingCourse,
     ): TrainingStageListResult {
+        if (!TrainingCourseExposurePolicy.isCourseRoutable(course)) {
+            return TrainingStageListResult.InvalidResponse
+        }
         val result =
             withTimeoutOrNull(timeoutMillis) {
                 networkCall { api.getStages(userId, course.id, course.templateId) }
             } ?: return TrainingStageListResult.Failure(AppError.Timeout)
         return when (result) {
-            is NetworkResult.Success -> result.value.toResult()
+            is NetworkResult.Success -> result.value.toResult(course)
             is NetworkResult.Failure -> TrainingStageListResult.Failure(result.error)
         }
     }
@@ -236,7 +239,17 @@ class DefaultTrainingRepository(
         stage: TrainingStage,
         page: Int,
     ): TrainingQuestionResult {
-        if (!stage.isUnlocked || stage.totalParts == 0 || page !in 1..stage.totalParts) {
+        if (
+            !TrainingCourseExposurePolicy.isStageRoutable(
+                course,
+                stage.id,
+                stage.template,
+                stage.totalParts,
+            ) ||
+            !stage.isUnlocked ||
+            stage.totalParts == 0 ||
+            page !in 1..stage.totalParts
+        ) {
             return TrainingQuestionResult.InvalidResponse
         }
         val result =
@@ -244,7 +257,7 @@ class DefaultTrainingRepository(
                 networkCall { api.getQuestion(userId, course.id, stage.id, page) }
             } ?: return TrainingQuestionResult.Failure(AppError.Timeout)
         return when (result) {
-            is NetworkResult.Success -> result.value.toResult(stage, page)
+            is NetworkResult.Success -> result.value.toResult(course, stage, page)
             is NetworkResult.Failure -> TrainingQuestionResult.Failure(result.error)
         }
     }
@@ -371,7 +384,7 @@ class DefaultTrainingRepository(
             stage.template != StageTemplate.ToneTraining ||
             rawPcm.purpose != AudioFilePurpose.Recording ||
             rawPcm.container != AudioContainer.RawPcm ||
-            !validCompletionRequest(catalog, stage, finalQuestion)
+            !validCompletionRequest(course, catalog, stage, finalQuestion)
         ) {
             return TrainingCompletionResult.InvalidRequest
         }
@@ -430,18 +443,26 @@ class DefaultTrainingRepository(
         stage: TrainingStage,
         finalQuestion: TrainingQuestion,
     ): TrainingCompletionResult {
-        if (!validCompletionRequest(catalog, stage, finalQuestion)) {
+        if (!validCompletionRequest(course, catalog, stage, finalQuestion)) {
             return TrainingCompletionResult.InvalidRequest
         }
         return recordCompletion(userId, course, catalog, finalQuestion, "")
     }
 
     private fun validCompletionRequest(
+        course: TrainingCourse,
         catalog: TrainingStageCatalog,
         stage: TrainingStage,
         finalQuestion: TrainingQuestion,
     ): Boolean =
-        finalQuestion.template == stage.template &&
+        TrainingCourseExposurePolicy.isPartRoutable(
+            course,
+            stage.id,
+            stage.template,
+            stage.totalParts,
+            finalQuestion.partId,
+        ) &&
+            finalQuestion.template == stage.template &&
             finalQuestion.page == stage.totalParts &&
             finalQuestion.totalPages == stage.totalParts &&
             catalog.stages.any { it.id == stage.id } &&
@@ -478,10 +499,19 @@ class DefaultTrainingRepository(
         }
     }
 
-    private fun OwnedCourseListResponse.toResult(): TrainingCourseListResult {
+    private fun OwnedCourseListResponse.toResult(userMode: UserMode): TrainingCourseListResult {
         if (result != "success" || courses == null) return TrainingCourseListResult.InvalidResponse
         if (courses.isEmpty()) return TrainingCourseListResult.Empty
-        val mapped = courses.map { it.toModel() ?: return TrainingCourseListResult.InvalidResponse }
+        val mapped =
+            courses.mapNotNull { course ->
+                when (TrainingCourseExposurePolicy.classify(userMode, course.id, course.templateId)) {
+                    TrainingCourseExposure.Visible ->
+                        course.toModel() ?: return TrainingCourseListResult.InvalidResponse
+                    TrainingCourseExposure.Hidden -> null
+                    TrainingCourseExposure.Invalid -> return TrainingCourseListResult.InvalidResponse
+                }
+            }
+        if (mapped.isEmpty()) return TrainingCourseListResult.Empty
         if (mapped.distinctBy(TrainingCourse::id).size != mapped.size) {
             return TrainingCourseListResult.InvalidResponse
         }
@@ -506,7 +536,7 @@ class DefaultTrainingRepository(
         )
     }
 
-    private fun TrainingStageListResponse.toResult(): TrainingStageListResult {
+    private fun TrainingStageListResponse.toResult(course: TrainingCourse): TrainingStageListResult {
         if (result != "success" || courses == null || turn == null || !turn.isUuid()) {
             return TrainingStageListResult.InvalidResponse
         }
@@ -517,7 +547,13 @@ class DefaultTrainingRepository(
                         is StageTemplateResolution.Unsupported -> resolution.backendName
                         is StageTemplateResolution.Supported ->
                             dto.backendTemplateName.takeIf {
-                                resolution.template.family != StageTemplateFamily.Training
+                                resolution.template.family != StageTemplateFamily.Training ||
+                                    !TrainingCourseExposurePolicy.isStageRoutable(
+                                        course,
+                                        dto.id,
+                                        resolution.template,
+                                        dto.totalParts,
+                                    )
                             }
                     }
                 }.toSet()
@@ -555,6 +591,7 @@ class DefaultTrainingRepository(
     }
 
     private fun TrainingPartResponse.toResult(
+        course: TrainingCourse,
         stage: TrainingStage,
         page: Int,
     ): TrainingQuestionResult {
@@ -563,6 +600,17 @@ class DefaultTrainingRepository(
         if (parts.size != 1) return TrainingQuestionResult.InvalidResponse
         val dto = parts.single()
         val partId = dto.id?.takeIf { it > 0 } ?: return TrainingQuestionResult.InvalidResponse
+        if (
+            !TrainingCourseExposurePolicy.isPartRoutable(
+                course,
+                stage.id,
+                stage.template,
+                stage.totalParts,
+                partId,
+            )
+        ) {
+            return TrainingQuestionResult.InvalidResponse
+        }
         val root =
             runCatching { json.parseToJsonElement(dto.data.orEmpty()) as? JsonObject }
                 .getOrNull() ?: return TrainingQuestionResult.InvalidResponse

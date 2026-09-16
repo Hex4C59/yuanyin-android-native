@@ -14,6 +14,7 @@
 
 | 任务 | 必读 | 条件读取 | 默认不读 |
 |---|---|---|---|
+| 了解项目架构/开始阅读源码 | [项目架构](ARCHITECTURE.md)、[项目基线](PROJECT.md) | 按关注链路读取对应主题和源码 | 进度流水、历史、完整ADR |
 | 查询当前进度/下一步 | [PROGRESS.md](PROGRESS.md)、[当前任务](tasks/current.md) | [ROADMAP.md](ROADMAP.md)仅问阶段时 | 历史、环境、完整ADR |
 | 局部Compose视觉/文案 | [UI与导航](topics/ui-navigation.md)、[开发流程](guides/development-loop.md)的L1段、直接代码/测试 | 当前任务仅当页面属活动节点；设备文档只读“当前真机”段 | ROADMAP、历史、全部QUALITY/ADR |
 | 共享导航/状态 | [UI与导航](topics/ui-navigation.md)、[QUALITY.md](QUALITY.md)、直接代码/测试 | [决策适用性](decisions/applicability.md)仅冲突时 | 历史会话 |

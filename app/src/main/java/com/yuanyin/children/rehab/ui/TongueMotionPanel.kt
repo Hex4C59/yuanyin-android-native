@@ -1,8 +1,10 @@
 package com.yuanyin.children.rehab.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -10,7 +12,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -55,24 +56,30 @@ fun TongueMotionPanel(
                 }
             }
         owner.lifecycle.addObserver(observer)
+        if (owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) viewer?.onResume()
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
-    Box(modifier.testTag("rehab-motion-viewer").semantics { contentDescription = "正常参考与本次录音的完整舌体动画" }) {
-        AndroidView(
-            factory = { context ->
-                TongueMotionWebView(context).also {
-                    it.onViewerStatus = { loaded, failure ->
-                        ready = loaded
-                        error = failure
-                    }
-                    viewer = it
-                }
-            },
-            update = { it.showMotion(payload, positionMillis) },
-            onRelease = { it.releaseViewer() },
-            modifier = Modifier.fillMaxSize(),
-        )
-        if (!ready && error == null) CircularProgressIndicator(Modifier.align(Alignment.Center))
-        error?.let { Text("舌体动画暂不可用：$it", Modifier.align(Alignment.Center)) }
+    Column(modifier.testTag("rehab-motion-viewer").semantics { contentDescription = "正常参考与本次录音的完整舌体动画" }) {
+        if (!ready && error == null) {
+            Text("正在加载舌体动画", style = MaterialTheme.typography.bodySmall)
+        }
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            AndroidView(
+                factory = { context ->
+                    TongueMotionWebView(context)
+                        .also {
+                            it.onViewerStatus = { loaded, failure ->
+                                ready = loaded
+                                error = failure
+                            }
+                            viewer = it
+                        }.view
+                },
+                update = { (it.tag as TongueMotionWebView).showMotion(payload, positionMillis) },
+                onRelease = { (it.tag as? TongueMotionWebView)?.releaseViewer() },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        error?.let { Text("舌体动画暂不可用：$it", color = MaterialTheme.colorScheme.error) }
     }
 }

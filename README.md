@@ -25,4 +25,4 @@ APK应沿用文件传输、文件管理器与卓易通的正常安装入口，�
 
 代码入口为`rehab/`、`core/media/TongueMotionWebView.kt`及`tools/tongue-viewer/`。客户端复用当前Web的完整舌体绘制组件，正常参考与本次录音并排显示，录音、上传和声音播放由原生层负责；Java及AI服务新增内联轨迹接口。
 
-当前进度、已通过检查与未完成真机项见[任务P7.5d](docs/tasks/current.md#p75d-完整舌体动画接入)和[验证记录](evidence/p7.5d-mobile-motion-2026-11-11.md)。本轮开发包位于`app/build/outputs/apk/debug/app-debug.apk`；截至记录时尚未确认传入平板或安装，不能把电脑构建、接口联调或浏览器预览记为客户端真机验收。
+当前进度、已通过检查与未完成真机项见[任务P7.5d](docs/tasks/current.md#p75d-完整舌体动画接入)、[接口与模型验证](evidence/p7.5d-mobile-motion-2026-11-11.md)和[平板核查记录](evidence/p7.5d-tablet-webview-2026-11-12.md)。本轮开发包位于`app/build/outputs/apk/debug/app-debug.apk`；安装成功、接口联调和模拟器测试均须与平板实际动画及录放验收区分。

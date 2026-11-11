@@ -2,19 +2,15 @@ package com.yuanyin.children.core.media
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import com.yuanyin.children.BuildConfig
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 
@@ -22,9 +18,11 @@ import java.io.ByteArrayInputStream
 @SuppressLint("SetJavaScriptEnabled")
 class TongueMotionWebView(
     context: Context,
-) : WebView(context) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val baseUrl = BuildConfig.API_BASE_URL + "bundled-tongue-viewer/"
+) {
+    val view = WebView(context)
+    private val handler = Handler(Looper.getMainLooper())
+    private val loadTimeout = Runnable { reportStatus(false, "舌体动画加载超时") }
+    private val viewerUrl = BuildConfig.API_BASE_URL + "bundled-tongue-viewer/index.html"
     private var loaded = false
     private var released = false
     private var payload = "{\"vowel\":\"a\"}"
@@ -32,65 +30,95 @@ class TongueMotionWebView(
     var onViewerStatus: (Boolean, String?) -> Unit = { _, _ -> }
 
     init {
-        settings.javaScriptEnabled = true
-        settings.allowFileAccess = false
-        settings.allowContentAccess = false
-        settings.domStorageEnabled = false
-        settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-        settings.mediaPlaybackRequiresUserGesture = true
-        isVerticalScrollBarEnabled = false
-        isHorizontalScrollBarEnabled = false
-        setBackgroundColor(android.graphics.Color.TRANSPARENT)
-        webViewClient =
+        view.tag = this
+        view.settings.javaScriptEnabled = true
+        view.settings.allowFileAccess = false
+        view.settings.allowContentAccess = false
+        view.settings.blockNetworkLoads = true
+        view.settings.domStorageEnabled = false
+        view.settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+        view.settings.mediaPlaybackRequiresUserGesture = true
+        view.isVerticalScrollBarEnabled = false
+        view.isHorizontalScrollBarEnabled = false
+        view.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+        view.webViewClient =
             object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(
                     view: WebView,
                     request: WebResourceRequest,
-                ): Boolean = true
+                ): Boolean = request.url.toString() != viewerUrl
 
                 override fun shouldInterceptRequest(
                     view: WebView,
                     request: WebResourceRequest,
-                ): WebResourceResponse? =
-                    if (request.url.scheme == "data") {
-                        null
-                    } else {
-                        WebResourceResponse(
-                            "text/plain",
-                            "UTF-8",
-                            403,
-                            "Blocked",
-                            emptyMap(),
-                            ByteArrayInputStream(byteArrayOf()),
-                        )
+                ): WebResourceResponse? = responseFor(request.url.toString(), request.isForMainFrame)
+
+                @Suppress("OVERRIDE_DEPRECATION")
+                override fun shouldInterceptRequest(
+                    view: WebView,
+                    url: String,
+                ): WebResourceResponse? = responseFor(url, true)
+
+                @Suppress("OVERRIDE_DEPRECATION")
+                override fun shouldOverrideUrlLoading(
+                    view: WebView,
+                    url: String,
+                ): Boolean = url != viewerUrl
+
+                private fun responseFor(
+                    url: String,
+                    mainFrame: Boolean,
+                ): WebResourceResponse? {
+                    if (mainFrame && url == viewerUrl) {
+                        return try {
+                            WebResourceResponse(
+                                "text/html",
+                                "UTF-8",
+                                200,
+                                "OK",
+                                mapOf("Cache-Control" to "no-store"),
+                                context.applicationContext.assets.open("tongue-motion/index.html"),
+                            )
+                        } catch (_: java.io.IOException) {
+                            handler.post { reportStatus(false, "舌体动画素材读取失败") }
+                            blockedResponse()
+                        }
                     }
+                    return if (url.startsWith("data:", ignoreCase = true)) null else blockedResponse()
+                }
+
+                private fun blockedResponse() =
+                    WebResourceResponse(
+                        "text/plain",
+                        "UTF-8",
+                        403,
+                        "Blocked",
+                        emptyMap(),
+                        ByteArrayInputStream(byteArrayOf()),
+                    )
+
+                override fun onReceivedError(
+                    view: WebView,
+                    request: WebResourceRequest,
+                    error: WebResourceError,
+                ) {
+                    if (request.isForMainFrame) reportStatus(false, "舌体动画页面加载失败")
+                }
 
                 override fun onPageFinished(
                     view: WebView,
                     url: String,
                 ) {
-                    if (released || url != baseUrl) return
+                    if (released || url != viewerUrl) return
                     loaded = true
                     applyPayload()
                     pollStatus(0)
                 }
             }
-        scope.launch {
-            try {
-                val html =
-                    withContext(Dispatchers.IO) {
-                        context.applicationContext.assets
-                            .open("tongue-motion/index.html")
-                            .bufferedReader()
-                            .use { it.readText() }
-                    }
-                if (!released) loadDataWithBaseURL(baseUrl, html, "text/html", "UTF-8", null)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: java.io.IOException) {
-                if (!released) onViewerStatus(false, "舌体动画素材读取失败")
-            }
-        }
+        // Stream the bundled page through this exact intercepted URL. It never
+        // reaches the network and avoids passing a large HTML string to the host.
+        view.loadUrl(viewerUrl)
+        handler.postDelayed(loadTimeout, 15_000)
     }
 
     fun showMotion(
@@ -106,16 +134,18 @@ class TongueMotionWebView(
             }
         }
         positionMillis = position.coerceAtLeast(0)
-        if (loaded) evaluateJavascript("window.TongueViewer && window.TongueViewer.seek($positionMillis)", null)
+        if (loaded) view.evaluateJavascript("window.TongueViewer && window.TongueViewer.seek($positionMillis)", null)
     }
 
     private fun applyPayload() {
-        evaluateJavascript("window.TongueViewer && window.TongueViewer.load($payload)", null)
+        view.evaluateJavascript("window.TongueViewer && window.TongueViewer.load($payload)", null)
     }
 
     private fun pollStatus(attempt: Int) {
         if (released) return
-        evaluateJavascript("window.TongueViewer ? JSON.stringify(window.TongueViewer.status()) : null") { encoded ->
+        view.evaluateJavascript(
+            "window.TongueViewer ? JSON.stringify(window.TongueViewer.status()) : null",
+        ) { encoded ->
             if (released) return@evaluateJavascript
             val status =
                 runCatching {
@@ -125,20 +155,34 @@ class TongueMotionWebView(
             val ready = status?.optBoolean("ready") == true
             val error = status?.optString("error")?.takeUnless { it.isBlank() || it == "null" }
             if (ready || error != null) {
-                onViewerStatus(ready && error == null, error)
+                reportStatus(ready && error == null, error)
             } else if (attempt < 50) {
-                postDelayed({ pollStatus(attempt + 1) }, 200)
+                handler.postDelayed({ pollStatus(attempt + 1) }, 200)
             } else {
-                onViewerStatus(false, "舌体动画加载超时")
+                reportStatus(false, "舌体动画加载超时")
             }
         }
     }
 
+    private fun reportStatus(
+        ready: Boolean,
+        error: String?,
+    ) {
+        if (released) return
+        handler.removeCallbacks(loadTimeout)
+        onViewerStatus(ready, error)
+    }
+
+    fun onPause() = view.onPause()
+
+    fun onResume() = view.onResume()
+
     fun releaseViewer() {
         released = true
-        scope.cancel()
-        stopLoading()
-        removeAllViews()
-        destroy()
+        handler.removeCallbacksAndMessages(null)
+        view.stopLoading()
+        view.removeAllViews()
+        view.tag = null
+        view.destroy()
     }
 }

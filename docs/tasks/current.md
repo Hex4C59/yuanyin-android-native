@@ -46,7 +46,7 @@
 
 验收：真实推理结果经Java返回客户端；模板一致；标准音与本次录音可回听并驱动两侧动画；切换、失败重试、离页清理明确；通过单测、相关契约和完整质量门禁；以用户连接的显式ADB设备安装并验证。当前尚未完成真机验收，历史P5/P7/P8外部音频门禁保持不变。
 
-本轮证据：三个变体各250项单测通过，`qualityGate`通过；Java相关12项、AI相关10项通过；合成账号与标准音经正式HTTPS入口完成推理（75.531秒）。详见[验证记录](../../evidence/p7.5d-mobile-motion-2026-11-11.md)。Windows识别到MatePad Pro的`HDC Interface`，ADB为空；HDC已发现设备但仍为`Unauthorized`，待用户确认授权及系统版本，尚未安装Android APK或运行真机仪器测试。
+本轮证据：三个变体各250项单测通过，`qualityGate`通过；Java相关12项、AI相关10项通过；合成账号与标准音经正式HTTPS入口完成推理（75.531秒）。详见[验证记录](../../evidence/p7.5d-mobile-motion-2026-11-11.md)。用户已确认当前平板为鸿蒙6.1.0；Windows识别到`HDC Interface`，ADB为空，HDC仍为`Unauthorized`。随后查到同一平板在远程桌面项目中已有鸿蒙6.1经卓易通安装、运行Android APK的实际验收记录。因此不能由ADB为空推断现有APK无法在该平板使用，先核对已有卓易通路径；本次新版APK尚未安装，Android仪器测试尚未运行。独立鸿蒙原生端与卓易通运行Android端属于不同交付目标，不应因遗漏兼容环境而把重写视为必要前提。
 
 范围与实现契约见[康复规范](../topics/evaluation-rehab.md#康复)。只允许本地提交，不推送远程。
 

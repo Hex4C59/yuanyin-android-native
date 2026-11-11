@@ -117,6 +117,8 @@ P3.4性能数据仅作为Debug模拟器后续回归基线：手机AVD强制 `-gp
 
 ## 当前真机
 
+2026-11-11补充：用户确认同一MRO-W00当前为鸿蒙6.1.0。电脑只枚举到MTP与HDC，ADB为空；本次HDC状态为`Unauthorized`。远程桌面项目2026-09/10的实际记录表明，这台设备已通过卓易通运行Android APK，不能把ADB为空等同于APK不可用，也不能把Harmony API当成Android API。下方Android12/API31属于历史验收事实，后续须重新核对兼容环境中的Android运行时和本次安装路径。当前康复任务见[任务契约](../tasks/current.md#p75d-完整舌体动画接入)。
+
 2026-07-11 通过标准 SDK ADB核验：
 
 ```text

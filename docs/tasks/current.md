@@ -1,6 +1,6 @@
 # 当前任务契约
 
-最后更新：2026-09-15
+最后更新：2026-11-11
 
 本文件是P任务当前状态的唯一详细入口；`PROGRESS.md`只提供短指针。状态只使用`NOT_STARTED`、`IN_PROGRESS`、`BLOCKED`、`VERIFIED`。
 
@@ -35,6 +35,20 @@
 阻塞：课程、训练和评估要求请求`roletype`与账号`userType`一致，而现有`POST /user/{id}`忽略`userType`。
 
 恢复条件：受会话保护的后端契约仅允许本人`child`/`elder`持久化；客户端在成功后以`GET /user/{id}`读回同一用户和目标模式，之后才更新Keystore会话并失效课程/训练上下文。失败、忽略或读回不一致时保持原模式与会话。
+
+## P7.5d 完整舌体动画接入
+
+状态：`IN_PROGRESS`
+
+目标：按2026-11-11用户确认，将当前Web的完整舌体动画接入Android，正常参考与本次录音并排显示，保留原生录音、会话、上传和声音回放。当前任务明确授权同步新增Java代理和AI轨迹接口；不改评估、课程、数据库结构或旧Widget接口。
+
+事实来源：Android基线`1d9bfc74`、后端基线`e994cda9`及当前Web工作树。复用文件的精确哈希保存在`app/src/main/assets/tongue-motion/viewer-manifest.json`。
+
+验收：真实推理结果经Java返回客户端；模板一致；标准音与本次录音可回听并驱动两侧动画；切换、失败重试、离页清理明确；通过单测、相关契约和完整质量门禁；以用户连接的显式ADB设备安装并验证。当前尚未完成真机验收，历史P5/P7/P8外部音频门禁保持不变。
+
+本轮证据：三个变体各250项单测通过，`qualityGate`通过；Java相关12项、AI相关10项通过；合成账号与标准音经正式HTTPS入口完成推理（75.531秒）。详见[验证记录](../../evidence/p7.5d-mobile-motion-2026-11-11.md)。Windows识别到MatePad Pro的`HDC Interface`，ADB为空；HDC已发现设备但仍为`Unauthorized`，待用户确认授权及系统版本，尚未安装Android APK或运行真机仪器测试。
+
+范围与实现契约见[康复规范](../topics/evaluation-rehab.md#康复)。只允许本地提交，不推送远程。
 
 ## 延期但未豁免门禁
 

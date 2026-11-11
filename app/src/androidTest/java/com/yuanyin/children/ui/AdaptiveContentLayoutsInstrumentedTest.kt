@@ -297,17 +297,13 @@ class AdaptiveContentLayoutsInstrumentedTest {
         assertTrue("Expanded pronunciation media must use related panes", expandedImage.right <= expandedVideo.left)
 
         composeRule.runOnIdle { showRehab.value = true }
-        listOf(388.dp, 720.dp).forEach { width ->
+        listOf(388.dp, 720.dp, 960.dp).forEach { width ->
             resize(viewportWidth, width)
-            val demo = composeRule.onNodeWithText("标准示范").fetchSemanticsNode().boundsInRoot
-            val result = composeRule.onNodeWithText("我的发音轨迹").fetchSemanticsNode().boundsInRoot
-            assertTrue("$width rehab result must stack below the demo", demo.bottom <= result.top)
+            val viewer = bounds("rehab-motion-viewer")
+            val record = bounds("rehab-record-action")
+            assertTrue("$width viewer must remain visible", viewer.width > 0f && viewer.height > 0f)
+            assertTrue("$width viewer must not overlap recording controls", viewer.bottom <= record.top)
         }
-        resize(viewportWidth, 960.dp)
-        val expandedDemo = composeRule.onNodeWithText("标准示范").fetchSemanticsNode().boundsInRoot
-        val expandedResult = composeRule.onNodeWithText("我的发音轨迹").fetchSemanticsNode().boundsInRoot
-        assertEquals(expandedDemo.center.y, expandedResult.center.y, 2f)
-        assertTrue("Expanded rehab result must be beside the demo", expandedDemo.right <= expandedResult.left)
     }
 
     @Composable

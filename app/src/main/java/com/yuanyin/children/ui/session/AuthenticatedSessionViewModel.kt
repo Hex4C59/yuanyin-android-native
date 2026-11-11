@@ -279,6 +279,8 @@ private class AppContainerAuthenticatedSessionFactory(
                             container.audioCapture,
                             container.audioFileStore,
                             container.wavUploadPreparer,
+                            container.audioPlayback,
+                            container.rehabReferenceAudio,
                         ),
                     ),
                 settings = store.get(SettingsViewModel.factory(container.settingsRepository)),

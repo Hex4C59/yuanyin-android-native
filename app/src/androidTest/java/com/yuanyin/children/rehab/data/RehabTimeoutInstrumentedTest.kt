@@ -91,12 +91,12 @@ class RehabTimeoutInstrumentedTest {
                             "a.wav",
                             byteArrayOf(1, 2, 3, 4).toRequestBody("audio/wav".toMediaType()),
                         ).addFormDataPart("vowel", "a")
-                        .addFormDataPart("outputFormat", "mp4")
+                        .addFormDataPart("outputFormat", "motion-json")
                         .build()
                 val request =
                     Request
                         .Builder()
-                        .url("${baseUrl}ai/render/audio")
+                        .url("${baseUrl}ai/tongue-motion/audio")
                         .post(body)
                         .build()
                 val startedAt = SystemClock.elapsedRealtime()
@@ -112,7 +112,7 @@ class RehabTimeoutInstrumentedTest {
                     "TLS request was not accepted; client=$failure server=${serverFailure.get()}",
                     connectionAccepted.await(1, TimeUnit.SECONDS),
                 )
-                assertTrue(requestPrefix.get().startsWith("POST /lansys/ai/render/audio HTTP/1.1"))
+                assertTrue(requestPrefix.get().startsWith("POST /lansys/ai/tongue-motion/audio HTTP/1.1"))
                 assertTrue(requestPrefix.get().contains("filename=\"a.wav\""))
                 assertTrue("Expected an OkHttp timeout, got $failure", failure is InterruptedIOException)
                 assertTrue(

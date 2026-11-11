@@ -2,26 +2,26 @@
 package com.yuanyin.children
 
 // Android Activity 创建或恢复时传递的状态数据类型。
-import android.os.Bundle
 // ComponentActivity 是兼容 AndroidX 生命周期和现代组件的基础 Activity。
-import androidx.activity.ComponentActivity
 // 提供 setContent 扩展函数，用于在 Activity 中设置 Jetpack Compose UI。
-import androidx.activity.compose.setContent
 // 让应用内容绘制到系统状态栏和导航栏区域，实现边到边布局。
-import androidx.activity.enableEdgeToEdge
 // 提供 ViewModel 委托，在 Activity 生命周期范围内创建并保存 ViewModel。
-import androidx.activity.viewModels
 // Activity 的生命周期协程作用域，用于启动随 Activity 销毁而取消的协程任务。
-import androidx.lifecycle.lifecycleScope
 // 登录页面使用的 ViewModel，负责登录状态和登录相关业务逻辑。
-import com.yuanyin.children.auth.ui.LoginViewModel
 // 将底层录音能力连接到可见生命周期的边界对象。
-import com.yuanyin.children.core.audio.VisibleAudioCaptureBoundary
 // 将底层播放能力连接到可见生命周期的边界对象。
-import com.yuanyin.children.core.audio.VisibleAudioPlaybackBoundary
 // 应用的 Compose UI 和导航总入口。
-import com.yuanyin.children.ui.YuanyinApp
 // 已认证会话使用的 ViewModel，负责登录后的会话生命周期。
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.lifecycle.lifecycleScope
+import com.yuanyin.children.auth.ui.LoginViewModel
+import com.yuanyin.children.core.audio.VisibleAudioCaptureBoundary
+import com.yuanyin.children.core.audio.VisibleAudioPlaybackBoundary
+import com.yuanyin.children.ui.YuanyinApp
 import com.yuanyin.children.ui.session.AuthenticatedSessionViewModel
 
 // 应用的主 Activity，也是 AndroidManifest.xml 中声明的桌面启动入口。

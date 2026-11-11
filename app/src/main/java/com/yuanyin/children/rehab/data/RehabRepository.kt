@@ -5,9 +5,9 @@ import com.yuanyin.children.core.audio.AudioFile
 import com.yuanyin.children.core.audio.AudioFilePurpose
 import com.yuanyin.children.core.network.AppError
 import com.yuanyin.children.core.network.NetworkResult
-import com.yuanyin.children.core.network.approvedInternalMediaUrlOrNull
 import com.yuanyin.children.core.network.networkCall
 import com.yuanyin.children.rehab.model.RehabVowel
+import com.yuanyin.children.rehab.model.TongueMotionResult
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -16,7 +16,6 @@ import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
-import java.net.URI
 
 interface RehabRepository {
     suspend fun upload(
@@ -27,7 +26,7 @@ interface RehabRepository {
 
 sealed interface RehabUploadResult {
     data class Success(
-        val videoUrl: String,
+        val motion: TongueMotionResult,
     ) : RehabUploadResult
 
     data class Rejected(
@@ -69,7 +68,7 @@ class DefaultRehabRepository(
                                 File(wavFile.absolutePath).asRequestBody(WAV_MEDIA_TYPE),
                             ),
                         vowel = vowel.code.toRequestBody(TEXT_MEDIA_TYPE),
-                        outputFormat = "mp4".toRequestBody(TEXT_MEDIA_TYPE),
+                        outputFormat = "motion-json".toRequestBody(TEXT_MEDIA_TYPE),
                     )
                 }
             } ?: return RehabUploadResult.Failure(AppError.Timeout)
@@ -89,7 +88,7 @@ class DefaultRehabRepository(
                         httpStatus = response.code(),
                     )
                 } else {
-                    response.body().toUploadResult(response.code())
+                    response.body().toUploadResult(response.code(), vowel)
                 }
             }
         }
@@ -104,7 +103,10 @@ class DefaultRehabRepository(
             null
         }
 
-    private fun RehabResponse?.toUploadResult(httpStatus: Int): RehabUploadResult {
+    private fun RehabResponse?.toUploadResult(
+        httpStatus: Int,
+        vowel: RehabVowel,
+    ): RehabUploadResult {
         val response = this ?: return RehabUploadResult.InvalidResponse
         if (response.success == false) {
             return RehabUploadResult.Rejected(
@@ -113,26 +115,16 @@ class DefaultRehabRepository(
                 httpStatus = httpStatus,
             )
         }
-        if (response.success != true || response.status != "success" || response.outputFormat != "mp4") {
+        if (response.success != true || response.status != "success" || response.vowel != vowel.code) {
             return RehabUploadResult.InvalidResponse
         }
-        val videoUrl =
-            listOfNotNull(response.profileTrajectoryVideoUrl, response.outputUrl).firstNotNullOfOrNull {
-                it.approvedTrajectoryVideoUrlOrNull()
-            } ?: return RehabUploadResult.InvalidResponse
-        return RehabUploadResult.Success(videoUrl)
-    }
-
-    private fun String.approvedTrajectoryVideoUrlOrNull(): String? {
-        val approved = approvedInternalMediaUrlOrNull() ?: return null
-        val uri = runCatching { URI(approved) }.getOrNull() ?: return null
-        return approved.takeIf {
-            uri.port == -1 &&
-                uri.path.startsWith("/ai-service/runtime/outputs/point/") &&
-                uri.path.endsWith("/profile_trajectory.mp4") &&
-                uri.query == null &&
-                uri.fragment == null
-        }
+        val motion =
+            response.motion?.takeIf { it.isInferenceResult() }
+                ?: return RehabUploadResult.InvalidResponse
+        val jobId =
+            response.jobId?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{1,128}")) }
+                ?: return RehabUploadResult.InvalidResponse
+        return RehabUploadResult.Success(TongueMotionResult(jobId, vowel.code, motion))
     }
 
     private companion object {

@@ -60,6 +60,13 @@ for byte in the corresponding source archive.
 
 ## Distribution Compatibility Result
 
+The bundled tongue-motion viewer reuses project-provided TypeScript rendering
+code, PSD layers, calibration, and six normal-reference audio/trajectory assets
+from the Yuanyin backend visualization project. Exact snapshot hashes and
+provenance are recorded in `tools/tongue-viewer/README.md` and the packaged
+`tongue-motion/viewer-manifest.json`. The bundle has no React or other additional
+JavaScript runtime package; esbuild is build tooling only.
+
 The selected GPL-3.0-or-later distribution route is compatible with the
 GPL-2.0-or-later Praat derivatives, BSD-3-Clause LIBSVM sources, Apache-2.0
 runtime components, and the LLVM exception. The supported local delivery is a

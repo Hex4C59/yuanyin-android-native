@@ -61,7 +61,7 @@ flowchart TB
             Session["core.session<br/>会话清理与任务取消"]
             Audio["core.audio<br/>录音 / 播放 / 文件"]
             Analysis["core.audio.analysis<br/>音高 / PLP / 语音分析"]
-            Media["core.media<br/>Media3 视频"]
+            Media["core.media<br/>Media3 视频 / 离线舌体WebView"]
             Native["JNI + C/C++"]
         end
     end
@@ -327,6 +327,8 @@ sequenceDiagram
 ```
 
 训练、评估和康复还可能在 ViewModel 与 Repository 之间使用 `AudioCapture`、`AudioPlayback`、`VoiceAnalyzer`、`PlpExtractor`、`AudioFileStore` 和 `WavUploadPreparer`。这些能力通过 Kotlin 接口暴露，Android 与 JNI/C++ 实现位于接口之后。
+
+康复完整舌体视图使用`TongueMotionPanel`与`core.media.TongueMotionWebView`显示APK内置的PSD/TPS绘制组件。`RehabViewModel`将内联轨迹结果与原生音频播放时间传入视图；WebView负责画面，录音、声音、会话和上传仍由原生层管理。组件不加载内部调试站点，不接收登录凭据，也不开放网络或原生JavaScript桥；数据与临时文件契约见[康复规范](topics/evaluation-rehab.md#康复)。
 
 ## 4. 网络架构
 

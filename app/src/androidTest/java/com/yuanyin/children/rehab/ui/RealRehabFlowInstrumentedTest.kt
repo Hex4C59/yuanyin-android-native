@@ -15,9 +15,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
-import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.action.ViewActions.click
-import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.yuanyin.children.MainActivity
@@ -59,13 +56,15 @@ class RealRehabFlowInstrumentedTest {
             composeRule.onAllNodesWithText("录音中，3秒后自动停止").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.waitUntil(timeoutMillis = 190_000) {
-            composeRule
-                .onAllNodes(hasContentDescription("a元音发音轨迹"))
-                .fetchSemanticsNodes()
-                .isNotEmpty()
+            runCatching {
+                composeRule.onNodeWithText("回看本次录音").assertIsEnabled()
+                true
+            }.getOrDefault(false)
         }
         assertEquals(1, loggedPostCount())
-        assertTrue(audioDirectory().listFiles().orEmpty().isEmpty())
+        assertTrue(audioDirectory().listFiles().orEmpty().any { it.extension == "wav" })
+        composeRule.onNodeWithText("回看本次录音").performClick()
+        composeRule.onNode(hasContentDescription("正常参考与本次录音的完整舌体动画")).assertExists()
 
         captureEvidence(
             InstrumentationRegistry.getArguments().getString("evidenceName")
@@ -127,7 +126,7 @@ class RealRehabFlowInstrumentedTest {
             composeRule.onAllNodesWithText("录音中，3秒后自动停止").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.waitUntil(timeoutMillis = 15_000) {
-            composeRule.onAllNodesWithText("正在生成发音轨迹").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("正在生成本次舌运动").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.runOnUiThread { composeRule.activity.requestLogout() }
         composeRule.waitUntil(timeoutMillis = 10_000) {
@@ -178,9 +177,9 @@ class RealRehabFlowInstrumentedTest {
 
     private fun playReferenceDemo() {
         composeRule.waitUntil(timeoutMillis = 15_000) {
-            composeRule.onAllNodesWithText("标准示范").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("播放标准示范").fetchSemanticsNodes().isNotEmpty()
         }
-        onView(withId(androidx.media3.ui.R.id.exo_play_pause)).perform(click())
+        composeRule.onNodeWithText("播放标准示范").performClick()
     }
 
     private fun waitForDemoCompletion() {

@@ -40,9 +40,6 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.media3.ui.PlayerView
-import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.action.ViewActions.click
-import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.yuanyin.children.auth.model.UserMode
@@ -407,75 +404,33 @@ class YuanyinAppTest {
 
     @Test
     fun rehabDestinationWaitsForExplicitDemoPlaybackAndKeepsRecordingLockedUntilCompletion() {
+        var playbackCalls = 0
         composeRule.activity.setContent {
-            androidx.compose.runtime.CompositionLocalProvider(
-                LocalMediaVideoPlayerFactory provides mediaVideoPlayerFactory,
-            ) {
-                YuanyinTheme {
-                    YuanyinMainShell(rehabUiState = RehabUiState())
-                }
+            YuanyinTheme {
+                YuanyinMainShell(rehabUiState = RehabUiState(), onRehabPlayback = { playbackCalls++ })
             }
         }
-
         composeRule.onAllNodes(hasText("康复") and hasClickAction())[0].performClick()
-        composeRule.onNodeWithText("元音康复").assertIsDisplayed()
-        composeRule.onAllNodesWithText("暂无康复项目").assertCountEquals(0)
-        composeRule.onNodeWithContentDescription("全屏播放a元音标准示范").assertIsDisplayed()
+        composeRule.onNodeWithTag("rehab-motion-viewer").assertIsDisplayed()
         composeRule.onNodeWithText("开始录音").assertIsNotEnabled()
-        composeRule.onNodeWithText("单次录音最长3秒").assertIsDisplayed()
-        composeRule.waitForIdle()
-        Thread.sleep(1_500)
-        assertTrue(
-            "Rehab reference demo started before the user pressed play",
-            !isAnyVideoPlaying(),
-        )
-        captureSystemEvidence("p7.5c-rehab-manual-demo-tablet.png")
-
-        onView(withId(androidx.media3.ui.R.id.exo_play_pause)).perform(click())
-        composeRule.waitUntil(timeoutMillis = 10_000) {
-            isAnyVideoPlaying()
-        }
+        assertEquals(0, playbackCalls)
+        composeRule.onNodeWithText("播放标准示范").performClick()
+        composeRule.runOnIdle { assertEquals(1, playbackCalls) }
     }
 
     @Test
     fun rehabExpandedLayoutShowsSixOrderedVowelsAndSideBySideMedia() {
-        val completedA =
-            RehabUiState(
-                completedVideoUrls =
-                    mapOf(
-                        com.yuanyin.children.rehab.model.RehabVowel.A to
-                            "http://10.10.16.135:5000/ai-service/runtime/outputs/point/job/profile_trajectory.mp4",
-                    ),
-            )
         composeRule.activity.setContent {
-            androidx.compose.runtime.CompositionLocalProvider(
-                LocalMediaVideoPlayerFactory provides mediaVideoPlayerFactory,
-            ) {
-                YuanyinTheme {
-                    YuanyinMainShell(rehabUiState = completedA)
-                }
-            }
+            YuanyinTheme { YuanyinMainShell(rehabUiState = RehabUiState()) }
         }
-
         composeRule.onAllNodes(hasText("康复") and hasClickAction())[0].performClick()
-        composeRule.onNodeWithContentDescription("a元音已完成").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("全屏播放a元音标准示范").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("全屏播放a元音发音轨迹").assertIsDisplayed()
-        composeRule.onNodeWithText("示范未完成").assertDoesNotExist()
-        composeRule.onNodeWithText("示范已完成").assertDoesNotExist()
-        listOf("a", "o", "e", "i", "u", "ü").forEach { vowel ->
-            composeRule.onAllNodes(hasText(vowel) and hasClickAction()).assertCountEquals(1)
+        val viewer = composeRule.onNodeWithTag("rehab-motion-viewer").fetchSemanticsNode().boundsInRoot
+        val record = composeRule.onNodeWithTag("rehab-record-action").fetchSemanticsNode().boundsInRoot
+        assertTrue("Motion viewer must be above the recording action", viewer.bottom <= record.top)
+        listOf("a", "o", "e", "i", "u", "v").forEach { code ->
+            composeRule.onNodeWithTag("rehab-vowel-$code").assertIsDisplayed()
         }
-        val demoBounds = composeRule.onNodeWithText("标准示范").fetchSemanticsNode().boundsInRoot
-        val resultBounds = composeRule.onNodeWithText("我的发音轨迹").fetchSemanticsNode().boundsInRoot
-        val mediaBounds = composeRule.onNodeWithTag("rehab-media-area").fetchSemanticsNode().boundsInRoot
-        val recordBounds = composeRule.onNodeWithTag("rehab-record-action").fetchSemanticsNode().boundsInRoot
-        assertTrue("Expanded rehab media must share one row", abs(demoBounds.center.y - resultBounds.center.y) < 8f)
-        assertTrue("Expanded rehab result must be to the right", demoBounds.center.x < resultBounds.center.x)
-        assertTrue("Expanded rehab media must stay above the record action", mediaBounds.bottom <= recordBounds.top)
-        composeRule.onAllNodes(hasScrollAction()).assertCountEquals(0)
-        composeRule.onNodeWithText("开始录音").assertIsDisplayed()
-        captureSystemEvidence("p7.5c-rehab-expanded-tablet.png")
+        composeRule.onNodeWithText("回看本次录音").assertIsNotEnabled()
     }
 
     @Test
@@ -487,18 +442,12 @@ class YuanyinAppTest {
                 }
             }
         }
-
         composeRule.onAllNodes(hasText("康复") and hasClickAction())[0].performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithText("标准示范").fetchSemanticsNodes().isNotEmpty()
-        }
-        val demoBounds = composeRule.onNodeWithText("标准示范").fetchSemanticsNode().boundsInRoot
-        val resultBounds = composeRule.onNodeWithText("我的发音轨迹").fetchSemanticsNode().boundsInRoot
-        assertTrue("Compact rehab result must stack below the demo", demoBounds.bottom < resultBounds.top)
-        composeRule.onNodeWithText("我的发音轨迹").assertIsDisplayed()
+        val viewer = composeRule.onNodeWithTag("rehab-motion-viewer").fetchSemanticsNode().boundsInRoot
+        val record = composeRule.onNodeWithTag("rehab-record-action").fetchSemanticsNode().boundsInRoot
+        assertTrue("Compact viewer remains usable", viewer.width > 0f && viewer.height > 0f)
+        assertTrue("Viewer must not overlap recording controls", viewer.bottom <= record.top)
         composeRule.onNodeWithText("开始录音").assertIsDisplayed().assertIsNotEnabled()
-        composeRule.onAllNodes(hasScrollAction()).assertCountEquals(0)
-        captureSystemEvidence("p7.5c-rehab-compact-phone.png")
     }
 
     @Test

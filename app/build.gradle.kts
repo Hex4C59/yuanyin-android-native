@@ -1,10 +1,7 @@
-// 导入 Gradle 组件标识类型，用于后面的运行时依赖许可证清单校验。
+// Gradle component, task, JVM target and URI types.
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
-// 导入 Sync 任务类型，用于把许可证文件同步到构建生成目录。
 import org.gradle.api.tasks.Sync
-// 导入 Kotlin 编译器的 JVM 目标配置类型。
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-// 导入 URI，用于解析并校验后端 API 地址。
 import java.net.URI
 
 // 启用 app 模块需要的 Gradle 插件。

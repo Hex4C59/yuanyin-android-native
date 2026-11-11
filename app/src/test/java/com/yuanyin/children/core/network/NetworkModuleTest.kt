@@ -169,7 +169,7 @@ class NetworkModuleTest {
                 MockResponse()
                     .setHeader("Content-Type", "application/json")
                     .setBody(
-                        """{"success":true,"status":"success","output_format":"mp4","profile_trajectory_video_url":"https://emotionannotation.siat.ac.cn/ai-service/runtime/outputs/point/job/profile_trajectory.mp4"}""",
+                        """{"success":true,"status":"success","job_id":"job-a","vowel":"a"}""",
                     ),
             )
             val api =
@@ -187,19 +187,19 @@ class NetworkModuleTest {
                             byteArrayOf(1, 2, 3, 4).toRequestBody("audio/wav".toMediaType()),
                         ),
                     vowel = "a".toRequestBody("text/plain".toMediaType()),
-                    outputFormat = "mp4".toRequestBody("text/plain".toMediaType()),
+                    outputFormat = "motion-json".toRequestBody("text/plain".toMediaType()),
                 )
             val request = server.takeRequest()
             val body = request.body.readUtf8()
 
             assertTrue(response.body()?.success == true)
-            assertEquals("/lansys/ai/render/audio", request.path)
+            assertEquals("/lansys/ai/tongue-motion/audio", request.path)
             assertTrue(body.contains("name=\"file\"; filename=\"a.wav\""))
             assertTrue(body.contains("Content-Type: audio/wav"))
             assertTrue(body.contains("name=\"vowel\""))
             assertTrue(body.contains("\r\n\r\na\r\n"))
             assertTrue(body.contains("name=\"outputFormat\""))
-            assertTrue(body.contains("\r\n\r\nmp4\r\n"))
+            assertTrue(body.contains("\r\n\r\nmotion-json\r\n"))
         }
 
     @Test

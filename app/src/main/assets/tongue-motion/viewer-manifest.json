@@ -1,0 +1,16 @@
+{
+  "templateVersion": "psd-900-259a2b6e930c7948",
+  "esbuildVersion": "0.28.2",
+  "inputs": {
+    "source/mobileViewer.ts": "86e334c5dbec00b8066f4af5c121a75bb528c531a8799c864f7f6214033f0af9",
+    "source/psdDrawing.ts": "8cce2ebe0e93a18526080a68b5ef645b1faac28524ab3ad7e052a2fe411e5f74",
+    "source/tpsSolver.ts": "1517af7f5f94be1a25dff5fd3dee6b1fc11475f63a39936edab40db59b70780d",
+    "source/trajectory.ts": "7b1b85e28b261931aad54da61b0c3f82e08dedebcd9cbbfa3b5ba83b8128409e",
+    "assets/calibration.json": "53bc1aac331704d2d53553e5897cf4955e3fa594423c966eea91fe1c1322e481",
+    "assets/background.png": "97a52dcfc13baa8af8387769a8e2b3a9db2647c0fb59eb24dcb33b5f1d693276",
+    "assets/normal.png": "89e94e916f51b3bfbb21b42c031044569fa92598423df2a5a0e351c13f4f54ed",
+    "assets/recording.png": "4a92382a595c0445d565ab64341c19f4f2564cc3326bff4fe7417d27b6c02f29",
+    "assets/references.json": "f9c6e5c27e21caa7cfe6a2b22fc95327139a2615584f67504a7a318a50fa01d9"
+  },
+  "htmlSha256": "4745cb94f2e82b84be95e2b71eaa6decef0dfdacb0f621d2b6f03eed258c2874"
+}

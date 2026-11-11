@@ -1,5 +1,6 @@
 package com.yuanyin.children.rehab.data
 
+import com.yuanyin.children.rehab.model.TongueMotion
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.MultipartBody
@@ -11,7 +12,7 @@ import retrofit2.http.Part
 
 interface RehabApi {
     @Multipart
-    @POST("ai/render/audio")
+    @POST("ai/tongue-motion/audio")
     suspend fun renderAudio(
         @Part file: MultipartBody.Part,
         @Part("vowel") vowel: RequestBody,
@@ -25,7 +26,7 @@ data class RehabResponse(
     val status: String? = null,
     val error: String? = null,
     val message: String? = null,
-    @SerialName("output_format") val outputFormat: String? = null,
-    @SerialName("profile_trajectory_video_url") val profileTrajectoryVideoUrl: String? = null,
-    @SerialName("output_url") val outputUrl: String? = null,
+    @SerialName("job_id") val jobId: String? = null,
+    val vowel: String? = null,
+    val motion: TongueMotion? = null,
 )

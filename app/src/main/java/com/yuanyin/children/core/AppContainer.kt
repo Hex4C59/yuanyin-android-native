@@ -96,6 +96,9 @@ class AppContainer(
             scope = applicationScope,
         )
     val wavUploadPreparer: WavUploadPreparer = PcmWavUploadPreparer(audioFileStore)
+    val rehabReferenceAudio =
+        com.yuanyin.children.rehab.data
+            .AssetRehabReferenceAudio(context, audioFileStore)
     val voiceAnalyzer: VoiceAnalyzer by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         DefaultVoiceAnalyzer(
             fileStore = audioFileStore,

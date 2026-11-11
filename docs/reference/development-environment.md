@@ -117,7 +117,23 @@ P3.4性能数据仅作为Debug模拟器后续回归基线：手机AVD强制 `-gp
 
 ## 当前真机
 
-2026-11-11补充：用户确认同一MRO-W00当前为鸿蒙6.1.0。电脑只枚举到MTP与HDC，ADB为空；本次HDC状态为`Unauthorized`。远程桌面项目2026-09/10的实际记录表明，这台设备已通过卓易通运行Android APK，不能把ADB为空等同于APK不可用，也不能把Harmony API当成Android API。下方Android12/API31属于历史验收事实，后续须重新核对兼容环境中的Android运行时和本次安装路径。当前康复任务见[任务契约](../tasks/current.md#p75d-完整舌体动画接入)。
+2026-11-11补充：用户确认同一MRO-W00当前为鸿蒙6.1.0。Windows枚举到MTP与HDC，ADB为空。最初HDC为`Unauthorized`；执行`hdc kill -r`后，用户在平板上点“允许”，随即实测USB状态为`Connected`，显式选择设备后读回型号`MRO-W00`。远程桌面项目2026-09/10的实际记录表明，这台设备已通过卓易通运行Android APK，不能把ADB为空等同于APK不可用，也不能把Harmony API当成Android API。下方Android12/API31属于历史验收事实，后续须重新核对兼容环境中的Android运行时。当前康复任务见[任务契约](../tasks/current.md#p75d-完整舌体动画接入)。
+
+本轮设备与工具核验：
+
+| 项目 | 已确认内容 |
+|---|---|
+| 平板 | HUAWEI MatePad Pro，型号`MRO-W00`，串号`3KQYD25913200387` |
+| 系统 | 用户确认鸿蒙`6.1.0`；本轮未读取完整系统构建号或兼容环境中的Android API |
+| HDC | `D:\Dev\Dependencies\remote-desktop\hdc-6.0\hdc.exe`，`-v`输出`3.2.0b` |
+| 连接 | 本轮授权后为USB `Connected`；COM3/COM6的UART Ready记录不作为平板 |
+| 卓易通 | 已安装`com.droi.tong`，本轮`bm dump -n com.droi.tong`读到`1.0.10.93` |
+| 原有安装路径 | 文件传输到平板，经文件管理器与卓易通正常安装Android APK；旧项目已有成功记录 |
+| 本轮操作边界 | 已发出卓易通启动请求，捕获到“启动中”界面；新版缘音APK传输、安装和运行尚未确认 |
+
+`hdc -t 3KQYD25913200387 shell ls -ld /storage/Users/currentUser/Download`本轮返回目录不存在，不得把这个猜测路径直接当作该设备下载目录。Windows MTP存储入口的后续核查被用户中断，未确认APK复制完成。下一步应先枚举实际可见存储位置，传输后核对文件长度与SHA-256，再通过正常安装界面更新；不得为覆盖失败直接卸载或清数据。
+
+用户说明已有华为开发者账号，但本轮未登录、未创建鸿蒙签名或独立鸿蒙工程。现有卓易通路径应先核对，不把鸿蒙原生重写视为安装现有APK的必要前提。调试授权弹框须由用户在平板确认，不通过电脑绕过。
 
 2026-07-11 通过标准 SDK ADB核验：
 

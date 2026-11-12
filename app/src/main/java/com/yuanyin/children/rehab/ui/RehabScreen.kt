@@ -19,6 +19,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -41,6 +45,8 @@ fun RehabScreen(
     onPlaybackAction: (RehabPlaybackAction) -> Unit = {},
 ) {
     val context = LocalContext.current
+    var motionReady by remember { mutableStateOf(false) }
+    var motionError by remember { mutableStateOf<String?>(null) }
     val permission =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
             if (it) onRecord() else onPermissionDenied()
@@ -54,6 +60,22 @@ fun RehabScreen(
             Text("元音康复", style = MaterialTheme.typography.headlineSmall)
             Text("当前元音 ${uiState.currentVowel.displayLabel}", style = MaterialTheme.typography.titleMedium)
         }
+        Text(
+            when {
+                motionError != null -> "舌体动画暂不可用：$motionError"
+                !motionReady -> "正在加载舌体动画"
+                else -> "左侧为正常参考，录音生成后可在右侧对比舌运动"
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color =
+                if (motionError !=
+                    null
+                ) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+        )
         Row(Modifier.fillMaxWidth().testTag("rehab-vowel-progress"), horizontalArrangement = Arrangement.SpaceBetween) {
             RehabVowel.entries.forEach { vowel ->
                 FilterChip(
@@ -80,6 +102,10 @@ fun RehabScreen(
             result = uiState.currentMotionResult.takeUnless { busy },
             positionMillis = uiState.playbackPositionMillis,
             modifier = Modifier.fillMaxWidth().weight(1f),
+            onViewerStatus = { ready, error ->
+                motionReady = ready
+                motionError = error
+            },
         )
         Text(
             if (uiState.isDemoCompleted) "示范已完成" else "先完整播放标准示范，再开始录音",

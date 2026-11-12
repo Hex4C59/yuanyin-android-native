@@ -1,0 +1,42 @@
+[
+  {
+    "group": "com.google.guava",
+    "name": "guava-parent",
+    "version": "33.3.1-jre",
+    "artifact": "guava-parent-33.3.1-jre.pom",
+    "sha256": "55441db27e8869dfefe053059bdf478bdc7e95585642bf391f0023345fd56287",
+    "url": "https://repo.maven.apache.org/maven2/com/google/guava/guava-parent/33.3.1-jre/guava-parent-33.3.1-jre.pom",
+    "publisherChecksumAlgorithm": "sha1",
+    "publisherAndCacheMatch": true
+  },
+  {
+    "group": "org.junit",
+    "name": "junit-bom",
+    "version": "5.10.2",
+    "artifact": "junit-bom-5.10.2.module",
+    "sha256": "de23b114b3e4119a8fe6eb17bed5a3852816698bace67071579d6d927ebb080a",
+    "url": "https://repo.maven.apache.org/maven2/org/junit/junit-bom/5.10.2/junit-bom-5.10.2.module",
+    "publisherChecksumAlgorithm": "sha256",
+    "publisherAndCacheMatch": true
+  },
+  {
+    "group": "org.junit",
+    "name": "junit-bom",
+    "version": "5.11.0",
+    "artifact": "junit-bom-5.11.0.module",
+    "sha256": "f7edbe67f22042708c410abc547408e5c476f409f556236a1179221274a2ed2d",
+    "url": "https://repo.maven.apache.org/maven2/org/junit/junit-bom/5.11.0/junit-bom-5.11.0.module",
+    "publisherChecksumAlgorithm": "sha256",
+    "publisherAndCacheMatch": true
+  },
+  {
+    "group": "org.jetbrains.kotlinx",
+    "name": "kotlinx-coroutines-bom",
+    "version": "1.8.0",
+    "artifact": "kotlinx-coroutines-bom-1.8.0.pom",
+    "sha256": "1239e9dbe1397cd5971342956b2511bc3ace7b641842e4372a088dcfa8b9ad55",
+    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-bom/1.8.0/kotlinx-coroutines-bom-1.8.0.pom",
+    "publisherChecksumAlgorithm": "sha256",
+    "publisherAndCacheMatch": true
+  }
+]

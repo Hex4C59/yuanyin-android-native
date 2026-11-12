@@ -90,9 +90,9 @@ android {
         // 应用针对并经过适配的 Android API 级别。
         targetSdk = 36
         // 用于系统和应用升级判断的内部版本号。
-        versionCode = 3
+        versionCode = 6
         // 面向用户显示的版本名称。
-        versionName = "0.1.2"
+        versionName = "0.1.5"
 
         // 将已校验的 API 地址编译为 BuildConfig.API_BASE_URL，供 Kotlin 代码读取。
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")

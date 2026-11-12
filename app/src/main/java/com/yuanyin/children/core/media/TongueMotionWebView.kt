@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.view.View
+import android.view.ViewGroup
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -31,6 +33,9 @@ class TongueMotionWebView(
 
     init {
         view.tag = this
+        view.layoutParams =
+            ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        view.setLayerType(View.LAYER_TYPE_SOFTWARE, null)
         view.settings.javaScriptEnabled = true
         view.settings.allowFileAccess = false
         view.settings.allowContentAccess = false
@@ -40,7 +45,7 @@ class TongueMotionWebView(
         view.settings.mediaPlaybackRequiresUserGesture = true
         view.isVerticalScrollBarEnabled = false
         view.isHorizontalScrollBarEnabled = false
-        view.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+        view.setBackgroundColor(android.graphics.Color.WHITE)
         view.webViewClient =
             object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(
@@ -170,6 +175,10 @@ class TongueMotionWebView(
     ) {
         if (released) return
         handler.removeCallbacks(loadTimeout)
+        if (ready) {
+            view.requestLayout()
+            view.postInvalidateOnAnimation()
+        }
         onViewerStatus(ready, error)
     }
 

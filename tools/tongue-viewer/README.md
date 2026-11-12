@@ -23,4 +23,4 @@ node tools/tongue-viewer/build.mjs
 
 `window.TongueViewer.load({vowel,motion?})`载入数据，`seek(milliseconds)`按原生音频时钟定位，`status()`返回加载或绘制错误。参考数据只用于标准示范，录音侧必须来自`data_source=inference`的服务端结果。不存在用固定患者样例填充真实结果的回退路径。
 
-HTML限制网络与外部资源；Android WebView进一步禁止网络访问、文件访问、内容访问和混合内容，不暴露JavaScript原生桥。普通WebView由控制器管理；唯一允许的初始页面地址在WebViewClient中精确拦截，返回APK内的HTML流，不向服务器请求该地址。其他页面导航拒绝，加载状态通过原生主线程计时，并在画面区域外显示加载或错误提示。
+HTML限制网络与外部资源；Android WebView进一步禁止网络访问、文件访问、内容访问和混合内容，不暴露JavaScript原生桥。普通WebView由控制器管理；唯一允许的初始页面地址在WebViewClient中精确拦截，返回APK内的HTML流，不向服务器请求该地址。其他页面导航拒绝。WebView使用明确的填满布局参数、软件绘制与不透明背景，就绪后请求布局和重绘；加载状态通过原生主线程计时并提升到康复页面，在动画容器外显示真实加载、成功说明或错误提示。平板上的实际版本与验证范围见P7.5d核查记录，不由组件配置本身推断兼容性。

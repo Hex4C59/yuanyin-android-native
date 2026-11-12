@@ -6,7 +6,9 @@ import android.webkit.WebView
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yuanyin.children.MainActivity
@@ -59,6 +61,7 @@ class TongueMotionWebViewInstrumentedTest {
         composeRule.waitUntil(30_000) { status.get() != null }
         assertNull(status.get()?.second)
         assertEquals(true, status.get()?.first)
+        composeRule.onNodeWithText("左侧为正常参考，录音生成后可在右侧对比舌运动").assertIsDisplayed()
         composeRule.runOnUiThread {
             assertTrue(webView.get()!!.view.isShown)
             assertTrue(webView.get()!!.view.width > 0 && webView.get()!!.view.height > 0)

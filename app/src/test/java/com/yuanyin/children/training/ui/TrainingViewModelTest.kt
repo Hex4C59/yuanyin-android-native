@@ -41,6 +41,7 @@ import com.yuanyin.children.training.data.TrainingCourseListResult
 import com.yuanyin.children.training.data.TrainingQuestionResult
 import com.yuanyin.children.training.data.TrainingRepository
 import com.yuanyin.children.training.data.TrainingStageListResult
+import com.yuanyin.children.training.model.SpokenExercise
 import com.yuanyin.children.training.model.TrainingChoiceFeedback
 import com.yuanyin.children.training.model.TrainingChoiceOption
 import com.yuanyin.children.training.model.TrainingCourse
@@ -66,6 +67,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -201,6 +203,45 @@ class TrainingViewModelTest {
             advanceUntilIdle()
             assertEquals(2, viewModel.questionState.value.requestedPage)
             assertEquals(4, repository.questionCalls)
+        }
+
+    @Test
+    fun `courses sharing a stage have independent resume and completion pages`() =
+        runTest(dispatcher) {
+            val other = COURSE.copy(id = 102)
+            val stage = CATALOG.stages.single()
+            repository.stageResult = TrainingStageListResult.Success(CATALOG)
+
+            fun enter(
+                course: TrainingCourse,
+                expectedPage: Int,
+            ) {
+                viewModel.clearSelectedCourse()
+                viewModel.loadStages("1001", course)
+                advanceUntilIdle()
+                repository.questionResult = auditoryQuestion(expectedPage)
+                viewModel.openStage("1001", stage)
+                advanceUntilIdle()
+                assertEquals(expectedPage, repository.requestedPage)
+            }
+
+            fun next() {
+                repository.questionResult = auditoryQuestion(2)
+                viewModel.nextQuestion("1001")
+                advanceUntilIdle()
+                assertEquals(2, repository.requestedPage)
+            }
+
+            enter(COURSE, 1)
+            next()
+            enter(other, 1)
+            next()
+            enter(COURSE, 2)
+            repository.completionResult = TrainingCompletionResult.Success
+            viewModel.completeAuditoryChoice("1001")
+            advanceUntilIdle()
+            enter(other, 2)
+            enter(COURSE, 1)
         }
 
     @Test
@@ -483,6 +524,63 @@ class TrainingViewModelTest {
             assertEquals(1, repository.breathCompletionCalls)
             assertEquals(2, repository.stageCalls)
             assertEquals(TrainingQuestionUiState(), viewModel.questionState.value)
+        }
+
+    @Test
+    fun `strength requires voice and a fresh strength reading before replay and completion`() =
+        runTest(dispatcher) {
+            val course = COURSE.copy(id = 9000, templateId = 9000)
+            val stage = DURATION_STAGE.copy(id = 9004, totalParts = 1)
+            val content = TrainingQuestionContent.Spoken(SpokenExercise.Strength, "/a/", "以舒适音量发音")
+            repository.stageResult = TrainingStageListResult.Success(DURATION_CATALOG.copy(stages = listOf(stage)))
+            viewModel.loadStages("1001", course)
+            advanceUntilIdle()
+            repository.questionResult =
+                TrainingQuestionResult.Success(TrainingQuestion(9004, 1, 1, stage.template, content))
+            viewModel.openStage("1001", stage)
+            advanceUntilIdle()
+            assertTrue(viewModel.questionState.value.practice.isPromptCompleted)
+            assertTrue(playback.played.isEmpty())
+
+            fun record() {
+                viewModel.startPracticeRecording()
+                advanceUntilIdle()
+                assertEquals(null, viewModel.questionState.value.practice.strength)
+                assertEquals(5_000L, capture.lastConfiguration?.maxDurationMillis)
+                viewModel.stopPracticeRecording()
+                advanceUntilIdle()
+            }
+
+            val voiced = voiceAnalyzer.silenceResult
+            voiceAnalyzer.silenceResult = VoiceAnalysisResult.Success(SilenceDetection(0, false, 0f, 0f))
+            record()
+            assertEquals(TrainingPracticeMessage.SilenceDetected, viewModel.questionState.value.practice.message)
+            assertTrue(voiceAnalyzer.strengthFiles.isEmpty())
+            voiceAnalyzer.silenceResult = voiced
+            record()
+            assertEquals(TrainingPracticeMessage.AnalysisFailed, viewModel.questionState.value.practice.message)
+            viewModel.completePracticeTraining("1001")
+            advanceUntilIdle()
+            assertEquals(0, repository.durationCompletionCalls)
+            assertEquals(2, fileStore.deleteCalls.count { it == fileStore.wavFile })
+
+            voiceAnalyzer.strengthResult = VoiceAnalysisResult.Success(VoiceStrength(38.5))
+            record()
+            assertEquals(38.5, viewModel.questionState.value.practice.strength)
+            assertEquals(2, voiceAnalyzer.strengthFiles.size)
+            assertTrue(voiceAnalyzer.durationFiles.isEmpty())
+            viewModel.togglePracticeRecordingPlayback()
+            advanceUntilIdle()
+            assertEquals(AudioSource.Local(fileStore.wavFile), playback.played.single())
+            playback.complete()
+            advanceUntilIdle()
+            record()
+            repository.completionResult = TrainingCompletionResult.Success
+            viewModel.completePracticeTraining("1001")
+            viewModel.completePracticeTraining("1001")
+            advanceUntilIdle()
+            assertEquals(1, repository.durationCompletionCalls)
+            assertEquals(4, fileStore.deleteCalls.count { it == fileStore.wavFile })
         }
 
     @Test
@@ -1603,6 +1701,7 @@ private class FakeTrainingRepository : TrainingRepository {
     var courseCalls = 0
     var stageCalls = 0
     var questionCalls = 0
+    var requestedPage = 0
     var completionCalls = 0
     var breathCompletionCalls = 0
     var durationCompletionCalls = 0
@@ -1637,6 +1736,7 @@ private class FakeTrainingRepository : TrainingRepository {
         page: Int,
     ): TrainingQuestionResult {
         questionCalls += 1
+        requestedPage = page
         return questionResult
     }
 
@@ -1815,7 +1915,8 @@ private class FakeTrainingAudioCapture : LeveledAudioCapture {
 }
 
 private class FakeTrainingAudioFileStore : AudioFileStore {
-    val deletedIds = mutableListOf<String>()
+    val deleteCalls = mutableListOf<AudioFile>()
+    val deletedIds: List<String> get() = deleteCalls.map { it.id }.distinct()
     val rawFile =
         AudioFile(
             id = "training-recording",
@@ -1840,7 +1941,7 @@ private class FakeTrainingAudioFileStore : AudioFileStore {
         AudioFileInfoResult.Success(AudioFileInfo(file, 0, 1))
 
     override suspend fun delete(file: AudioFile): AudioOperationResult {
-        if (file.id !in deletedIds) deletedIds += file.id
+        deleteCalls += file
         return AudioOperationResult.Accepted
     }
 
@@ -1900,8 +2001,14 @@ private class FakeTrainingVoiceAnalyzer : VoiceAnalyzer {
         return pitchResult
     }
 
-    override suspend fun detectStrength(wav: AudioFile): VoiceAnalysisResult<VoiceStrength> =
+    val strengthFiles = mutableListOf<AudioFile>()
+    var strengthResult: VoiceAnalysisResult<VoiceStrength> =
         VoiceAnalysisResult.Failure(VoiceAnalysisError.NativeFailure)
+
+    override suspend fun detectStrength(wav: AudioFile): VoiceAnalysisResult<VoiceStrength> {
+        strengthFiles += wav
+        return strengthResult
+    }
 
     override suspend fun detectTone(wav: AudioFile): VoiceAnalysisResult<VoiceTone> {
         toneFiles += wav

@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.yuanyin.children.R
 import com.yuanyin.children.core.stage.StageTemplate
+import com.yuanyin.children.training.model.SpokenExercise
 import com.yuanyin.children.training.model.TrainingCourse
 import com.yuanyin.children.training.model.TrainingQuestionContent
 import com.yuanyin.children.training.model.TrainingStage
@@ -389,6 +390,15 @@ private fun TrainingQuestionScreen(
     modifier: Modifier,
 ) {
     val stage = state.stage ?: return
+    val spoken = state.question?.content as? TrainingQuestionContent.Spoken
+    val guided = state.question?.content as? TrainingQuestionContent.Guided
+    val spokenLabel =
+        when (spoken?.exercise) {
+            SpokenExercise.Strength -> "声强"
+            SpokenExercise.Sentence -> "句子"
+            SpokenExercise.Rotation -> "轮转发音"
+            null -> null
+        }
     val isAuditoryDiscrimination = stage.template == StageTemplate.AuditoryDiscrimination
     val isAuditoryIdentification = stage.template == StageTemplate.AuditoryIdentification
     val isAuditoryChoice = isAuditoryDiscrimination || isAuditoryIdentification
@@ -403,7 +413,7 @@ private fun TrainingQuestionScreen(
     val isNewBreathTwo = stage.template == StageTemplate.NewBreathTwoTraining
     val isNewBreath = isNewBreathOne || isNewBreathTwo
     val isLocalRecordingPlayback =
-        isNewBreath || isPronounceTraining || isSyllablePronunciation || isWordLearning
+        spoken != null || isNewBreath || isPronounceTraining || isSyllablePronunciation || isWordLearning
     val isRecordingPractice =
         isBreathTraining ||
             isDurationTraining ||
@@ -413,9 +423,8 @@ private fun TrainingQuestionScreen(
             isSyllablePronunciation ||
             isWordLearning ||
             isNewBreath
-    val hasPracticePrompt =
-        (state.question?.content as? TrainingQuestionContent.Guided)?.exampleAudioUrl?.isNotBlank() == true
-    var showHelp by rememberSaveable(stage.id) {
+    val hasPracticePrompt = guided?.exampleAudioUrl?.isNotBlank() == true
+    var showHelp by rememberSaveable(state.course?.id, stage.id) {
         mutableStateOf((isAuditoryChoice || isRecordingPractice) && stage.learnedTimes == 0)
     }
     if (showHelp && isAuditoryChoice) {
@@ -427,11 +436,14 @@ private fun TrainingQuestionScreen(
     if (showHelp && isBreathTraining) {
         BreathTrainingHelp(onDismiss = { showHelp = false })
     }
-    if (showHelp && isDurationTraining) {
+    if (showHelp && spoken != null) {
+        SpokenTrainingHelp(spoken, onDismiss = { showHelp = false })
+    }
+    if (showHelp && isDurationTraining && guided != null) {
         DurationTrainingHelp(onDismiss = { showHelp = false })
     }
-    if (showHelp && isPitchControl) {
-        PitchControlHelp(onDismiss = { showHelp = false })
+    if (showHelp && isPitchControl && guided != null) {
+        PitchControlHelp(guided.pitchPrompt(), onDismiss = { showHelp = false })
     }
     if (showHelp && isToneTraining) {
         ToneTrainingHelp(onDismiss = { showHelp = false })
@@ -439,10 +451,10 @@ private fun TrainingQuestionScreen(
     if (showHelp && isPronounceTraining) {
         PronounceTrainingHelp(onDismiss = { showHelp = false })
     }
-    if (showHelp && isSyllablePronunciation) {
+    if (showHelp && isSyllablePronunciation && guided != null) {
         SyllablePronunciationHelp(onDismiss = { showHelp = false })
     }
-    if (showHelp && isWordLearning) {
+    if (showHelp && isWordLearning && guided != null) {
         WordLearningHelp(onDismiss = { showHelp = false })
     }
     if (showHelp && isNewBreath) {
@@ -488,6 +500,7 @@ private fun TrainingQuestionScreen(
                         Icons.Default.Info,
                         contentDescription =
                             when {
+                                spokenLabel != null -> "${spokenLabel}训练帮助"
                                 isBreathTraining -> "呼吸训练帮助"
                                 isDurationTraining -> "音长训练帮助"
                                 isPitchControl -> "音高控制训练帮助"
@@ -673,7 +686,8 @@ private fun TrainingQuestionScreen(
                 IconButton(
                     onClick = if (state.practice.isRecording) onStopPracticeRecording else requestPracticeRecording,
                     enabled =
-                        !state.isCompleting &&
+                        state.question != null &&
+                            !state.isCompleting &&
                             !state.practice.isAnalyzing &&
                             (state.practice.isRecording || state.practice.isPromptCompleted || isWordLearning),
                 ) {
@@ -681,6 +695,8 @@ private fun TrainingQuestionScreen(
                         if (state.practice.isRecording) Icons.Default.Stop else Icons.Default.Mic,
                         contentDescription =
                             when {
+                                spokenLabel != null && state.practice.isRecording -> "停止${spokenLabel}录音"
+                                spokenLabel != null -> "开始${spokenLabel}录音"
                                 state.practice.isRecording && isBreathTraining -> "停止呼吸录音"
                                 state.practice.isRecording && isNewBreath -> "停止呼吸动作录音"
                                 state.practice.isRecording && isPitchControl -> "停止音高录音"
@@ -728,12 +744,10 @@ private fun TrainingQuestionScreen(
                             !state.isCompleting &&
                             !state.practice.isRecording &&
                             !state.practice.isAnalyzing &&
-                            (!isNewBreath || state.practice.hasRecorded) &&
+                            state.question != null &&
+                            (!isLocalRecordingPlayback || state.practice.hasRecorded) &&
                             (!isPitchControl || state.practice.hasRecorded) &&
-                            (!isToneTraining || state.practice.hasRecorded) &&
-                            (!isPronounceTraining || state.practice.hasRecorded) &&
-                            (!isSyllablePronunciation || state.practice.hasRecorded) &&
-                            (!isWordLearning || state.practice.hasRecorded),
+                            (!isToneTraining || state.practice.hasRecorded),
                 ) {
                     if (state.isCompleting) {
                         CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -742,6 +756,7 @@ private fun TrainingQuestionScreen(
                             Icons.Default.Check,
                             contentDescription =
                                 when {
+                                    spokenLabel != null -> "完成${spokenLabel}训练"
                                     isBreathTraining -> "完成呼吸训练"
                                     isNewBreathOne -> "完成呼吸动作训练"
                                     isNewBreathTwo -> "完成深呼吸训练"
@@ -791,6 +806,7 @@ private fun QuestionContent(
     onPracticeGuideClick: () -> Unit,
 ) {
     when (content) {
+        is TrainingQuestionContent.Spoken -> SpokenTrainingContent(content, practice)
         is TrainingQuestionContent.Choice ->
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val isWide = maxWidth >= 600.dp
@@ -926,13 +942,12 @@ private fun QuestionContent(
                     "发音 ${content.title}"
                 } else if (isSyllable) {
                     "音节 ${content.title}"
+                } else if (isWord && content.title == "点击录音按钮，朗读图片右侧词语") {
+                    "点击麦克风，朗读下面的词语"
+                } else if (isPitch) {
+                    content.pitchPrompt()
                 } else if (hasImageGuideAudio) {
-                    content.title
-                        .substringBefore("，点击图片播放标准音")
-                        .substringBefore(",点击图片播放标准音")
-                        .replace("发音/", "发音 /")
-                        .replace("发音ba", "发音 ba")
-                        .trim()
+                    content.promptWithoutPlaybackHint().replace("发音/", "发音 /")
                 } else {
                     content.title
                 }
@@ -1190,7 +1205,7 @@ private fun QuestionContent(
                             template == StageTemplate.PronounceTraining -> Text("观看指导视频后，点击麦克风练习发音")
                             template == StageTemplate.SyllablePronunciation ->
                                 Text("观看指导视频后，点击麦克风练习音节发音")
-                            template == StageTemplate.PitchControl -> Text("点击麦克风并发音 ba")
+                            template == StageTemplate.PitchControl -> Text("请按上方提示发音，录音后可查看音高")
                             template == StageTemplate.ToneTraining -> Text("点击麦克风，按照图片中的拼音发音")
                             else -> Text("点击麦克风并尽可能持续发音")
                         }
@@ -1199,6 +1214,64 @@ private fun QuestionContent(
             }
         }
     }
+}
+
+@Composable
+private fun SpokenTrainingContent(
+    content: TrainingQuestionContent.Spoken,
+    practice: TrainingPracticeUiState,
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(YuanyinLayout.sectionSpacing),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(YuanyinLayout.sectionSpacing, Alignment.CenterVertically),
+    ) {
+        item {
+            Text(
+                content.phrase,
+                style = MaterialTheme.typography.displaySmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary,
+                textAlign = TextAlign.Center,
+            )
+        }
+        item { Text(content.instruction, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center) }
+        item {
+            when {
+                practice.isRecording -> {
+                    Text("正在录音，点击停止按钮结束")
+                    LinearProgressIndicator(
+                        progress = { practice.inputLevelPercent / 100f },
+                        modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
+                    )
+                }
+                practice.isAnalyzing -> Text("正在分析录音…")
+                practice.strength != null ->
+                    Text("本次声强读数 ${String.format(Locale.ROOT, "%.1f", practice.strength)}")
+                practice.hasRecorded -> Text("已检测到声音，可以回放本次录音")
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpokenTrainingHelp(
+    content: TrainingQuestionContent.Spoken,
+    onDismiss: () -> Unit,
+) {
+    val seconds = if (content.exercise == SpokenExercise.Strength) 5 else 10
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("帮助") },
+        text = {
+            Text(
+                "${content.instruction}\n\n录音将在 $seconds 秒后自动结束，也可以点击停止按钮提前结束。" +
+                    "检测到有效声音后，可以回放录音或完成训练。",
+            )
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("知道了") } },
+    )
 }
 
 @Composable
@@ -1370,15 +1443,24 @@ private fun DurationTrainingHelp(onDismiss: () -> Unit) {
     )
 }
 
+private fun TrainingQuestionContent.Guided.promptWithoutPlaybackHint(): String =
+    title.substringBefore("，点击图片播放标准音").substringBefore(",点击图片播放标准音").trim()
+
+private fun TrainingQuestionContent.Guided.pitchPrompt(): String =
+    promptWithoutPlaybackHint().replace("并发音", "并发音 ").trim()
+
 @Composable
-private fun PitchControlHelp(onDismiss: () -> Unit) {
+private fun PitchControlHelp(
+    prompt: String,
+    onDismiss: () -> Unit,
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("帮助") },
         text = {
             Text(
-                "等待领读音频播放结束，点击录音按钮并发音 ba；点击图片可播放标准音。\n\n" +
-                    "录音按钮变为停止图标时表示正在录音，可再次点击停止；未手动停止时，录音将在10秒后自动结束。\n\n" +
+                "等领读音频播放结束后，$prompt。点击图片可播放标准音。\n\n" +
+                    "录音时可点击停止按钮。录音最长 10 秒。\n\n" +
                     "录音结束后，画面动画会反馈本次发音的音高。",
             )
         },

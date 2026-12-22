@@ -34,6 +34,7 @@ import com.yuanyin.children.training.data.TrainingCourseListResult
 import com.yuanyin.children.training.data.TrainingQuestionResult
 import com.yuanyin.children.training.data.TrainingRepository
 import com.yuanyin.children.training.data.TrainingStageListResult
+import com.yuanyin.children.training.model.SpokenExercise
 import com.yuanyin.children.training.model.TrainingCourse
 import com.yuanyin.children.training.model.TrainingQuestion
 import com.yuanyin.children.training.model.TrainingQuestionContent
@@ -83,6 +84,7 @@ data class TrainingPracticeUiState(
     val isRecordingPlaybackPlaying: Boolean = false,
     val isAnalyzing: Boolean = false,
     val durationSeconds: Double? = null,
+    val strength: Double? = null,
     val durationFeedbackSequence: Int = 0,
     val pitchHz: Double? = null,
     val pitchFeedbackSeconds: Double? = null,
@@ -155,7 +157,7 @@ class TrainingViewModel(
     private var activeWavFile: AudioFile? = null
     private var activePlpFile: PlpFeatureFile? = null
     private var activeRecordingTemplate: StageTemplate? = null
-    private val restoredPageByStage = mutableMapOf<Int, Int>()
+    private val restoredPages = mutableMapOf<CourseStageKey, Int>()
     private val playbackQueue = ArrayDeque<String>()
     private var sequencePlayback = false
     private var activePlayback = ActiveTrainingPlayback.None
@@ -341,7 +343,7 @@ class TrainingViewModel(
     ) {
         val course = mutableStageState.value.course ?: return
         if (!stage.isUnlocked || stage.totalParts == 0) return
-        val page = restoredPageByStage[stage.id]?.coerceIn(1, stage.totalParts) ?: 1
+        val page = restoredPages[CourseStageKey(course.id, stage.id)]?.coerceIn(1, stage.totalParts) ?: 1
         loadQuestion(userId, course, stage, page)
     }
 
@@ -415,7 +417,7 @@ class TrainingViewModel(
         val state = mutableQuestionState.value
         val wav = activeWavFile ?: return
         if (
-            state.stage?.template !in LOCAL_RECORDING_PLAYBACK_TEMPLATES ||
+            (state.stage?.template !in LOCAL_RECORDING_PLAYBACK_TEMPLATES && !state.isStrength) ||
             !state.practice.hasRecorded ||
             state.practice.isRecording ||
             state.practice.isAnalyzing ||
@@ -493,6 +495,7 @@ class TrainingViewModel(
                                         isRecordingPlaybackPlaying = false,
                                         isAnalyzing = false,
                                         durationSeconds = null,
+                                        strength = null,
                                         pitchHz = null,
                                         pitchFeedbackSeconds = null,
                                         detectedTone = null,
@@ -615,7 +618,7 @@ class TrainingViewModel(
                         )
                 ) {
                     TrainingCompletionResult.Success -> {
-                        restoredPageByStage.remove(stage.id)
+                        restoredPages.remove(CourseStageKey(course.id, stage.id))
                         mutableQuestionState.value = TrainingQuestionUiState()
                         loadStages(userId, course, force = true)
                     }
@@ -640,7 +643,7 @@ class TrainingViewModel(
             state.practice.isRecording ||
             state.practice.isAnalyzing ||
             stage.template !in RECORDING_PRACTICE_TEMPLATES ||
-            (stage.template in RECORDING_REQUIRED_TEMPLATES && !state.practice.hasRecorded) ||
+            ((stage.template in RECORDING_REQUIRED_TEMPLATES || state.isStrength) && !state.practice.hasRecorded) ||
             (
                 stage.template == StageTemplate.ToneTraining &&
                     (!state.practice.hasRecorded || activeRawFile == null || activePlpFile == null)
@@ -694,7 +697,7 @@ class TrainingViewModel(
                         }
                 ) {
                     TrainingCompletionResult.Success -> {
-                        restoredPageByStage.remove(stage.id)
+                        restoredPages.remove(CourseStageKey(course.id, stage.id))
                         discardActiveAudioFiles()
                         activeRecordingTemplate = null
                         resetBreathDetection()
@@ -912,12 +915,16 @@ class TrainingViewModel(
                 val nextState =
                     when (val result = repository.getQuestion(userId, course, stage, page)) {
                         is TrainingQuestionResult.Success -> {
-                            restoredPageByStage[stage.id] = page
+                            restoredPages[CourseStageKey(course.id, stage.id)] = page
                             TrainingQuestionUiState(
                                 course = course,
                                 stage = stage,
                                 requestedPage = page,
                                 question = result.question,
+                                practice =
+                                    TrainingPracticeUiState(
+                                        isPromptCompleted = result.question.content is TrainingQuestionContent.Spoken,
+                                    ),
                             )
                         }
                         TrainingQuestionResult.Empty ->
@@ -944,10 +951,12 @@ class TrainingViewModel(
                     }
                 mutableQuestionState.value = nextState
                 val question = nextState.question
-                if (stage.template in RECORDING_PRACTICE_TEMPLATES && question != null) {
-                    if (stage.template != StageTemplate.WordLearning) {
-                        startPracticePrompt(question.content as TrainingQuestionContent.Guided)
-                    }
+                if (
+                    stage.template in RECORDING_PRACTICE_TEMPLATES &&
+                    stage.template != StageTemplate.WordLearning &&
+                    question?.content is TrainingQuestionContent.Guided
+                ) {
+                    startPracticePrompt(question.content)
                 }
             }
     }
@@ -975,7 +984,12 @@ class TrainingViewModel(
             viewModelScope.launch {
                 when (template) {
                     StageTemplate.BreathTraining -> completeBreathRecording(recording)
-                    StageTemplate.DurationTraining -> analyzeDurationRecording(recording)
+                    StageTemplate.DurationTraining ->
+                        if (mutableQuestionState.value.isStrength) {
+                            analyzeLocalPlaybackRecording(recording, measureStrength = true)
+                        } else {
+                            analyzeDurationRecording(recording)
+                        }
                     StageTemplate.PitchControl -> analyzePitchRecording(recording)
                     StageTemplate.ToneTraining -> analyzeToneRecording(recording)
                     StageTemplate.NewBreathOneTraining,
@@ -1059,7 +1073,10 @@ class TrainingViewModel(
         }
     }
 
-    private suspend fun analyzeLocalPlaybackRecording(recording: AudioRecording) {
+    private suspend fun analyzeLocalPlaybackRecording(
+        recording: AudioRecording,
+        measureStrength: Boolean = false,
+    ) {
         if (recording.file != activeRawFile) return
         mutableQuestionState.value =
             mutableQuestionState.value.copy(
@@ -1089,6 +1106,18 @@ class TrainingViewModel(
                     updatePracticeFailure(TrainingPracticeMessage.SilenceDetected)
                     return
                 }
+                val strength =
+                    if (measureStrength) {
+                        when (val reading = voiceAnalyzer.detectStrength(wav)) {
+                            is VoiceAnalysisResult.Failure -> {
+                                updatePracticeFailure(TrainingPracticeMessage.AnalysisFailed)
+                                return
+                            }
+                            is VoiceAnalysisResult.Success -> reading.value.value
+                        }
+                    } else {
+                        null
+                    }
                 activeRecordingTemplate = null
                 val state = mutableQuestionState.value
                 mutableQuestionState.value =
@@ -1097,6 +1126,7 @@ class TrainingViewModel(
                             state.practice.copy(
                                 isAnalyzing = false,
                                 hasRecorded = true,
+                                strength = strength,
                                 isRecordingPlaybackPlaying = false,
                                 message = null,
                             ),
@@ -1245,6 +1275,7 @@ class TrainingViewModel(
                         hasRecorded = false,
                         isRecordingPlaybackPlaying = false,
                         durationSeconds = null,
+                        strength = null,
                         pitchHz = null,
                         pitchFeedbackSeconds = null,
                         detectedTone = null,
@@ -1385,6 +1416,14 @@ private enum class TrainingPlaybackPurpose {
     PracticeFeedback,
     PracticeRecording,
 }
+
+private val TrainingQuestionUiState.isStrength: Boolean
+    get() = (question?.content as? TrainingQuestionContent.Spoken)?.exercise == SpokenExercise.Strength
+
+private data class CourseStageKey(
+    val courseId: Int,
+    val stageId: Int,
+)
 
 private data class ActiveTrainingPlayback(
     val source: AudioSource? = null,

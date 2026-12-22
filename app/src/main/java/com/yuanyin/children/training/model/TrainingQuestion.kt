@@ -14,7 +14,23 @@ data class TrainingQuestion(
     }
 }
 
+enum class SpokenExercise {
+    Strength,
+    Sentence,
+    Rotation,
+}
+
 sealed interface TrainingQuestionContent {
+    data class Spoken(
+        val exercise: SpokenExercise,
+        val phrase: String,
+        val instruction: String,
+    ) : TrainingQuestionContent {
+        init {
+            require(phrase.isNotBlank() && instruction.isNotBlank())
+        }
+    }
+
     data class Choice(
         val promptAudioUrl: String,
         val options: List<TrainingChoiceOption>,

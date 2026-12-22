@@ -24,6 +24,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.yuanyin.children.MainActivity
 import com.yuanyin.children.core.media.Media3VideoPlayerFactory
 import com.yuanyin.children.core.stage.StageTemplate
+import com.yuanyin.children.training.model.SpokenExercise
 import com.yuanyin.children.training.model.TrainingChoiceFeedback
 import com.yuanyin.children.training.model.TrainingChoiceOption
 import com.yuanyin.children.training.model.TrainingCourse
@@ -621,7 +622,7 @@ class TrainingScreensInstrumentedTest {
                                         template = StageTemplate.PitchControl,
                                         content =
                                             TrainingQuestionContent.Guided(
-                                                title = "点击录音按钮并发音ba，点击图片播放标准音",
+                                                title = "点击录音按钮并发音ɑ",
                                                 instruction = "",
                                                 imageUrl = "",
                                                 posterUrl = "http://10.10.16.135/pitch.png",
@@ -656,6 +657,11 @@ class TrainingScreensInstrumentedTest {
             }
         }
 
+        composeRule.onNodeWithText("点击录音按钮并发音 ɑ").assertIsDisplayed()
+        composeRule.onNodeWithText("点击麦克风并发音 ba").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("音高控制训练帮助").performClick()
+        composeRule.onNodeWithText("点击录音按钮并发音 ɑ。", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("知道了").performClick()
         composeRule.onNodeWithContentDescription("重播音高提示音").performClick()
         assertEquals(1, promptClicks)
         composeRule.onNodeWithTag("guided-media").assertIsEnabled().performClick()
@@ -1272,6 +1278,79 @@ class TrainingScreensInstrumentedTest {
         assertEquals(1, playbackClicks)
         composeRule.onNodeWithContentDescription("下一题").assertIsEnabled().performClick()
         assertEquals(1, nextClicks)
+    }
+
+    @Test
+    fun spokenExercisesUseTheirOwnHelpRecordingAndCompletionControls() {
+        val course = trainingCourse().copy(id = 9000, templateId = 9000)
+        val state = mutableStateOf(TrainingQuestionUiState())
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                TrainingCatalogScreen(
+                    courseState = TrainingCourseUiState(hasLoaded = true, courses = listOf(course)),
+                    stageState = TrainingStageUiState(course = course),
+                    questionState = state.value,
+                    expanded = false,
+                    onCoursesVisible = {},
+                    onCourseClick = {},
+                    onCourseBack = {},
+                    onCourseRetry = {},
+                    onStageRetry = {},
+                )
+            }
+        }
+
+        fun checkExercise(
+            id: Int,
+            template: StageTemplate,
+            label: String,
+            content: TrainingQuestionContent.Spoken,
+        ) {
+            val stage = TrainingStage(id, "${label}训练", 0, true, 1, template, "")
+            val practice = TrainingPracticeUiState(isPromptCompleted = true)
+            composeRule.runOnIdle {
+                state.value =
+                    TrainingQuestionUiState(
+                        course = course,
+                        stage = stage,
+                        question = TrainingQuestion(id, 1, 1, template, content),
+                        practice = practice,
+                    )
+            }
+            composeRule.onNodeWithText("${content.instruction}\n\n录音将在", substring = true).assertIsDisplayed()
+            composeRule.onNodeWithText("知道了").performClick()
+            composeRule.onNodeWithText(content.phrase).assertIsDisplayed()
+            composeRule.onNodeWithText(content.instruction).assertIsDisplayed()
+            composeRule.onNodeWithContentDescription("开始${label}录音").assertIsEnabled()
+            composeRule.onNodeWithContentDescription("播放本地录音").assertIsNotEnabled()
+            composeRule.onNodeWithContentDescription("完成${label}训练").assertIsNotEnabled()
+            val strength = if (content.exercise == SpokenExercise.Strength) 38.5 else null
+            composeRule.runOnIdle {
+                state.value = state.value.copy(practice = practice.copy(hasRecorded = true, strength = strength))
+            }
+            if (strength != null) composeRule.onNodeWithText("本次声强读数 38.5").assertIsDisplayed()
+            composeRule.onNodeWithContentDescription("播放本地录音").assertIsEnabled()
+            composeRule.onNodeWithContentDescription("完成${label}训练").assertIsEnabled()
+        }
+
+        checkExercise(
+            9004,
+            StageTemplate.DurationTraining,
+            "声强",
+            TrainingQuestionContent.Spoken(SpokenExercise.Strength, "/a/", "以舒适音量持续发音。"),
+        )
+        checkExercise(
+            9008,
+            StageTemplate.WordLearning,
+            "句子",
+            TrainingQuestionContent.Spoken(SpokenExercise.Sentence, "今天天气很好。", "朗读完整句子。"),
+        )
+        checkExercise(
+            9009,
+            StageTemplate.SyllablePronunciation,
+            "轮转发音",
+            TrainingQuestionContent.Spoken(SpokenExercise.Rotation, "pa-ta-ka", "连续、清晰地朗读。"),
+        )
     }
 
     @Test

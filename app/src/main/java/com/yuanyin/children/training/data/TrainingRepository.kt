@@ -13,6 +13,7 @@ import com.yuanyin.children.core.stage.StageTemplate
 import com.yuanyin.children.core.stage.StageTemplateFamily
 import com.yuanyin.children.core.stage.StageTemplateRegistry
 import com.yuanyin.children.core.stage.StageTemplateResolution
+import com.yuanyin.children.training.model.SpokenExercise
 import com.yuanyin.children.training.model.TrainingChoiceFeedback
 import com.yuanyin.children.training.model.TrainingChoiceOption
 import com.yuanyin.children.training.model.TrainingCourse
@@ -611,13 +612,56 @@ class DefaultTrainingRepository(
         ) {
             return TrainingQuestionResult.InvalidResponse
         }
-        val root =
-            runCatching { json.parseToJsonElement(dto.data.orEmpty()) as? JsonObject }
-                .getOrNull() ?: return TrainingQuestionResult.InvalidResponse
-        val content = root.toQuestionContent(stage.template) ?: return TrainingQuestionResult.InvalidResponse
+        val data = dto.data ?: return TrainingQuestionResult.InvalidResponse
+        val content =
+            if (data.isEmpty()) {
+                sharedBreathingLesson(course, stage, page, partId)
+            } else {
+                val root =
+                    runCatching { json.parseToJsonElement(data) as? JsonObject }
+                        .getOrNull() ?: return TrainingQuestionResult.InvalidResponse
+                when (val exercise = TrainingCourseExposurePolicy.spokenExercise(course, stage.id)) {
+                    null -> root.toQuestionContent(stage.template)
+                    else -> root.spokenContent(exercise)
+                }
+            } ?: return TrainingQuestionResult.InvalidResponse
         return TrainingQuestionResult.Success(
-            TrainingQuestion(partId, page, stage.totalParts, stage.template, content),
+            TrainingQuestion(
+                partId,
+                page,
+                stage.totalParts,
+                stage.template,
+                content.correctLessonText(course, stage, partId),
+            ),
         )
+    }
+
+    private fun JsonObject.spokenContent(exercise: SpokenExercise): TrainingQuestionContent.Spoken? {
+        val text = text("text")?.cleanMarkup().orEmpty()
+        val title = text("title")?.cleanMarkup().orEmpty()
+        return when (exercise) {
+            SpokenExercise.Strength -> {
+                val instruction = "点击录音按钮并以舒适音量持续发 /a/。"
+                if (text != "请尽可能持续发音/a:/" && text != instruction) return null
+                TrainingQuestionContent.Spoken(exercise, "/a/", instruction)
+            }
+            SpokenExercise.Sentence -> {
+                val instruction = "点击录音按钮，朗读完整句子。"
+                val sentence =
+                    when {
+                        title == instruction && text.isNotBlank() -> text
+                        title == "点击录音按钮，朗读图片右侧词语" && text == "mā ma\n妈 妈" -> "今天天气很好。"
+                        else -> return null
+                    }
+                TrainingQuestionContent.Spoken(exercise, sentence, instruction)
+            }
+            SpokenExercise.Rotation -> {
+                if (this["rotation_training"] != JsonPrimitive(true)) return null
+                val phrase = text("picture_text")?.cleanMarkup()?.takeIf(String::isNotBlank) ?: return null
+                val instruction = text("txt_url")?.cleanMarkup()?.takeIf(String::isNotBlank) ?: return null
+                TrainingQuestionContent.Spoken(exercise, phrase, instruction)
+            }
+        }
     }
 
     private fun JsonObject.toQuestionContent(
@@ -763,6 +807,15 @@ class DefaultTrainingRepository(
     private fun String.withMp3ExtensionOrNull(label: String): String? {
         val uri = runCatching { URI(this) }.getOrNull() ?: return null
         val path = uri.path ?: return null
+        // These two distractors have alternate artwork with no matching MP3. Use the same
+        // pronunciation served for that label when it is the correct answer in the same lesson.
+        val courseMedia = "/lansys/local-media/course/"
+        if (path == "${courseMedia}standard/once/listening/listening_option_bi.png" && label == "笔(bǐ)") {
+            return "${courseMedia}standard/once/listening/bi.mp3".approvedInternalMediaUrlOrNull()
+        }
+        if (path == "${courseMedia}standard/first/listening/pa.png" && label == "爬(pá)") {
+            return "${courseMedia}beginner/first/listening/pa2.mp3".approvedInternalMediaUrlOrNull()
+        }
         val extensionStart = path.lastIndexOf('.')
         if (extensionStart <= path.lastIndexOf('/')) return null
         val fileStart = path.lastIndexOf('/') + 1

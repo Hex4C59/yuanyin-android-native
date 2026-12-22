@@ -13,12 +13,15 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.yuanyin.children.MainActivity
@@ -1445,10 +1448,13 @@ class TrainingScreensInstrumentedTest {
         composeRule.onNodeWithText("点击图片或文字播放标准发音", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("知道了").performClick()
         composeRule.onNodeWithText("bá luó bo", substring = true).assertIsDisplayed()
+        assertQuestionActions("上一题", "播放词语标准音", "播放本地录音", "开始词语录音", "下一题")
         composeRule.onNodeWithContentDescription("播放词语标准音").assertIsEnabled().performClick()
         assertEquals(1, standardAudioClicks)
         composeRule.onNodeWithContentDescription("下一题").assertIsNotEnabled()
-        composeRule.onNodeWithContentDescription("开始词语录音").assertIsEnabled().performClick()
+        composeRule.onNodeWithContentDescription("开始词语录音").assertIsEnabled().performTouchInput {
+            click(center.copy(y = height - 4.dp.toPx()))
+        }
         assertEquals(1, recordClicks)
         composeRule.onNodeWithText("录音中，最长10秒").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("停止词语录音").performClick()
@@ -1570,13 +1576,19 @@ class TrainingScreensInstrumentedTest {
         val sequenceBounds =
             composeRule.onNodeWithContentDescription("播放全部示范音").fetchSemanticsNode().boundsInRoot
         assertEquals(rootBounds.center.x, sequenceBounds.center.x, rootBounds.width * 0.03f)
+        assertQuestionActions("上一题", "播放全部示范音", "完成听觉分辨训练")
+        captureRoot("training-question-controls.png")
         composeRule.onNodeWithText("第 2 题").assertDoesNotExist()
         composeRule.onNodeWithText("2/2").assertIsDisplayed()
         composeRule.onNodeWithText("啊").performClick()
         assertEquals("http://10.10.16.135/one.mp3", choiceUrl)
-        composeRule.onNodeWithContentDescription("播放全部示范音").performClick()
+        composeRule.onNodeWithContentDescription("播放全部示范音").performTouchInput {
+            click(center.copy(y = height - 4.dp.toPx()))
+        }
         composeRule.onNodeWithTag("auditory-sequence-buffering", useUnmergedTree = true).assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("停止示范音").assertIsDisplayed().performClick()
+        composeRule.onNodeWithContentDescription("停止示范音").assertIsDisplayed().performTouchInput {
+            click(center.copy(y = 4.dp.toPx()))
+        }
         composeRule.onNodeWithTag("auditory-sequence-buffering", useUnmergedTree = true).assertDoesNotExist()
         composeRule.onNodeWithContentDescription("完成听觉分辨训练").performClick()
         assertEquals(2, sequenceClicks)
@@ -1697,6 +1709,27 @@ class TrainingScreensInstrumentedTest {
                         ),
                 ),
         )
+
+    private fun assertQuestionActions(vararg descriptions: String) {
+        val density = composeRule.activity.resources.displayMetrics.density
+        val root = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
+        val large = root.width >= 600 * density && root.height >= 480 * density
+        val target = (if (large) 68 else 48) * density
+        val clearance = (if (large) 40 else 20) * density
+        val buttons =
+            descriptions.map { description ->
+                composeRule
+                    .onNodeWithContentDescription(description)
+                    .assertIsDisplayed()
+                    .fetchSemanticsNode()
+                    .boundsInRoot
+            }
+        buttons.forEachIndexed { index, bounds ->
+            assertTrue(descriptions[index], bounds.width >= target - 1 && bounds.height >= target - 1)
+            assertTrue(descriptions[index], root.bottom - bounds.bottom >= clearance - 1)
+            assertTrue(descriptions[index], buttons.take(index).none { it.overlaps(bounds) })
+        }
+    }
 
     private fun assertGuidedContentLayout(expectedAspectRatio: Float) {
         val instructionBounds =

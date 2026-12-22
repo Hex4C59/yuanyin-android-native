@@ -81,7 +81,9 @@ import com.yuanyin.children.evaluation.model.CognitiveGroup
 import com.yuanyin.children.evaluation.model.CognitiveQuestion
 import com.yuanyin.children.evaluation.model.EvaluationTemplate
 import com.yuanyin.children.ui.InternalMediaImage
+import com.yuanyin.children.ui.QuestionActionBar
 import com.yuanyin.children.ui.YuanyinLayout
+import com.yuanyin.children.ui.questionBottomInsets
 import kotlin.math.roundToInt
 
 @Composable
@@ -384,7 +386,7 @@ private fun EvaluationExecutionScreen(
             permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
-    Column(modifier.fillMaxSize().testTag("evaluation-execution-screen")) {
+    Column(modifier.fillMaxSize().questionBottomInsets().testTag("evaluation-execution-screen")) {
         AssessmentBackRow(template.name, onBack)
         when {
             state.isLoading -> LoadingState(Modifier.weight(1f))
@@ -417,6 +419,7 @@ private fun EvaluationExerciseContent(
     var selectedOption by rememberSaveable(exercise.partId) { mutableStateOf<String?>(null) }
     BoxWithConstraints(modifier.fillMaxSize()) {
         val wide = maxWidth >= 840.dp
+        val compact = maxWidth < 340.dp
         val visual: @Composable (Modifier) -> Unit = { visualModifier ->
             Card(
                 modifier = visualModifier.aspectRatio(4f / 3f).testTag("evaluation-visual"),
@@ -430,7 +433,7 @@ private fun EvaluationExerciseContent(
                 ) {
                     if (exercise.options.isNotEmpty()) {
                         LazyVerticalGrid(
-                            columns = GridCells.Adaptive(120.dp),
+                            columns = GridCells.Adaptive(if (compact) 100.dp else 120.dp),
                             modifier = Modifier.fillMaxSize(),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -502,7 +505,7 @@ private fun EvaluationExerciseContent(
         }
         val controls: @Composable (Modifier) -> Unit = { controlsModifier ->
             Column(
-                controlsModifier.padding(horizontal = 8.dp).testTag("evaluation-controls"),
+                controlsModifier.padding(horizontal = if (compact) 0.dp else 8.dp).testTag("evaluation-controls"),
             ) {
                 Text(
                     exercise.instruction,
@@ -560,9 +563,14 @@ private fun EvaluationExerciseContent(
                         OutlinedButton(
                             onClick = onPlaySample,
                             enabled = !state.isRecording && !state.isSubmitting,
-                            modifier = Modifier.weight(1f).height(60.dp),
+                            modifier = Modifier.weight(1f).heightIn(min = 60.dp),
+                            contentPadding = PaddingValues(8.dp),
                         ) {
-                            Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null)
+                            Icon(
+                                Icons.AutoMirrored.Filled.VolumeUp,
+                                contentDescription = null,
+                                modifier = Modifier.size(28.dp),
+                            )
                             Spacer(Modifier.width(8.dp))
                             Text("播放标准音")
                         }
@@ -575,11 +583,13 @@ private fun EvaluationExerciseContent(
                                 else -> onRecord
                             },
                         enabled = !state.isProcessing && !state.isSubmitting && !state.isCompleted,
-                        modifier = Modifier.weight(1f).height(60.dp).testTag("evaluation-record"),
+                        modifier = Modifier.weight(1f).heightIn(min = 60.dp).testTag("evaluation-record"),
+                        contentPadding = PaddingValues(8.dp),
                     ) {
                         Icon(
                             if (state.isRecording) Icons.Default.Stop else Icons.Default.Mic,
                             contentDescription = null,
+                            modifier = Modifier.size(28.dp),
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
@@ -607,12 +617,15 @@ private fun EvaluationExerciseContent(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     visual(Modifier.weight(1.15f).widthIn(max = 760.dp))
-                    controls(Modifier.weight(0.85f).widthIn(max = 460.dp))
+                    controls(Modifier.weight(0.85f).widthIn(max = 460.dp).verticalScroll(rememberScrollState()))
                 }
             }
         } else {
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = if (compact) 0.dp else 20.dp, vertical = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
@@ -862,17 +875,13 @@ private fun QuestionNavigation(
     onPrevious: () -> Unit,
     onNext: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = onPrevious, enabled = current > 1) {
-            Icon(Icons.AutoMirrored.Filled.NavigateBefore, contentDescription = "上一题")
+    QuestionActionBar {
+        ActionButton(onClick = onPrevious, enabled = current > 1) {
+            ActionIcon(Icons.AutoMirrored.Filled.NavigateBefore, contentDescription = "上一题")
         }
         Text("$current / $total", fontWeight = FontWeight.Medium)
-        IconButton(onClick = onNext, enabled = current < total) {
-            Icon(Icons.AutoMirrored.Filled.NavigateNext, contentDescription = "下一题")
+        ActionButton(onClick = onNext, enabled = current < total) {
+            ActionIcon(Icons.AutoMirrored.Filled.NavigateNext, contentDescription = "下一题")
         }
     }
 }

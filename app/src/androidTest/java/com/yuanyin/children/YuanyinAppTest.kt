@@ -242,10 +242,20 @@ class YuanyinAppTest {
 
         composeRule.onNodeWithText("系统评估").performClick()
         composeRule.onNodeWithText("发音评估").assertIsDisplayed()
+        composeRule.onNodeWithTag("evaluation-catalog").performScrollToNode(hasText("认知评估"))
         composeRule.onNodeWithText("认知评估").assertIsDisplayed()
-        composeRule.onNodeWithTag("cognitive-group-4").performClick()
+        composeRule.onNodeWithTag("evaluation-catalog").performScrollToNode(hasText("MoCA"))
+        composeRule.onNodeWithTag("cognitive-group-4").assertIsDisplayed().performClick()
         composeRule.onNodeWithTag("cognitive-question-screen").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("训练").assertDoesNotExist()
+        val density = composeRule.activity.resources.displayMetrics.density
+        val root = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
+        listOf("上一题", "下一题").forEach { label ->
+            val button = composeRule.onNodeWithContentDescription(label).assertIsDisplayed()
+            val bounds = button.fetchSemanticsNode().boundsInRoot
+            assertTrue(label, bounds.width >= 48 * density - 1 && bounds.height >= 48 * density - 1)
+            assertTrue(label, root.bottom - bounds.bottom >= 20 * density - 1)
+        }
 
         composeRule.onNodeWithContentDescription("返回").performClick()
         composeRule.onNodeWithContentDescription("训练").assertIsDisplayed()
@@ -362,12 +372,17 @@ class YuanyinAppTest {
         }
 
         composeRule.onNodeWithText("系统评估").performClick()
-        composeRule.onNodeWithTag("evaluation-template-9501").performClick()
+        composeRule.onNodeWithTag("evaluation-catalog").performScrollToNode(hasText(template.name))
+        composeRule.onNodeWithTag("evaluation-template-9501").assertIsDisplayed().performClick()
 
         composeRule.onNodeWithTag("evaluation-execution-screen").assertIsDisplayed()
-        composeRule.onNodeWithText("点击录音并持续发音bā").assertIsDisplayed()
+        composeRule.onNodeWithText("点击录音并持续发音bā").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("evaluation-stage-screen").assertDoesNotExist()
-        composeRule.onNodeWithText("播放标准音").performClick()
+        composeRule
+            .onNodeWithText("播放标准音")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
         assertEquals(1, sampleClicks)
     }
 
@@ -424,7 +439,8 @@ class YuanyinAppTest {
         }
 
         composeRule.onNodeWithText("系统评估").performClick()
-        composeRule.onNodeWithTag("evaluation-template-9504").performClick()
+        composeRule.onNodeWithTag("evaluation-catalog").performScrollToNode(hasText(template.name))
+        composeRule.onNodeWithTag("evaluation-template-9504").assertIsDisplayed().performClick()
         composeRule
             .onNodeWithTag("evaluation-option-a")
             .assertIsNotSelected()

@@ -49,6 +49,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -79,6 +80,7 @@ import com.yuanyin.children.training.model.TrainingQuestionContent
 import com.yuanyin.children.training.model.TrainingStage
 import com.yuanyin.children.ui.InternalMediaImage
 import com.yuanyin.children.ui.InternalMediaVideo
+import com.yuanyin.children.ui.QuestionActionBar
 import com.yuanyin.children.ui.YuanyinLayout
 import java.util.Locale
 import kotlin.math.roundToLong
@@ -551,6 +553,18 @@ private fun TrainingQuestionScreen(
                 state.isEmpty -> MessageState("该题资源不存在。", onRetry, Modifier.fillMaxSize())
             }
         }
+        if (!state.isLoading && isRecordingPractice && state.question != null) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (spoken != null) {
+                    SpokenPracticeStatus(state.practice)
+                } else if (guided != null) {
+                    GuidedPracticeStatus(stage.template, state.practice)
+                }
+            }
+        }
         if (state.question != null && state.message != null) {
             Text(
                 state.message.text(),
@@ -574,12 +588,8 @@ private fun TrainingQuestionScreen(
             )
         }
         HorizontalDivider()
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(
+        QuestionActionBar {
+            ActionButton(
                 onClick = onPrevious,
                 enabled =
                     !state.isLoading &&
@@ -587,20 +597,22 @@ private fun TrainingQuestionScreen(
                         !state.practice.isAnalyzing &&
                         state.requestedPage > 1,
             ) {
-                Icon(Icons.Default.SkipPrevious, contentDescription = "上一题")
+                ActionIcon(Icons.Default.SkipPrevious, contentDescription = "上一题")
             }
             if (isAuditoryDiscrimination) {
-                IconButton(
+                ActionButton(
                     onClick = onToggleSequence,
+                    prominent = true,
                     enabled = !state.isLoading && !state.isCompleting && state.question != null,
                 ) {
                     if (playbackState.isSequence && playbackState.isPreparing) {
                         CircularProgressIndicator(
-                            modifier = Modifier.size(32.dp).testTag("auditory-sequence-buffering"),
+                            modifier = Modifier.size(iconSize + 8.dp).testTag("auditory-sequence-buffering"),
+                            color = LocalContentColor.current,
                             strokeWidth = 2.dp,
                         )
                     }
-                    Icon(
+                    ActionIcon(
                         if (playbackState.isActive && playbackState.isSequence) {
                             Icons.Default.Stop
                         } else {
@@ -616,11 +628,12 @@ private fun TrainingQuestionScreen(
                 }
             }
             if (isAuditoryIdentification) {
-                IconButton(
+                ActionButton(
                     onClick = onToggleIdentificationPrompt,
+                    prominent = true,
                     enabled = !state.isLoading && !state.isCompleting && state.question != null,
                 ) {
-                    Icon(
+                    ActionIcon(
                         if (state.identification.isPromptPlaying) Icons.Default.Stop else Icons.Default.PlayArrow,
                         contentDescription =
                             if (state.identification.isPromptPlaying) "停止题干音" else "播放题干音",
@@ -628,11 +641,11 @@ private fun TrainingQuestionScreen(
                 }
             }
             if (isRecordingPractice && hasPracticePrompt) {
-                IconButton(
+                ActionButton(
                     onClick = onTogglePracticePrompt,
                     enabled = !state.practice.isRecording && !state.practice.isAnalyzing && !state.isCompleting,
                 ) {
-                    Icon(
+                    ActionIcon(
                         if (state.practice.isPromptPlaying) Icons.Default.Stop else Icons.Default.PlayArrow,
                         contentDescription =
                             when {
@@ -666,7 +679,7 @@ private fun TrainingQuestionScreen(
             }
             if (isRecordingPractice) {
                 if (isLocalRecordingPlayback) {
-                    IconButton(
+                    ActionButton(
                         onClick = onTogglePracticeRecordingPlayback,
                         enabled =
                             state.practice.hasRecorded &&
@@ -674,7 +687,7 @@ private fun TrainingQuestionScreen(
                                 !state.practice.isAnalyzing &&
                                 !state.isCompleting,
                     ) {
-                        Icon(
+                        ActionIcon(
                             if (state.practice.isRecordingPlaybackPlaying) {
                                 Icons.Default.Stop
                             } else {
@@ -689,15 +702,16 @@ private fun TrainingQuestionScreen(
                         )
                     }
                 }
-                IconButton(
+                ActionButton(
                     onClick = if (state.practice.isRecording) onStopPracticeRecording else requestPracticeRecording,
+                    prominent = true,
                     enabled =
                         state.question != null &&
                             !state.isCompleting &&
                             !state.practice.isAnalyzing &&
                             (state.practice.isRecording || state.practice.isPromptCompleted || isWordLearning),
                 ) {
-                    Icon(
+                    ActionIcon(
                         if (state.practice.isRecording) Icons.Default.Stop else Icons.Default.Mic,
                         contentDescription =
                             when {
@@ -724,14 +738,14 @@ private fun TrainingQuestionScreen(
                 }
             }
             if (isAuditoryChoice && state.requestedPage == stage.totalParts) {
-                IconButton(
+                ActionButton(
                     onClick = onCompleteAuditory,
                     enabled = !state.isLoading && !state.isCompleting && state.question != null,
                 ) {
                     if (state.isCompleting) {
-                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        CircularProgressIndicator(Modifier.size(iconSize), strokeWidth = 2.dp)
                     } else {
-                        Icon(
+                        ActionIcon(
                             Icons.Default.Check,
                             contentDescription =
                                 if (isAuditoryIdentification) {
@@ -743,7 +757,7 @@ private fun TrainingQuestionScreen(
                     }
                 }
             } else if (isRecordingPractice && state.requestedPage == stage.totalParts) {
-                IconButton(
+                ActionButton(
                     onClick = onCompletePractice,
                     enabled =
                         !state.isLoading &&
@@ -756,9 +770,9 @@ private fun TrainingQuestionScreen(
                             (!isToneTraining || state.practice.hasRecorded),
                 ) {
                     if (state.isCompleting) {
-                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        CircularProgressIndicator(Modifier.size(iconSize), strokeWidth = 2.dp)
                     } else {
-                        Icon(
+                        ActionIcon(
                             Icons.Default.Check,
                             contentDescription =
                                 when {
@@ -777,7 +791,7 @@ private fun TrainingQuestionScreen(
                     }
                 }
             } else {
-                IconButton(
+                ActionButton(
                     onClick = onNext,
                     enabled =
                         !state.isLoading &&
@@ -791,7 +805,7 @@ private fun TrainingQuestionScreen(
                             (!isWordLearning || state.practice.hasRecorded) &&
                             state.requestedPage < stage.totalParts,
                 ) {
-                    Icon(Icons.Default.SkipNext, contentDescription = "下一题")
+                    ActionIcon(Icons.Default.SkipNext, contentDescription = "下一题")
                 }
             }
         }
@@ -812,7 +826,7 @@ private fun QuestionContent(
     onPracticeGuideClick: () -> Unit,
 ) {
     when (content) {
-        is TrainingQuestionContent.Spoken -> SpokenTrainingContent(content, practice)
+        is TrainingQuestionContent.Spoken -> SpokenTrainingContent(content)
         is TrainingQuestionContent.Choice ->
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val isWide = maxWidth >= 600.dp
@@ -1143,90 +1157,81 @@ private fun QuestionContent(
                         }
                     }
                 }
-                if (
-                    template == StageTemplate.BreathTraining ||
-                    template == StageTemplate.DurationTraining ||
-                    template == StageTemplate.PitchControl ||
-                    template == StageTemplate.ToneTraining ||
-                    template == StageTemplate.PronounceTraining ||
-                    template == StageTemplate.SyllablePronunciation ||
-                    template == StageTemplate.WordLearning ||
-                    template in NEW_BREATH_TEMPLATES
-                ) {
-                    item {
-                        when {
-                            practice.isRecording -> {
-                                Column(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    Text(
-                                        if (template != StageTemplate.DurationTraining) {
-                                            "录音中，最长10秒"
-                                        } else {
-                                            "录音中，最长5秒"
-                                        },
-                                        style = MaterialTheme.typography.bodyMedium,
-                                    )
-                                    LinearProgressIndicator(
-                                        progress = { practice.inputLevelPercent / 100f },
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
-                                }
-                            }
-                            practice.isAnalyzing ->
-                                Text(
-                                    when {
-                                        template in NEW_BREATH_TEMPLATES -> "正在检测有效声音..."
-                                        template == StageTemplate.PronounceTraining -> "正在检测有效声音..."
-                                        template == StageTemplate.SyllablePronunciation -> "正在检测有效声音..."
-                                        template == StageTemplate.WordLearning -> "正在检测有效声音..."
-                                        template == StageTemplate.PitchControl -> "正在分析音高..."
-                                        template == StageTemplate.ToneTraining -> "正在分析声调..."
-                                        else -> "正在分析音长..."
-                                    },
-                                )
-                            template == StageTemplate.BreathTraining && practice.breathTriggered ->
-                                Text("已达到训练标准")
-                            template == StageTemplate.DurationTraining && practice.durationSeconds != null ->
-                                Text(
-                                    "检测音长 ${String.format(Locale.ROOT, "%.1f", practice.durationSeconds)} 秒",
-                                )
-                            template == StageTemplate.PitchControl && practice.pitchHz != null ->
-                                Text("检测音高 ${String.format(Locale.ROOT, "%.1f", practice.pitchHz)} Hz")
-                            template == StageTemplate.ToneTraining && practice.detectedTone != null ->
-                                Text(
-                                    "检测为第${practice.detectedTone.chineseToneOrdinal()}声，" +
-                                        if (practice.isToneCorrect == true) "发音正确" else "请再试一次",
-                                )
-                            template in LOCAL_RECORDING_PLAYBACK_TEMPLATES && practice.isRecordingPlaybackPlaying ->
-                                Text("正在播放本地录音")
-                            template in LOCAL_RECORDING_PLAYBACK_TEMPLATES && practice.hasRecorded ->
-                                Text("录音有效，可播放确认")
-                            practice.hasRecorded -> Text("本题录音已完成")
-                            template == StageTemplate.WordLearning -> Text("播放标准音或点击麦克风朗读当前词语")
-                            !practice.isPromptCompleted -> Text("请等待提示音播放完成")
-                            template == StageTemplate.BreathTraining -> Text("点击麦克风并持续吹气")
-                            template in NEW_BREATH_TEMPLATES -> Text("点击麦克风开始录音")
-                            template == StageTemplate.PronounceTraining -> Text("观看指导视频后，点击麦克风练习发音")
-                            template == StageTemplate.SyllablePronunciation ->
-                                Text("观看指导视频后，点击麦克风练习音节发音")
-                            template == StageTemplate.PitchControl -> Text("请按上方提示发音，录音后可查看音高")
-                            template == StageTemplate.ToneTraining -> Text("点击麦克风，按照图片中的拼音发音")
-                            else -> Text("点击麦克风并尽可能持续发音")
-                        }
-                    }
-                }
             }
         }
     }
 }
 
 @Composable
-private fun SpokenTrainingContent(
-    content: TrainingQuestionContent.Spoken,
+private fun GuidedPracticeStatus(
+    template: StageTemplate,
     practice: TrainingPracticeUiState,
 ) {
+    when {
+        practice.isRecording -> {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    if (template != StageTemplate.DurationTraining) {
+                        "录音中，最长10秒"
+                    } else {
+                        "录音中，最长5秒"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                LinearProgressIndicator(
+                    progress = { practice.inputLevelPercent / 100f },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+        practice.isAnalyzing ->
+            Text(
+                when {
+                    template in NEW_BREATH_TEMPLATES -> "正在检测有效声音..."
+                    template == StageTemplate.PronounceTraining -> "正在检测有效声音..."
+                    template == StageTemplate.SyllablePronunciation -> "正在检测有效声音..."
+                    template == StageTemplate.WordLearning -> "正在检测有效声音..."
+                    template == StageTemplate.PitchControl -> "正在分析音高..."
+                    template == StageTemplate.ToneTraining -> "正在分析声调..."
+                    else -> "正在分析音长..."
+                },
+            )
+        template == StageTemplate.BreathTraining && practice.breathTriggered ->
+            Text("已达到训练标准")
+        template == StageTemplate.DurationTraining && practice.durationSeconds != null ->
+            Text(
+                "检测音长 ${String.format(Locale.ROOT, "%.1f", practice.durationSeconds)} 秒",
+            )
+        template == StageTemplate.PitchControl && practice.pitchHz != null ->
+            Text("检测音高 ${String.format(Locale.ROOT, "%.1f", practice.pitchHz)} Hz")
+        template == StageTemplate.ToneTraining && practice.detectedTone != null ->
+            Text(
+                "检测为第${practice.detectedTone.chineseToneOrdinal()}声，" +
+                    if (practice.isToneCorrect == true) "发音正确" else "请再试一次",
+            )
+        template in LOCAL_RECORDING_PLAYBACK_TEMPLATES && practice.isRecordingPlaybackPlaying ->
+            Text("正在播放本地录音")
+        template in LOCAL_RECORDING_PLAYBACK_TEMPLATES && practice.hasRecorded ->
+            Text("录音有效，可播放确认")
+        practice.hasRecorded -> Text("本题录音已完成")
+        template == StageTemplate.WordLearning -> Text("播放标准音或点击麦克风朗读当前词语")
+        !practice.isPromptCompleted -> Text("请等待提示音播放完成")
+        template == StageTemplate.BreathTraining -> Text("点击麦克风并持续吹气")
+        template in NEW_BREATH_TEMPLATES -> Text("点击麦克风开始录音")
+        template == StageTemplate.PronounceTraining -> Text("观看指导视频后，点击麦克风练习发音")
+        template == StageTemplate.SyllablePronunciation ->
+            Text("观看指导视频后，点击麦克风练习音节发音")
+        template == StageTemplate.PitchControl -> Text("请按上方提示发音，录音后可查看音高")
+        template == StageTemplate.ToneTraining -> Text("点击麦克风，按照图片中的拼音发音")
+        else -> Text("点击麦克风并尽可能持续发音")
+    }
+}
+
+@Composable
+private fun SpokenTrainingContent(content: TrainingQuestionContent.Spoken) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(YuanyinLayout.sectionSpacing),
@@ -1243,21 +1248,23 @@ private fun SpokenTrainingContent(
             )
         }
         item { Text(content.instruction, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center) }
-        item {
-            when {
-                practice.isRecording -> {
-                    Text("正在录音，点击停止按钮结束")
-                    LinearProgressIndicator(
-                        progress = { practice.inputLevelPercent / 100f },
-                        modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
-                    )
-                }
-                practice.isAnalyzing -> Text("正在分析录音…")
-                practice.strength != null ->
-                    Text("本次声强读数 ${String.format(Locale.ROOT, "%.1f", practice.strength)}")
-                practice.hasRecorded -> Text("已检测到声音，可以回放本次录音")
-            }
+    }
+}
+
+@Composable
+private fun SpokenPracticeStatus(practice: TrainingPracticeUiState) {
+    when {
+        practice.isRecording -> {
+            Text("正在录音，点击停止按钮结束")
+            LinearProgressIndicator(
+                progress = { practice.inputLevelPercent / 100f },
+                modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
+            )
         }
+        practice.isAnalyzing -> Text("正在分析录音…")
+        practice.strength != null ->
+            Text("本次声强读数 ${String.format(Locale.ROOT, "%.1f", practice.strength)}")
+        practice.hasRecorded -> Text("已检测到声音，可以回放本次录音")
     }
 }
 

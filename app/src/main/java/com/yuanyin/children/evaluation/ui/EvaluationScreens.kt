@@ -56,6 +56,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -81,6 +82,7 @@ import com.yuanyin.children.evaluation.model.CognitiveGroup
 import com.yuanyin.children.evaluation.model.CognitiveQuestion
 import com.yuanyin.children.evaluation.model.EvaluationTemplate
 import com.yuanyin.children.ui.InternalMediaImage
+import com.yuanyin.children.ui.InternalMediaVideo
 import com.yuanyin.children.ui.QuestionActionBar
 import com.yuanyin.children.ui.YuanyinLayout
 import com.yuanyin.children.ui.questionBottomInsets
@@ -490,15 +492,35 @@ private fun EvaluationExerciseContent(
                                 }
                             }
                         }
-                    } else if (exercise.posterUrl.isNotBlank()) {
-                        InternalMediaImage(
-                            imageUrl = exercise.posterUrl,
-                            contentDescription = exercise.stage.name,
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Fit,
-                        )
                     } else {
-                        Icon(Icons.Default.GraphicEq, contentDescription = null, modifier = Modifier.size(72.dp))
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            if (exercise.posterUrl.isNotBlank()) {
+                                InternalMediaImage(
+                                    imageUrl = exercise.posterUrl,
+                                    contentDescription = exercise.stage.name,
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Fit,
+                                )
+                            }
+                            if (exercise.animationUrl.isNotBlank() && state.feedbackAnimationDurationMillis != null) {
+                                key(state.feedbackAnimationSequence) {
+                                    InternalMediaVideo(
+                                        videoUrl = exercise.animationUrl,
+                                        mediaDescription = "${exercise.stage.name}反馈动画",
+                                        modifier = Modifier.fillMaxSize(),
+                                        repeat = false,
+                                        playbackSpeed = state.feedbackAnimationSpeed,
+                                        maxPlaybackDurationMillis = state.feedbackAnimationDurationMillis,
+                                    )
+                                }
+                            } else if (exercise.posterUrl.isBlank()) {
+                                Icon(
+                                    Icons.Default.GraphicEq,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(72.dp),
+                                )
+                            }
+                        }
                     }
                 }
             }

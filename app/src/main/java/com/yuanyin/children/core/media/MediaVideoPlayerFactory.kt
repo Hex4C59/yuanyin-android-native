@@ -14,7 +14,12 @@ data class MediaVideoRequest(
     val url: String,
     val muted: Boolean,
     val repeat: Boolean,
-)
+    val playbackSpeed: Float = 1f,
+) {
+    init {
+        require(playbackSpeed.isFinite() && playbackSpeed > 0f)
+    }
+}
 
 fun interface MediaVideoPlayerFactory {
     fun create(request: MediaVideoRequest): Player
@@ -40,6 +45,7 @@ class Media3VideoPlayerFactory(
             .apply {
                 repeatMode = if (request.repeat) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
                 volume = if (request.muted) 0f else 1f
+                if (request.playbackSpeed != 1f) setPlaybackSpeed(request.playbackSpeed)
                 setMediaSource(
                     DefaultMediaSourceFactory(OkHttpDataSource.Factory(mediaHttpClient))
                         .createMediaSource(MediaItem.fromUri(approvedUrl)),

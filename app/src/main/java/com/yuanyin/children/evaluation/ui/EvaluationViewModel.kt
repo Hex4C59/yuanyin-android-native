@@ -47,6 +47,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlin.math.exp
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 data class EvaluationCatalogUiState(
     val hasLoaded: Boolean = false,
@@ -65,6 +66,9 @@ data class EvaluationStageUiState(
     val isProcessing: Boolean = false,
     val isSubmitting: Boolean = false,
     val score: Float? = null,
+    val feedbackAnimationDurationMillis: Long? = null,
+    val feedbackAnimationSpeed: Float = 1f,
+    val feedbackAnimationSequence: Int = 0,
     val isCompleted: Boolean = false,
     val canRetrySubmission: Boolean = false,
     val message: EvaluationMessage? = null,
@@ -298,6 +302,8 @@ class EvaluationViewModel(
                                 isRecording = true,
                                 inputLevelPercent = 0,
                                 score = null,
+                                feedbackAnimationDurationMillis = null,
+                                feedbackAnimationSpeed = 1f,
                                 isCompleted = false,
                                 canRetrySubmission = false,
                                 message = null,
@@ -449,11 +455,12 @@ class EvaluationViewModel(
                     activeWavFile = null
                     pendingUpload = EvaluationUploadFile(plp.absolutePath, EvaluationUploadFormat.Plp)
                     pendingScore = 0f
+                    mutableStageState.value = mutableStageState.value.copy(isProcessing = false, score = pendingScore)
                 } else {
-                    val score = analyzeScore(template, wav)
+                    val analysis = analyzeScore(template, wav)
                     audioFileStore.delete(wav)
                     activeWavFile = null
-                    if (score == null) {
+                    if (analysis == null) {
                         discardExecutionFiles()
                         mutableStageState.value =
                             mutableStageState.value.copy(
@@ -463,9 +470,17 @@ class EvaluationViewModel(
                         return@launch
                     }
                     pendingUpload = EvaluationUploadFile(recording.file.absolutePath, EvaluationUploadFormat.Pcm)
-                    pendingScore = score
+                    pendingScore = analysis.score
+                    val state = mutableStageState.value
+                    mutableStageState.value =
+                        state.copy(
+                            isProcessing = false,
+                            score = analysis.score,
+                            feedbackAnimationDurationMillis = analysis.animationDurationMillis,
+                            feedbackAnimationSpeed = analysis.animationSpeed,
+                            feedbackAnimationSequence = state.feedbackAnimationSequence + 1,
+                        )
                 }
-                mutableStageState.value = mutableStageState.value.copy(isProcessing = false, score = pendingScore)
                 submitPreparedRecording(currentUserId ?: return@launch)
             }
     }
@@ -473,23 +488,39 @@ class EvaluationViewModel(
     private suspend fun analyzeScore(
         template: StageTemplate,
         wav: AudioFile,
-    ): Float? =
+    ): GuidedEvaluationAnalysis? =
         when (template) {
             StageTemplate.SoundEvaluation ->
                 (voiceAnalyzer.detectStrength(wav) as? VoiceAnalysisResult.Success)
                     ?.value
                     ?.value
-                    ?.let { gaussianScore(it.roundToInt().toDouble(), mean = 70.0, sigma = 20.0) }
+                    ?.let { strengthDb ->
+                        GuidedEvaluationAnalysis(
+                            score = gaussianScore(strengthDb.roundToInt().toDouble(), mean = 70.0, sigma = 20.0),
+                            durationSeconds = (strengthDb - 40.0) / 5.5,
+                            animationSpeed = 0.3f,
+                        )
+                    }
             StageTemplate.DurationEvaluation ->
                 (voiceAnalyzer.detectDuration(wav) as? VoiceAnalysisResult.Success)
                     ?.value
                     ?.value
-                    ?.toFloat()
+                    ?.let { durationSeconds ->
+                        GuidedEvaluationAnalysis(
+                            score = durationSeconds.toFloat(),
+                            durationSeconds = durationSeconds,
+                        )
+                    }
             StageTemplate.PitchEvaluation ->
                 (voiceAnalyzer.detectPitch(wav) as? VoiceAnalysisResult.Success)
                     ?.value
                     ?.value
-                    ?.let { gaussianScore(it.roundToInt().toDouble(), mean = 280.0, sigma = 70.0) }
+                    ?.let { pitchHz ->
+                        GuidedEvaluationAnalysis(
+                            score = gaussianScore(pitchHz.roundToInt().toDouble(), mean = 280.0, sigma = 70.0),
+                            durationSeconds = (pitchHz - 200.0) / 18.18,
+                        )
+                    }
             else -> null
         }
 
@@ -592,6 +623,14 @@ class EvaluationViewModel(
                     ) as T
             }
     }
+}
+
+private class GuidedEvaluationAnalysis(
+    val score: Float,
+    durationSeconds: Double,
+    val animationSpeed: Float = 1f,
+) {
+    val animationDurationMillis = (durationSeconds.coerceAtLeast(0.5) * 1_000.0).roundToLong().coerceAtLeast(1L)
 }
 
 private fun StageTemplate.captureConfiguration(): AudioCaptureConfiguration =

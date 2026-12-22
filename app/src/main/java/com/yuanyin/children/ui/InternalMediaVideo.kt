@@ -52,6 +52,7 @@ import com.yuanyin.children.core.media.MediaVideoPlayerFactory
 import com.yuanyin.children.core.media.MediaVideoRequest
 import com.yuanyin.children.core.network.approvedInternalMediaUrlOrNull
 import kotlinx.coroutines.delay
+import kotlin.math.roundToLong
 import android.graphics.Color as AndroidColor
 
 val LocalMediaVideoPlayerFactory = compositionLocalOf<MediaVideoPlayerFactory?> { null }
@@ -67,25 +68,28 @@ fun InternalMediaVideo(
     showControls: Boolean = false,
     autoPlay: Boolean = true,
     maxPlaybackDurationMillis: Long? = null,
+    playbackSpeed: Float = 1f,
     onPlaybackCompleted: () -> Unit = {},
     onPlaybackError: () -> Unit = {},
 ) {
     require(maxPlaybackDurationMillis == null || maxPlaybackDurationMillis > 0)
+    require(playbackSpeed.isFinite() && playbackSpeed > 0f)
     val playerFactory = requireNotNull(LocalMediaVideoPlayerFactory.current)
     val approvedUrl = requireNotNull(videoUrl.approvedInternalMediaUrlOrNull()?.takeIf(String::isNotBlank))
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentOnPlaybackCompleted by rememberUpdatedState(onPlaybackCompleted)
     val currentOnPlaybackError by rememberUpdatedState(onPlaybackError)
-    var videoState by remember(approvedUrl) { mutableStateOf(InternalVideoState.Loading) }
+    var videoState by remember(approvedUrl, playbackSpeed) { mutableStateOf(InternalVideoState.Loading) }
     var isFullscreen by remember(approvedUrl) { mutableStateOf(false) }
     val videoPlayer =
-        remember(playerFactory, approvedUrl, muted, repeat, autoPlay) {
+        remember(playerFactory, approvedUrl, muted, repeat, autoPlay, playbackSpeed) {
             playerFactory
                 .create(
                     MediaVideoRequest(
                         url = approvedUrl,
                         muted = muted,
                         repeat = repeat,
+                        playbackSpeed = playbackSpeed,
                     ),
                 ).apply {
                     addListener(
@@ -114,8 +118,9 @@ fun InternalMediaVideo(
     LaunchedEffect(videoPlayer, videoState, maxPlaybackDurationMillis) {
         if (videoState != InternalVideoState.Playing || maxPlaybackDurationMillis == null) return@LaunchedEffect
         val mediaDuration = videoPlayer.duration.takeIf { it > 0 }
-        val playbackDuration = mediaDuration?.let { minOf(it, maxPlaybackDurationMillis) } ?: maxPlaybackDurationMillis
-        delay(playbackDuration)
+        val targetMediaMillis = mediaDuration?.let { minOf(it, maxPlaybackDurationMillis) } ?: maxPlaybackDurationMillis
+        val wallClockDuration = (targetMediaMillis / playbackSpeed.toDouble()).roundToLong().coerceAtLeast(1L)
+        delay(wallClockDuration)
         if (videoState == InternalVideoState.Playing) {
             videoPlayer.pause()
             videoState = InternalVideoState.Completed
@@ -129,7 +134,9 @@ fun InternalMediaVideo(
         val observer =
             LifecycleEventObserver { _, event ->
                 when (event) {
-                    Lifecycle.Event.ON_START -> if (autoPlay) videoPlayer.play()
+                    Lifecycle.Event.ON_START -> {
+                        if (autoPlay && videoState != InternalVideoState.Completed) videoPlayer.play()
+                    }
                     Lifecycle.Event.ON_STOP -> videoPlayer.pause()
                     else -> Unit
                 }

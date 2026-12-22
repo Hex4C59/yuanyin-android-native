@@ -58,6 +58,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -65,6 +66,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 
@@ -191,6 +193,107 @@ class EvaluationViewModelTest {
         }
 
     @Test
+    fun `sound feedback uses unrounded strength and starts with the score before submission finishes`() =
+        runTest(dispatcher) {
+            analyzer.strengthDb = 54.6
+            val submission = CompletableDeferred<Unit>()
+            repository.submissionGate = submission
+
+            completeGuidedRecording(StageTemplate.SoundEvaluation)
+
+            val state = viewModel.stageState.value
+            assertEquals(true, state.isSubmitting)
+            assertEquals(8f, state.score)
+            assertEquals(state.score, repository.submittedScore)
+            assertEquals(2_655L, state.feedbackAnimationDurationMillis)
+            assertEquals(0.3f, state.feedbackAnimationSpeed)
+            assertEquals(1, state.feedbackAnimationSequence)
+
+            submission.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(1, viewModel.stageState.value.feedbackAnimationSequence)
+        }
+
+    @Test
+    fun `quiet sound feedback lasts at least half a second and restarts only for a new recording`() =
+        runTest(dispatcher) {
+            analyzer.strengthDb = 41.0
+            repository.submissionResult = EvaluationSubmissionResult.InvalidResponse
+            completeGuidedRecording(StageTemplate.SoundEvaluation)
+            assertEquals(500L, viewModel.stageState.value.feedbackAnimationDurationMillis)
+
+            viewModel.retryEvaluationSubmission("2002")
+            advanceUntilIdle()
+            assertEquals(1, viewModel.stageState.value.feedbackAnimationSequence)
+
+            viewModel.startEvaluationRecording()
+            advanceUntilIdle()
+            val recording = viewModel.stageState.value
+            assertEquals(true, recording.isRecording)
+            assertNull(recording.feedbackAnimationDurationMillis)
+            assertEquals(1f, recording.feedbackAnimationSpeed)
+
+            capture.completeRecording()
+            advanceUntilIdle()
+            assertEquals(500L, viewModel.stageState.value.feedbackAnimationDurationMillis)
+            assertEquals(2, viewModel.stageState.value.feedbackAnimationSequence)
+        }
+
+    @Test
+    fun `duration feedback rounds measured seconds to milliseconds at normal speed`() =
+        runTest(dispatcher) {
+            analyzer.durationSeconds = 1.2346
+            completeGuidedRecording(StageTemplate.DurationEvaluation)
+
+            val state = viewModel.stageState.value
+            assertEquals(1.2346f, state.score)
+            assertEquals(1_235L, state.feedbackAnimationDurationMillis)
+            assertEquals(1f, state.feedbackAnimationSpeed)
+        }
+
+    @Test
+    fun `short duration feedback is clamped without changing the measured score`() =
+        runTest(dispatcher) {
+            analyzer.durationSeconds = 0.25
+            completeGuidedRecording(StageTemplate.DurationEvaluation)
+
+            assertEquals(0.25f, viewModel.stageState.value.score)
+            assertEquals(500L, viewModel.stageState.value.feedbackAnimationDurationMillis)
+        }
+
+    @Test
+    fun `pitch feedback uses unrounded hertz at normal speed`() =
+        runTest(dispatcher) {
+            analyzer.pitchHz = 226.6
+            completeGuidedRecording(StageTemplate.PitchEvaluation)
+
+            val state = viewModel.stageState.value
+            assertEquals(8f, state.score)
+            assertEquals(1_463L, state.feedbackAnimationDurationMillis)
+            assertEquals(1f, state.feedbackAnimationSpeed)
+        }
+
+    @Test
+    fun `low pitch feedback lasts at least half a second`() =
+        runTest(dispatcher) {
+            analyzer.pitchHz = 204.0
+            completeGuidedRecording(StageTemplate.PitchEvaluation)
+
+            assertEquals(500L, viewModel.stageState.value.feedbackAnimationDurationMillis)
+        }
+
+    private suspend fun TestScope.completeGuidedRecording(template: StageTemplate) {
+        val exercise = EXERCISE.copy(stage = EXERCISE.stage.copy(template = template))
+        repository.exerciseResult = EvaluationExerciseResult.Success(exercise)
+        viewModel.openTemplate("2002", TEMPLATE)
+        advanceUntilIdle()
+        viewModel.startEvaluationRecording()
+        advanceUntilIdle()
+        capture.completeRecording()
+        advanceUntilIdle()
+    }
+
+    @Test
     fun `ending the authenticated session cancels an in-flight assessment upload`() =
         runTest(dispatcher) {
             repository.exerciseResult = EvaluationExerciseResult.Success(EXERCISE)
@@ -221,6 +324,7 @@ private class FakeEvaluationRepository : EvaluationRepository {
     var submittedUpload: EvaluationUploadFile? = null
     var submittedScore: Float? = null
     var submissionGate: CompletableDeferred<Unit>? = null
+    var submissionResult: EvaluationSubmissionResult = EvaluationSubmissionResult.Success
     var submissionCancelled = false
 
     override suspend fun getCatalog(
@@ -255,7 +359,7 @@ private class FakeEvaluationRepository : EvaluationRepository {
             submissionCancelled = true
             throw cancellation
         }
-        return EvaluationSubmissionResult.Success
+        return submissionResult
     }
 
     override suspend fun getCognitiveQuestions(
@@ -330,14 +434,20 @@ private class FakeWavPreparer : WavUploadPreparer {
 }
 
 private class FakeVoiceAnalyzer : VoiceAnalyzer {
+    var strengthDb = 70.0
+    var durationSeconds = 1.0
+    var pitchHz = 280.0
+
     override suspend fun detectSilence(wav: AudioFile): VoiceAnalysisResult<SilenceDetection> = failedAnalysis()
 
-    override suspend fun detectPitch(wav: AudioFile): VoiceAnalysisResult<VoicePitchHz> = failedAnalysis()
+    override suspend fun detectPitch(wav: AudioFile): VoiceAnalysisResult<VoicePitchHz> =
+        VoiceAnalysisResult.Success(VoicePitchHz(pitchHz))
 
-    override suspend fun detectDuration(wav: AudioFile): VoiceAnalysisResult<VoiceDurationSeconds> = failedAnalysis()
+    override suspend fun detectDuration(wav: AudioFile): VoiceAnalysisResult<VoiceDurationSeconds> =
+        VoiceAnalysisResult.Success(VoiceDurationSeconds(durationSeconds))
 
     override suspend fun detectStrength(wav: AudioFile): VoiceAnalysisResult<VoiceStrength> =
-        VoiceAnalysisResult.Success(VoiceStrength(70.0))
+        VoiceAnalysisResult.Success(VoiceStrength(strengthDb))
 
     override suspend fun detectTone(wav: AudioFile): VoiceAnalysisResult<VoiceTone> = failedAnalysis()
 
@@ -404,6 +514,7 @@ private val EXERCISE =
         partId = 9401,
         instruction = "点击录音并持续发音bā",
         posterUrl = "https://emotionannotation.siat.ac.cn/lansys/local-media/sound.png",
+        animationUrl = "https://emotionannotation.siat.ac.cn/lansys/local-media/sound.mp4",
         sampleAudioUrl = "https://emotionannotation.siat.ac.cn/lansys/local-media/ba.mp3",
     )
 private val GROUP = CognitiveGroup(4, "MoCA", 10, 2, "量表总分30分")

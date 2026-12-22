@@ -113,6 +113,7 @@ data class TrainingPlaybackUiState(
     val isActive: Boolean = false,
     val isSequence: Boolean = false,
     val hasError: Boolean = false,
+    val isPreparing: Boolean = false,
 )
 
 data class TrainingIdentificationUiState(
@@ -159,6 +160,7 @@ class TrainingViewModel(
     private var activeRecordingTemplate: StageTemplate? = null
     private val restoredPages = mutableMapOf<CourseStageKey, Int>()
     private val playbackQueue = ArrayDeque<String>()
+    private var playbackJob: Job? = null
     private var sequencePlayback = false
     private var activePlayback = ActiveTrainingPlayback.None
     private val recentInputLevels = ArrayDeque<Int>()
@@ -182,6 +184,7 @@ class TrainingViewModel(
                                 state is AudioPlaybackState.Paused,
                         isSequence = activePlayback.purpose == TrainingPlaybackPurpose.Sequence,
                         hasError = state is AudioPlaybackState.Failed,
+                        isPreparing = state is AudioPlaybackState.Preparing,
                     )
                 if (state is AudioPlaybackState.Failed) {
                     val playback = activePlayback
@@ -538,7 +541,7 @@ class TrainingViewModel(
 
     fun toggleAuditorySequence() {
         val content = auditoryDiscriminationContent() ?: return
-        if (mutablePlaybackState.value.isActive && sequencePlayback) {
+        if (sequencePlayback) {
             stopPlayback()
             return
         }
@@ -547,7 +550,8 @@ class TrainingViewModel(
         playbackQueue.clear()
         playbackQueue.addAll(urls.drop(1))
         sequencePlayback = true
-        mutablePlaybackState.value = mutablePlaybackState.value.copy(isSequence = true)
+        mutablePlaybackState.value =
+            TrainingPlaybackUiState(activeUrl = urls.first(), isActive = true, isSequence = true, isPreparing = true)
         playAudio(urls.first(), TrainingPlaybackPurpose.Sequence)
     }
 
@@ -761,11 +765,13 @@ class TrainingViewModel(
         nextSource: AudioSource? = null,
     ) {
         activePlayback = ActiveTrainingPlayback(source, purpose, nextSource)
-        viewModelScope.launch {
-            if (audioPlayback.play(source) is AudioOperationResult.Failure && activePlayback.source == source) {
-                handlePlaybackFailure(activePlayback)
+        playbackJob?.cancel()
+        playbackJob =
+            viewModelScope.launch {
+                if (audioPlayback.play(source) is AudioOperationResult.Failure && activePlayback.source == source) {
+                    handlePlaybackFailure(activePlayback)
+                }
             }
-        }
     }
 
     private fun handlePlaybackFinished(playback: ActiveTrainingPlayback) {
@@ -869,6 +875,8 @@ class TrainingViewModel(
     }
 
     private fun stopPlayback() {
+        playbackJob?.cancel()
+        playbackJob = null
         val playback = activePlayback
         playbackQueue.clear()
         sequencePlayback = false
@@ -951,6 +959,11 @@ class TrainingViewModel(
                     }
                 mutableQuestionState.value = nextState
                 val question = nextState.question
+                if (stage.template == StageTemplate.AuditoryDiscrimination) {
+                    val choice = question?.content as? TrainingQuestionContent.Choice
+                    val first = choice?.options?.firstOrNull()?.audioUrl
+                    if (!first.isNullOrBlank()) audioPlayback.preload(AudioSource.Remote(first))
+                }
                 if (
                     stage.template in RECORDING_PRACTICE_TEMPLATES &&
                     stage.template != StageTemplate.WordLearning &&
@@ -1437,7 +1450,7 @@ private data class ActiveTrainingPlayback(
 
 private fun AudioPlaybackState.sourceOrNull(): AudioSource? =
     when (this) {
-        AudioPlaybackState.Idle -> null
+        AudioPlaybackState.Idle, is AudioPlaybackState.Preloading -> null
         is AudioPlaybackState.Preparing -> source
         is AudioPlaybackState.Playing -> source
         is AudioPlaybackState.Paused -> source

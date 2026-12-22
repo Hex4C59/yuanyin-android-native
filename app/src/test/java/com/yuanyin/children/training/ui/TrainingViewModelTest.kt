@@ -254,6 +254,9 @@ class TrainingViewModelTest {
             viewModel.openStage("1001", CATALOG.stages.single())
             advanceUntilIdle()
 
+            assertEquals(listOf(AudioSource.Remote("https://emotionannotation.siat.ac.cn/one.mp3")), playback.preloaded)
+            assertTrue(playback.played.isEmpty())
+            assertEquals(TrainingPlaybackUiState(), viewModel.playbackState.value)
             viewModel.playAuditoryChoice("https://emotionannotation.siat.ac.cn/one.mp3")
             advanceUntilIdle()
             assertEquals(
@@ -277,6 +280,39 @@ class TrainingViewModelTest {
             playback.complete()
             advanceUntilIdle()
             assertEquals(TrainingPlaybackUiState(), viewModel.playbackState.value)
+        }
+
+    @Test
+    fun `a second tap cancels a pending sequence and paging discards its remaining choices`() =
+        runTest(dispatcher) {
+            repository.stageResult = TrainingStageListResult.Success(CATALOG)
+            viewModel.loadStages("1001", COURSE)
+            advanceUntilIdle()
+            repository.questionResult = auditoryQuestion(1)
+            viewModel.openStage("1001", CATALOG.stages.single())
+            advanceUntilIdle()
+            playback.waitToPlay = true
+            viewModel.toggleAuditorySequence()
+            runCurrent()
+            assertTrue(viewModel.playbackState.value.isPreparing)
+            assertTrue(viewModel.playbackState.value.isSequence)
+            viewModel.toggleAuditorySequence()
+            runCurrent()
+            assertTrue(playback.pendingCancelled)
+            assertEquals(TrainingPlaybackUiState(), viewModel.playbackState.value)
+
+            playback.waitToPlay = false
+            viewModel.toggleAuditorySequence()
+            advanceUntilIdle()
+            repository.questionResult = auditoryQuestion(2)
+            viewModel.nextQuestion("1001")
+            advanceUntilIdle()
+            assertEquals(2, playback.preloaded.size)
+            assertEquals(1, playback.played.size)
+            assertEquals(TrainingPlaybackUiState(), viewModel.playbackState.value)
+            viewModel.clearQuestion()
+            advanceUntilIdle()
+            assertEquals(AudioPlaybackState.Idle, playback.state.value)
         }
 
     @Test
@@ -2038,12 +2074,28 @@ private class FakeTrainingAudioPlayback : AudioPlayback {
     private val mutableState = MutableStateFlow<AudioPlaybackState>(AudioPlaybackState.Idle)
     private val mutableEvents = MutableSharedFlow<AudioPlaybackEvent>(extraBufferCapacity = 4)
     val played = mutableListOf<AudioSource>()
+    val preloaded = mutableListOf<AudioSource.Remote>()
+    var waitToPlay = false
+    var pendingCancelled = false
     var stopCalls = 0
 
     override val state: StateFlow<AudioPlaybackState> = mutableState
     override val events: Flow<AudioPlaybackEvent> = mutableEvents
 
+    override suspend fun preload(source: AudioSource.Remote): AudioOperationResult {
+        preloaded += source
+        mutableState.value = AudioPlaybackState.Preloading(source)
+        return AudioOperationResult.Accepted
+    }
+
     override suspend fun play(source: AudioSource): AudioOperationResult {
+        if (waitToPlay) {
+            try {
+                awaitCancellation()
+            } finally {
+                pendingCancelled = true
+            }
+        }
         played += source
         mutableState.value = AudioPlaybackState.Playing(source, 0, null)
         return AudioOperationResult.Accepted

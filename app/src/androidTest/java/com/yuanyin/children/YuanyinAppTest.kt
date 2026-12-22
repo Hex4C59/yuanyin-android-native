@@ -1985,7 +1985,7 @@ class YuanyinAppTest {
             YuanyinTheme { AboutScreen(onBack = {}) }
         }
         composeRule.onNodeWithContentDescription("缘音").assertIsDisplayed()
-        composeRule.onNodeWithText("版本 0.1.0-debug").assertIsDisplayed()
+        composeRule.onNodeWithText("版本 ${BuildConfig.VERSION_NAME}").assertIsDisplayed()
         composeRule.onNodeWithText("联系我们").assertIsDisplayed()
         composeRule.onNodeWithText("电话：0795-53481265").assertIsDisplayed()
     }

@@ -628,7 +628,7 @@ private const val MIN_RECORDING_MILLIS = 300L
 
 private fun AudioPlaybackState.sourceOrNull(): AudioSource? =
     when (this) {
-        AudioPlaybackState.Idle -> null
+        AudioPlaybackState.Idle, is AudioPlaybackState.Preloading -> null
         is AudioPlaybackState.Preparing -> source
         is AudioPlaybackState.Playing -> source
         is AudioPlaybackState.Paused -> source

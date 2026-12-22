@@ -594,6 +594,12 @@ private fun TrainingQuestionScreen(
                     onClick = onToggleSequence,
                     enabled = !state.isLoading && !state.isCompleting && state.question != null,
                 ) {
+                    if (playbackState.isSequence && playbackState.isPreparing) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(32.dp).testTag("auditory-sequence-buffering"),
+                            strokeWidth = 2.dp,
+                        )
+                    }
                     Icon(
                         if (playbackState.isActive && playbackState.isSequence) {
                             Icons.Default.Stop

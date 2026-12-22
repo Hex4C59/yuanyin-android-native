@@ -1542,6 +1542,7 @@ class TrainingScreensInstrumentedTest {
                                     activeUrl = "http://10.10.16.135/one.mp3",
                                     isActive = true,
                                     isSequence = true,
+                                    isPreparing = true,
                                 )
                             }
                     },
@@ -1574,7 +1575,9 @@ class TrainingScreensInstrumentedTest {
         composeRule.onNodeWithText("啊").performClick()
         assertEquals("http://10.10.16.135/one.mp3", choiceUrl)
         composeRule.onNodeWithContentDescription("播放全部示范音").performClick()
+        composeRule.onNodeWithTag("auditory-sequence-buffering", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithContentDescription("停止示范音").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("auditory-sequence-buffering", useUnmergedTree = true).assertDoesNotExist()
         composeRule.onNodeWithContentDescription("完成听觉分辨训练").performClick()
         assertEquals(2, sequenceClicks)
         assertEquals(1, completionClicks)

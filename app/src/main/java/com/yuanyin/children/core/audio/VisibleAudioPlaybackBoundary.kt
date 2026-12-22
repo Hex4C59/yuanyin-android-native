@@ -10,8 +10,10 @@ class VisibleAudioPlaybackBoundary(
     private val scope: CoroutineScope,
 ) : DefaultLifecycleObserver {
     override fun onStop(owner: LifecycleOwner) {
-        if (audioPlayback.state.value is AudioPlaybackState.Playing) {
-            scope.launch { audioPlayback.pause() }
+        when (audioPlayback.state.value) {
+            is AudioPlaybackState.Preloading -> scope.launch { audioPlayback.stop() }
+            is AudioPlaybackState.Playing -> scope.launch { audioPlayback.pause() }
+            else -> Unit
         }
     }
 }

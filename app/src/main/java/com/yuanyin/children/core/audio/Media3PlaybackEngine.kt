@@ -1,6 +1,7 @@
 package com.yuanyin.children.core.audio
 
 import android.content.Context
+import android.os.Looper
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -15,6 +16,9 @@ import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import java.io.File
 
@@ -38,7 +42,17 @@ class Media3PlaybackEngine(
     override val durationMillis: Long?
         get() = player?.duration?.takeIf { it != C.TIME_UNSET && it >= 0 }
 
-    override fun prepareAndPlay(uri: String) {
+    override suspend fun warmUp() {
+        if (player != null && cache != null) return
+        // Playback serializes creation with stop, release and cache clearing. Finish acquiring
+        // resources even on cancellation so they stay owned and can be released normally.
+        withContext(NonCancellable + Dispatchers.IO) {
+            if (cache == null) cache = createCache()
+            if (player == null) player = createPlayer()
+        }
+    }
+
+    override fun prepare(uri: String) {
         currentUri = uri
         ensurePlayer()
         val mediaItem = MediaItem.fromUri(uri)
@@ -47,9 +61,9 @@ class Media3PlaybackEngine(
                 if (uri.isHttpUrl()) createCachedDataSourceFactory() else createUpstreamDataSourceFactory(),
             )
         player?.apply {
+            playWhenReady = false
             setMediaSource(mediaSourceFactory.createMediaSource(mediaItem))
             prepare()
-            play()
         }
     }
 
@@ -92,19 +106,17 @@ class Media3PlaybackEngine(
     private fun createPlayer(): ExoPlayer =
         ExoPlayer
             .Builder(appContext)
+            .setLooper(Looper.getMainLooper())
+            .setAudioAttributes(
+                AudioAttributes
+                    .Builder()
+                    .setUsage(C.USAGE_MEDIA)
+                    .setContentType(C.AUDIO_CONTENT_TYPE_SPEECH)
+                    .build(),
+                true,
+            ).setHandleAudioBecomingNoisy(true)
             .build()
-            .apply {
-                setAudioAttributes(
-                    AudioAttributes
-                        .Builder()
-                        .setUsage(C.USAGE_MEDIA)
-                        .setContentType(C.AUDIO_CONTENT_TYPE_SPEECH)
-                        .build(),
-                    true,
-                )
-                setHandleAudioBecomingNoisy(true)
-                addListener(PlayerListener())
-            }
+            .apply { addListener(PlayerListener()) }
 
     private fun createUpstreamDataSourceFactory(): DefaultDataSource.Factory =
         DefaultDataSource.Factory(appContext, OkHttpDataSource.Factory(okHttpClient))

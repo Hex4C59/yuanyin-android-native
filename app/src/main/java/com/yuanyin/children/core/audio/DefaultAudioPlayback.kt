@@ -1,10 +1,13 @@
 package com.yuanyin.children.core.audio
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,7 +24,9 @@ interface PlaybackEngine {
     val positionMillis: Long
     val durationMillis: Long?
 
-    fun prepareAndPlay(uri: String)
+    suspend fun warmUp() = Unit
+
+    fun prepare(uri: String)
 
     fun pause()
 
@@ -67,9 +72,40 @@ class DefaultAudioPlayback(
         engine.listener = EngineListener()
     }
 
+    override suspend fun preload(source: AudioSource.Remote): AudioOperationResult =
+        withContext(dispatcher) {
+            mutex.withLock {
+                if (current != null) return@withLock AudioOperationResult.Failure(AudioError.Busy)
+                val resolved =
+                    when (val result = resolver.resolve(source)) {
+                        is AudioSourceResolutionResult.Failure ->
+                            return@withLock AudioOperationResult.Failure(result.error)
+                        is AudioSourceResolutionResult.Success -> result.source
+                    }
+                current = CurrentPlayback(source, resolved)
+                mutableState.value = AudioPlaybackState.Preloading(source)
+                try {
+                    engine.warmUp()
+                    currentCoroutineContext().ensureActive()
+                    engine.prepare(resolved.uri)
+                    AudioOperationResult.Accepted
+                } catch (cancelled: CancellationException) {
+                    stopCurrent()
+                    throw cancelled
+                } catch (_: RuntimeException) {
+                    stopCurrent()
+                    AudioOperationResult.Failure(AudioError.DeviceUnavailable)
+                }
+            }
+        }
+
     override suspend fun play(source: AudioSource): AudioOperationResult =
         withContext(dispatcher) {
             mutex.withLock {
+                if (mutableState.value is AudioPlaybackState.Preloading && current?.source == source) {
+                    mutableState.value = AudioPlaybackState.Preparing(source)
+                    return@withLock startPlayback()
+                }
                 stopCurrent()
                 mutableState.value = AudioPlaybackState.Preparing(source)
                 when (val result = resolver.resolve(source)) {
@@ -79,16 +115,20 @@ class DefaultAudioPlayback(
                     }
                     is AudioSourceResolutionResult.Success -> {
                         current = CurrentPlayback(source, result.source)
-                        try {
-                            engine.prepareAndPlay(result.source.uri)
-                            AudioOperationResult.Accepted
-                        } catch (_: RuntimeException) {
-                            failCurrent(AudioError.DeviceUnavailable)
-                            AudioOperationResult.Failure(AudioError.DeviceUnavailable)
-                        }
+                        startPlayback(result.source.uri)
                     }
                 }
             }
+        }
+
+    private suspend fun startPlayback(uriToPrepare: String? = null): AudioOperationResult =
+        try {
+            if (uriToPrepare != null) engine.prepare(uriToPrepare)
+            engine.play()
+            AudioOperationResult.Accepted
+        } catch (_: RuntimeException) {
+            failCurrent(AudioError.DeviceUnavailable)
+            AudioOperationResult.Failure(AudioError.DeviceUnavailable)
         }
 
     override suspend fun pause(): AudioOperationResult =
@@ -128,19 +168,23 @@ class DefaultAudioPlayback(
 
     override suspend fun stop(): AudioOperationResult =
         withContext(dispatcher) {
-            if (current == null) return@withContext AudioOperationResult.Failure(AudioError.InvalidState)
-            stopCurrent()
-            AudioOperationResult.Accepted
+            mutex.withLock {
+                if (current == null) return@withLock AudioOperationResult.Failure(AudioError.InvalidState)
+                stopCurrent()
+                AudioOperationResult.Accepted
+            }
         }
 
     override suspend fun clearCache(): AudioOperationResult =
         withContext(dispatcher) {
-            try {
-                stopCurrent()
-                engine.clearCache()
-                AudioOperationResult.Accepted
-            } catch (_: RuntimeException) {
-                AudioOperationResult.Failure(AudioError.FileIo)
+            mutex.withLock {
+                try {
+                    stopCurrent()
+                    engine.clearCache()
+                    AudioOperationResult.Accepted
+                } catch (_: RuntimeException) {
+                    AudioOperationResult.Failure(AudioError.FileIo)
+                }
             }
         }
 
@@ -254,7 +298,15 @@ class DefaultAudioPlayback(
         override fun onError(error: AudioError) {
             val failed = current ?: return
             scope.launch(dispatcher) {
-                mutex.withLock { failCurrent(error, failed) }
+                mutex.withLock {
+                    if (current !== failed) return@withLock
+                    if (mutableState.value is AudioPlaybackState.Preloading) {
+                        // Drop the speculative load. A tap must perform a fresh, observable attempt.
+                        stopCurrent()
+                    } else {
+                        failCurrent(error, failed)
+                    }
+                }
             }
         }
     }

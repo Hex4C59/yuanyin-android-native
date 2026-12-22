@@ -4,6 +4,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -15,6 +16,81 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DefaultAudioPlaybackTest {
+    @Test
+    fun `preload stays silent and a matching tap reuses preparation exactly once`() =
+        runTest {
+            val fixture = fixture()
+            val source = AudioSource.Remote("https://emotionannotation.siat.ac.cn/lansys/local-media/one.mp3")
+            assertEquals(AudioOperationResult.Accepted, fixture.playback.preload(source))
+            fixture.engine.listener?.onReady()
+            assertEquals(AudioPlaybackState.Preloading(source), fixture.playback.state.value)
+            assertEquals(0, fixture.engine.playCalls)
+            fixture.playback.play(source)
+            assertEquals(1, fixture.engine.prepares)
+            assertEquals(1, fixture.engine.playCalls)
+            assertEquals(AudioPlaybackState.Preparing(source), fixture.playback.state.value)
+            fixture.engine.listener?.onPlayingChanged(true)
+            assertTrue(fixture.playback.state.value is AudioPlaybackState.Playing)
+            assertEquals(AudioOperationResult.Failure(AudioError.Busy), fixture.playback.preload(source))
+            fixture.playback.stop()
+        }
+
+    @Test
+    fun `a failed preload retries on tap and never replaces a different selected source`() =
+        runTest {
+            val fixture = fixture()
+            val source = AudioSource.Remote("https://emotionannotation.siat.ac.cn/lansys/local-media/one.mp3")
+            fixture.playback.preload(source)
+            fixture.engine.listener?.onError(AudioError.Network)
+            runCurrent()
+            assertEquals(AudioPlaybackState.Idle, fixture.playback.state.value)
+            fixture.playback.play(source)
+            assertEquals(2, fixture.engine.prepares)
+            fixture.playback.stop()
+            fixture.playback.preload(source)
+            fixture.playback.play(fixture.source)
+            assertEquals("file:///resolved.wav", fixture.engine.preparedUri)
+            assertEquals(2, fixture.engine.playCalls)
+            fixture.playback.stop()
+        }
+
+    @Test
+    fun `cancelling a warming question releases its source without starting playback`() =
+        runTest {
+            val fixture = fixture()
+            val source = AudioSource.Remote("https://emotionannotation.siat.ac.cn/lansys/local-media/one.mp3")
+            fixture.engine.waitForWarmUp = true
+            val preload = async { fixture.playback.preload(source) }
+            runCurrent()
+            assertEquals(AudioPlaybackState.Preloading(source), fixture.playback.state.value)
+            preload.cancel()
+            runCurrent()
+            assertEquals(AudioPlaybackState.Idle, fixture.playback.state.value)
+            assertTrue(preload.isCancelled)
+            assertEquals(0, fixture.engine.prepares)
+            assertEquals(0, fixture.engine.playCalls)
+            assertEquals(1, fixture.engine.stopCalls)
+        }
+
+    @Test
+    fun `preload respects resolver and is discarded on background and cache clear`() =
+        runTest {
+            val source = AudioSource.Remote("https://emotionannotation.siat.ac.cn/lansys/local-media/one.mp3")
+            val invalid = fixture(resolveError = AudioError.UnsupportedFormat)
+            assertEquals(AudioOperationResult.Failure(AudioError.UnsupportedFormat), invalid.playback.preload(source))
+            assertEquals(0, invalid.engine.prepares)
+            val fixture = fixture()
+            fixture.playback.preload(source)
+            VisibleAudioPlaybackBoundary(fixture.playback, this).onStop(unusedLifecycleOwner())
+            runCurrent()
+            assertEquals(AudioPlaybackState.Idle, fixture.playback.state.value)
+            assertEquals(1, fixture.engine.stopCalls)
+            fixture.playback.preload(source)
+            fixture.playback.clearCache()
+            assertEquals(2, fixture.engine.stopCalls)
+            assertEquals(0, fixture.engine.playCalls)
+        }
+
     @Test
     fun `play resolves source and follows ready playing pause resume and seek`() =
         runTest {
@@ -204,7 +280,16 @@ private class FakePlaybackEngine : PlaybackEngine {
     var stopCalls = 0
     var clearCacheCalls = 0
 
-    override fun prepareAndPlay(uri: String) {
+    var prepares = 0
+    var playCalls = 0
+    var waitForWarmUp = false
+
+    override suspend fun warmUp() {
+        if (waitForWarmUp) awaitCancellation()
+    }
+
+    override fun prepare(uri: String) {
+        prepares += 1
         preparedUri = uri
     }
 
@@ -212,7 +297,9 @@ private class FakePlaybackEngine : PlaybackEngine {
         pauseCalls += 1
     }
 
-    override fun play() = Unit
+    override fun play() {
+        playCalls += 1
+    }
 
     override fun seekTo(positionMillis: Long) {
         position = positionMillis

@@ -20,6 +20,11 @@ sealed interface AudioSource {
 sealed interface AudioPlaybackState {
     data object Idle : AudioPlaybackState
 
+    /** Prepared or buffering without play intent. No audio focus or playback events until play(). */
+    data class Preloading(
+        val source: AudioSource.Remote,
+    ) : AudioPlaybackState
+
     data class Preparing(
         val source: AudioSource,
     ) : AudioPlaybackState
@@ -76,6 +81,9 @@ sealed interface AudioPlaybackEvent {
 interface AudioPlayback {
     val state: StateFlow<AudioPlaybackState>
     val events: Flow<AudioPlaybackEvent>
+
+    suspend fun preload(source: AudioSource.Remote): AudioOperationResult =
+        AudioOperationResult.Failure(AudioError.UnsupportedFormat)
 
     suspend fun play(source: AudioSource): AudioOperationResult
 

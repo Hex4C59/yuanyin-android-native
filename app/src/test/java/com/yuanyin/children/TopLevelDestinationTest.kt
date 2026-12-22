@@ -6,10 +6,10 @@ import org.junit.Test
 
 class TopLevelDestinationTest {
     @Test
-    fun shellContainsTheFiveLegacyTopLevelDestinationsInOrder() {
+    fun bottomBarKeepsFourDestinationsInOrderWhileRehabilitationIsHidden() {
         assertEquals(
-            listOf("训练", "康复", "课程", "资讯", "我的"),
-            TopLevelDestination.entries.map { it.label },
+            listOf("训练", "课程", "资讯", "我的"),
+            TopLevelDestination.visible.map { it.label },
         )
     }
 }

@@ -26,6 +26,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.yuanyin.children.MainActivity
+import com.yuanyin.children.ui.TopLevelDestination
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -55,7 +56,7 @@ class RealTrainingFlowInstrumentedTest {
     fun capturesRealTrainingSubpagesWithoutTopLevelNavigation() {
         signInWithPrivateSyntheticAccount()
         openFirstCourseStages("听觉分辨")
-        val destinations = listOf("训练", "康复", "课程", "资讯", "我的")
+        val destinations = TopLevelDestination.visible.map { it.label }
         destinations.forEach { destination ->
             assertTrue(
                 "Top-level destination remained on training stage page: $destination",

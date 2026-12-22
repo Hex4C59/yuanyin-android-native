@@ -19,6 +19,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.yuanyin.children.MainActivity
 import com.yuanyin.children.YuanyinApplication
+import com.yuanyin.children.ui.TopLevelDestination
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -140,6 +141,10 @@ class RealRehabFlowInstrumentedTest {
     }
 
     private fun signInWithPrivateSyntheticAccount() {
+        assumeTrue(
+            "Rehabilitation is temporarily hidden in the client",
+            TopLevelDestination.Rehabilitation in TopLevelDestination.visible,
+        )
         val arguments = InstrumentationRegistry.getArguments()
         val phone = arguments.getString("privatePhone").orEmpty()
         val password = arguments.getString("privatePassword").orEmpty()

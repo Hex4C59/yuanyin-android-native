@@ -581,6 +581,7 @@ private fun AuthenticatedApp(
 @Composable
 fun YuanyinMainShell(
     userMode: UserMode = UserMode.Elder,
+    visibleDestinations: List<TopLevelDestination> = TopLevelDestination.visible,
     trainingCourseState: TrainingCourseUiState? = null,
     trainingStageState: TrainingStageUiState? = null,
     trainingQuestionState: TrainingQuestionUiState? = null,
@@ -674,9 +675,10 @@ fun YuanyinMainShell(
     onLogout: () -> Unit = {},
     isSigningOut: Boolean = false,
 ) {
-    var selectedDestination by rememberSaveable {
+    var savedDestination by rememberSaveable {
         mutableStateOf(TopLevelDestination.Training)
     }
+    val selectedDestination = savedDestination.takeIf { it in visibleDestinations } ?: TopLevelDestination.Training
     var selectedCourseId by rememberSaveable { mutableStateOf<Int?>(null) }
     var selectedNewsId by rememberSaveable { mutableStateOf<Int?>(null) }
     var selectedTrainingSection by rememberSaveable { mutableStateOf(TrainingHubSection.Courses) }
@@ -723,10 +725,10 @@ fun YuanyinMainShell(
             },
         navigationItems = {
             if (!isTrainingSubpage) {
-                TopLevelDestination.entries.forEach { destination ->
+                visibleDestinations.forEach { destination ->
                     NavigationSuiteItem(
                         selected = selectedDestination == destination,
-                        onClick = { selectedDestination = destination },
+                        onClick = { savedDestination = destination },
                         icon = {
                             Icon(
                                 imageVector = destination.icon,

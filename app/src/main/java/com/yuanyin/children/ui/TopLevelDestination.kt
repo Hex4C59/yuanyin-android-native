@@ -18,4 +18,10 @@ enum class TopLevelDestination(
     Courses("课程", "暂无课程", Icons.Outlined.School),
     News("资讯", "暂无资讯", Icons.AutoMirrored.Outlined.Article),
     Profile("我的", "账户已登录", Icons.Outlined.PersonOutline),
+    ;
+
+    companion object {
+        // 暂时隐藏康复，保留枚举值以兼容旧版保存的导航状态。
+        val visible = entries - Rehabilitation
+    }
 }

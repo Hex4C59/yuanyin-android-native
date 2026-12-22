@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
@@ -112,6 +113,7 @@ import com.yuanyin.children.training.ui.TrainingCourseUiState
 import com.yuanyin.children.training.ui.TrainingQuestionUiState
 import com.yuanyin.children.training.ui.TrainingStageUiState
 import com.yuanyin.children.ui.LocalMediaVideoPlayerFactory
+import com.yuanyin.children.ui.TopLevelDestination
 import com.yuanyin.children.ui.YuanyinLayout
 import com.yuanyin.children.ui.YuanyinMainShell
 import com.yuanyin.children.ui.theme.YuanyinTheme
@@ -136,7 +138,7 @@ class YuanyinAppTest {
     }
 
     @Test
-    fun switchesAcrossAllFiveTopLevelDestinations() {
+    fun switchesAcrossFourTopLevelDestinationsWithoutRehabilitation() {
         composeRule.activity.setContent {
             YuanyinTheme {
                 YuanyinMainShell(rehabUiState = RehabUiState())
@@ -144,7 +146,6 @@ class YuanyinAppTest {
         }
         mapOf(
             "训练" to "暂无训练计划",
-            "康复" to "元音康复",
             "课程" to "暂无课程",
             "资讯" to "暂无资讯",
             "我的" to "账户已登录",
@@ -161,7 +162,41 @@ class YuanyinAppTest {
             composeRule.onNodeWithContentDescription(label).assertIsSelected()
             composeRule.onAllNodesWithText(label).assertCountEquals(2)
             composeRule.onNodeWithText(emptyLabel).assertIsDisplayed()
+            composeRule.onNodeWithContentDescription("康复").assertDoesNotExist()
+            composeRule.onNodeWithText("康复").assertDoesNotExist()
+            composeRule.onNodeWithTag("rehab-screen").assertDoesNotExist()
         }
+    }
+
+    @Test
+    fun restoresFormerRehabilitationDestinationToTraining() {
+        val mounted = mutableStateOf(true)
+        val destinations = mutableStateOf<List<TopLevelDestination>>(TopLevelDestination.entries)
+        composeRule.activity.setContent {
+            YuanyinTheme {
+                val holder = rememberSaveableStateHolder()
+                if (mounted.value) {
+                    holder.SaveableStateProvider("shell") {
+                        YuanyinMainShell(
+                            visibleDestinations = destinations.value,
+                            rehabUiState = RehabUiState(),
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.onNodeWithContentDescription("康复").performClick()
+        composeRule.onNodeWithTag("rehab-screen").assertIsDisplayed()
+        composeRule.runOnIdle { mounted.value = false }
+        composeRule.onNodeWithTag("rehab-screen").assertDoesNotExist()
+        composeRule.runOnIdle {
+            destinations.value = TopLevelDestination.visible
+            mounted.value = true
+        }
+        composeRule.onNodeWithContentDescription("训练").assertIsSelected()
+        composeRule.onNodeWithText("暂无训练计划").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("康复").assertDoesNotExist()
+        composeRule.onNodeWithTag("rehab-screen").assertDoesNotExist()
     }
 
     @Test
@@ -210,10 +245,11 @@ class YuanyinAppTest {
         composeRule.onNodeWithText("认知评估").assertIsDisplayed()
         composeRule.onNodeWithTag("cognitive-group-4").performClick()
         composeRule.onNodeWithTag("cognitive-question-screen").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("康复").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("训练").assertDoesNotExist()
 
         composeRule.onNodeWithContentDescription("返回").performClick()
-        composeRule.onNodeWithContentDescription("康复").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("训练").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("康复").assertDoesNotExist()
     }
 
     @Test
@@ -407,7 +443,11 @@ class YuanyinAppTest {
         var playbackCalls = 0
         composeRule.activity.setContent {
             YuanyinTheme {
-                YuanyinMainShell(rehabUiState = RehabUiState(), onRehabPlayback = { playbackCalls++ })
+                YuanyinMainShell(
+                    visibleDestinations = TopLevelDestination.entries,
+                    rehabUiState = RehabUiState(),
+                    onRehabPlayback = { playbackCalls++ },
+                )
             }
         }
         composeRule.onAllNodes(hasText("康复") and hasClickAction())[0].performClick()
@@ -421,7 +461,9 @@ class YuanyinAppTest {
     @Test
     fun rehabExpandedLayoutShowsSixOrderedVowelsAndSideBySideMedia() {
         composeRule.activity.setContent {
-            YuanyinTheme { YuanyinMainShell(rehabUiState = RehabUiState()) }
+            YuanyinTheme {
+                YuanyinMainShell(visibleDestinations = TopLevelDestination.entries, rehabUiState = RehabUiState())
+            }
         }
         composeRule.onAllNodes(hasText("康复") and hasClickAction())[0].performClick()
         val viewer = composeRule.onNodeWithTag("rehab-motion-viewer").fetchSemanticsNode().boundsInRoot
@@ -438,7 +480,7 @@ class YuanyinAppTest {
         composeRule.activity.setContent {
             YuanyinTheme {
                 Box(Modifier.width(388.dp).height(760.dp)) {
-                    YuanyinMainShell(rehabUiState = RehabUiState())
+                    YuanyinMainShell(visibleDestinations = TopLevelDestination.entries, rehabUiState = RehabUiState())
                 }
             }
         }
@@ -456,6 +498,7 @@ class YuanyinAppTest {
         composeRule.activity.setContent {
             YuanyinTheme {
                 YuanyinMainShell(
+                    visibleDestinations = TopLevelDestination.entries,
                     rehabUiState = RehabUiState(),
                     onRehabLeave = { leaveCalls += 1 },
                 )
@@ -506,7 +549,8 @@ class YuanyinAppTest {
             }
         }
 
-        val labels = listOf("训练", "康复", "课程", "资讯", "我的")
+        val labels = listOf("训练", "课程", "资讯", "我的")
+        composeRule.onNodeWithContentDescription("康复").assertDoesNotExist()
         val rootBounds = composeRule.onRoot(useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val items =
             labels.map { label ->
@@ -610,7 +654,7 @@ class YuanyinAppTest {
             }
         }
 
-        val destinations = listOf("训练", "康复", "课程", "资讯", "我的")
+        val destinations = listOf("训练", "课程", "资讯", "我的")
         destinations.forEach { composeRule.onNodeWithContentDescription(it).assertIsDisplayed() }
 
         composeRule.onNodeWithTag("training-course-card-1").performClick()

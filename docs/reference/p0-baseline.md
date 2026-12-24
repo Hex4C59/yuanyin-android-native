@@ -18,7 +18,7 @@ P0 阶段总体状态为 `VERIFIED`，可以进入P1创建原生Android工程。
 
 ## P0.2 Widget清单
 
-事实源：`D:\Users\hex4c59\Projects\Python\frontend\widget`，Git提交 `6caca2894b7574f4847e8fa9ace987efcd4beb9b`，工作区核验时无未提交修改。
+事实源：`D:\Projects\Applications\Yuanyin-Web\frontend\widget`，Git提交 `6caca2894b7574f4847e8fa9ace987efcd4beb9b`，工作区核验时无未提交修改。
 
 关键文件哈希：
 

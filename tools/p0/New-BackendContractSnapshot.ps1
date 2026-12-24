@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$WidgetRoot = 'D:\Users\hex4c59\Projects\Python\frontend\widget',
+    [string]$WidgetRoot = 'D:\Projects\Applications\Yuanyin-Web\frontend\widget',
     [string]$OutputPath = 'evidence\p0\backend-contract.json'
 )
 

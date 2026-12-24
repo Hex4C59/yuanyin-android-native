@@ -6,7 +6,7 @@ param(
     [string]$InputDirectory,
     [Parameter(Mandatory = $true)]
     [string]$OutputDirectory,
-    [string]$WidgetRoot = 'D:\Users\hex4c59\Projects\Python\frontend\widget',
+    [string]$WidgetRoot = 'D:\Projects\Applications\Yuanyin-Web\frontend\widget',
     [string]$AndroidSdk = 'D:\APP\code\Android\Sdk'
 )
 

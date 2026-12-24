@@ -2,7 +2,7 @@
 
 ## 已有材料
 
-固定来源：`D:\Users\hex4c59\Projects\Python\frontend\widget\native-migration\legacy-audio-modules`。
+固定来源：`D:\Projects\Applications\Yuanyin-Web\frontend\widget\native-migration\legacy-audio-modules`。
 
 - `libdetecttone`：Java包装、JNI/C++源码、FFT、Pitch、Sound、SVM、模型、测试PCM和多ABI成品。
 - `hcopyCustom`：旧Java包装、PCM/WAV转换、`config-plp`和预编译 `libhello-jni.so`；未找到HCopy/HTK底层源码。

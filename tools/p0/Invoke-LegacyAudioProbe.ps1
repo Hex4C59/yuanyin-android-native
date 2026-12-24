@@ -4,7 +4,7 @@ param(
     [string]$Serial,
     [ValidateSet('arm64-v8a', 'x86_64')]
     [string]$Abi = 'arm64-v8a',
-    [string]$WidgetRoot = 'D:\Users\hex4c59\Projects\Python\frontend\widget',
+    [string]$WidgetRoot = 'D:\Projects\Applications\Yuanyin-Web\frontend\widget',
     [string]$AndroidSdk = 'D:\APP\code\Android\Sdk',
     [string]$PullOutputDirectory
 )

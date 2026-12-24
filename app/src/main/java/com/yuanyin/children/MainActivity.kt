@@ -1,4 +1,3 @@
-// 当前文件所属的 Kotlin 包，对应应用的主命名空间。
 package com.yuanyin.children
 
 // Android Activity 创建或恢复时传递的状态数据类型。

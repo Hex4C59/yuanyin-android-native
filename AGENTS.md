@@ -2,7 +2,7 @@
 
 ## 不可绕过的边界
 
-- 原生仓库：`D:\Users\hex4c59\Projects\Python\yuanyin-android-native`；当前Widget：`D:\Users\hex4c59\Projects\Python\frontend\widget`；历史备份只用于考证。除用户明确要求，不修改Widget。
+- 原生仓库：`D:\Projects\Applications\yuanyin-android-native`；当前Widget：`D:\Projects\Applications\Yuanyin-Web\frontend\widget`；历史备份只用于考证。除用户明确要求，不修改Widget。
 - 只重写Kotlin/Jetpack Compose Android客户端，复用Java后端；不新建或重写后端。客户端只使用`https://emotionannotation.siat.ac.cn/lansys/`；内网IP只是部署/旧数据事实。
 - 当前只交付本地APK。正式包名`com.yuanyin.children`，Debug加`.debug`；不增加商店、真实短信、微信、真实支付、推送及相关SDK、权限、密钥或配置。
 - 当前版本控制只允许本地Git提交。存在远程或跟踪配置不代表获准push、建仓库、PR或平台CI；必须有用户明确授权。

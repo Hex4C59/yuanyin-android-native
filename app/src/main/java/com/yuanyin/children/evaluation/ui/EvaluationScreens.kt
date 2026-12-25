@@ -41,6 +41,7 @@ import androidx.compose.material.icons.automirrored.filled.NavigateBefore
 import androidx.compose.material.icons.automirrored.filled.NavigateNext
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Mic
@@ -51,6 +52,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -618,106 +620,300 @@ private fun EvaluationExerciseContent(
             }
         }
         val controls: @Composable (Modifier) -> Unit = { controlsModifier ->
-            Column(
-                controlsModifier.padding(horizontal = if (compact) 0.dp else 8.dp).testTag("evaluation-controls"),
+            val scheme = MaterialTheme.colorScheme
+            val stageVisual = resolveEvaluationVisual(exercise.stage.name, "发音能力单项评估")
+            val (statusLabel, statusContainer, statusContent) =
+                when {
+                    state.isCompleted -> Triple("已完成", SuccessContainer, OnSuccessContainer)
+                    state.isRecording -> Triple("录音中", scheme.secondaryContainer, scheme.onSecondaryContainer)
+                    state.isProcessing -> Triple("分析中", scheme.primaryContainer, scheme.onPrimaryContainer)
+                    state.isSubmitting -> Triple("提交中", scheme.primaryContainer, scheme.onPrimaryContainer)
+                    state.canRetrySubmission -> Triple("待重试", scheme.errorContainer, scheme.onErrorContainer)
+                    else -> Triple("待评估", scheme.surfaceContainerLow, scheme.onSurfaceVariant)
+                }
+            Surface(
+                modifier = controlsModifier.testTag("evaluation-controls"),
+                shape = RoundedCornerShape(20.dp),
+                color = scheme.surfaceContainerLowest,
+                border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.7f)),
             ) {
-                Text(
-                    exercise.instruction,
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                if (exercise.promptText.isNotBlank()) {
-                    Text(
-                        exercise.promptText,
-                        modifier = Modifier.padding(top = 8.dp),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (state.isRecording) {
-                    LinearProgressIndicator(
-                        progress = { state.inputLevelPercent / 100f },
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(top = 18.dp)
-                                .testTag("evaluation-input-level"),
-                        gapSize = 0.dp,
-                        drawStopIndicator = {},
-                    )
-                }
-                state.score?.let { score ->
-                    Text(
-                        if (exercise.stage.template ==
-                            com.yuanyin.children.core.stage.StageTemplate.DurationEvaluation
-                        ) {
-                            "检测音长 %.1f 秒".format(score)
-                        } else if (score > 0f) {
-                            "本次得分 ${score.roundToInt()}"
-                        } else {
-                            "录音已完成"
-                        },
-                        modifier = Modifier.padding(top = 16.dp),
-                        color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                }
-                state.message?.let {
-                    Text(
-                        it.text(),
-                        modifier = Modifier.padding(top = 12.dp),
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 20.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                horizontal = if (compact) 16.dp else 28.dp,
+                                vertical = if (compact) 20.dp else 26.dp,
+                            ),
+                    verticalArrangement = Arrangement.spacedBy(18.dp),
                 ) {
-                    if (exercise.sampleAudioUrl.isNotBlank()) {
-                        OutlinedButton(
-                            onClick = onPlaySample,
-                            enabled = !state.isRecording && !state.isSubmitting,
-                            modifier = Modifier.weight(1f).heightIn(min = 60.dp),
-                            contentPadding = PaddingValues(8.dp),
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = scheme.primaryContainer.copy(alpha = 0.72f),
                         ) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.VolumeUp,
-                                contentDescription = null,
-                                modifier = Modifier.size(28.dp),
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Icon(
+                                    imageVector = stageVisual.icon,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                    tint = scheme.onPrimaryContainer,
+                                )
+                                Text(
+                                    text = stageVisual.badgeTag,
+                                    color = scheme.onPrimaryContainer,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            }
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = statusContainer,
+                        ) {
+                            Text(
+                                text = statusLabel,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                                color = statusContent,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Medium,
                             )
-                            Spacer(Modifier.width(8.dp))
-                            Text("播放标准音")
                         }
                     }
-                    Button(
-                        onClick =
-                            when {
-                                state.isRecording -> onStopRecording
-                                state.canRetrySubmission -> onRetrySubmission
-                                else -> onRecord
-                            },
-                        enabled = !state.isProcessing && !state.isSubmitting && !state.isCompleted,
-                        modifier = Modifier.weight(1f).heightIn(min = 60.dp).testTag("evaluation-record"),
-                        contentPadding = PaddingValues(8.dp),
+
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Icon(
-                            if (state.isRecording) Icons.Default.Stop else Icons.Default.Mic,
-                            contentDescription = null,
-                            modifier = Modifier.size(28.dp),
-                        )
-                        Spacer(Modifier.width(8.dp))
                         Text(
-                            when {
-                                state.isCompleted -> "评估已完成"
-                                state.isProcessing -> "正在分析"
-                                state.isSubmitting -> "正在提交"
-                                state.canRetrySubmission -> "重新提交"
-                                state.isRecording -> "停止录音"
-                                else -> "开始录音"
-                            },
+                            text = exercise.instruction,
+                            modifier = Modifier.fillMaxWidth(),
+                            style =
+                                if (compact) {
+                                    MaterialTheme.typography.titleLarge
+                                } else {
+                                    MaterialTheme.typography.headlineSmall
+                                },
+                            fontWeight = FontWeight.SemiBold,
+                            color = scheme.onSurface,
                         )
+                        if (exercise.promptText.isBlank()) {
+                            Text(
+                                text = stageVisual.subtitle,
+                                modifier = Modifier.fillMaxWidth(),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = scheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+
+                    if (exercise.promptText.isNotBlank()) {
+                        val promptLines =
+                            exercise.promptText
+                                .lines()
+                                .map(String::trim)
+                                .filter(String::isNotBlank)
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            color = scheme.surfaceContainerLow,
+                            border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.5f)),
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                if (promptLines.size >= 2) {
+                                    Text(
+                                        text = promptLines.first(),
+                                        color = scheme.primary,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Medium,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                    Text(
+                                        text = promptLines.drop(1).joinToString(" "),
+                                        color = scheme.onSurface,
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                } else {
+                                    Text(
+                                        text = exercise.promptText,
+                                        color = scheme.onSurface,
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (state.isRecording) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            color = scheme.secondaryContainer.copy(alpha = 0.45f),
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Text(
+                                    text = "正在采集声音，完成后点击停止录音",
+                                    color = scheme.onSecondaryContainer,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                                LinearProgressIndicator(
+                                    progress = { state.inputLevelPercent / 100f },
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .height(8.dp)
+                                            .clip(CircleShape)
+                                            .testTag("evaluation-input-level"),
+                                    color = scheme.secondary,
+                                    trackColor = scheme.secondaryContainer,
+                                    gapSize = 0.dp,
+                                    drawStopIndicator = {},
+                                )
+                            }
+                        }
+                    }
+
+                    state.score?.let { score ->
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            color = SuccessContainer,
+                            border = BorderStroke(1.dp, scheme.primary.copy(alpha = 0.16f)),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.CheckCircle,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(22.dp),
+                                    tint = scheme.primary,
+                                )
+                                Text(
+                                    text =
+                                        if (exercise.stage.template ==
+                                            com.yuanyin.children.core.stage.StageTemplate.DurationEvaluation
+                                        ) {
+                                            "检测音长 %.1f 秒".format(score)
+                                        } else if (score > 0f) {
+                                            "本次得分 ${score.roundToInt()}"
+                                        } else {
+                                            "录音已完成"
+                                        },
+                                    color = OnSuccessContainer,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
+                    }
+
+                    state.message?.let { message ->
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            color = scheme.errorContainer,
+                        ) {
+                            Text(
+                                text = message.text(),
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                                color = scheme.onErrorContainer,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.55f))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        if (exercise.sampleAudioUrl.isNotBlank()) {
+                            OutlinedButton(
+                                onClick = onPlaySample,
+                                enabled = !state.isRecording && !state.isSubmitting,
+                                modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.dp, scheme.outlineVariant),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                            ) {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.VolumeUp,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = "播放标准音",
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        Button(
+                            onClick =
+                                when {
+                                    state.isRecording -> onStopRecording
+                                    state.canRetrySubmission -> onRetrySubmission
+                                    else -> onRecord
+                                },
+                            enabled = !state.isProcessing && !state.isSubmitting && !state.isCompleted,
+                            modifier = Modifier.weight(1f).heightIn(min = 56.dp).testTag("evaluation-record"),
+                            shape = RoundedCornerShape(14.dp),
+                            colors =
+                                if (state.isRecording) {
+                                    ButtonDefaults.buttonColors(
+                                        containerColor = scheme.secondary,
+                                        contentColor = scheme.onSecondary,
+                                    )
+                                } else {
+                                    ButtonDefaults.buttonColors()
+                                },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        ) {
+                            Icon(
+                                if (state.isRecording) Icons.Default.Stop else Icons.Default.Mic,
+                                contentDescription = null,
+                                modifier = Modifier.size(22.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text =
+                                    when {
+                                        state.isCompleted -> "评估已完成"
+                                        state.isProcessing -> "正在分析"
+                                        state.isSubmitting -> "正在提交"
+                                        state.canRetrySubmission -> "重新提交"
+                                        state.isRecording -> "停止录音"
+                                        else -> "开始录音"
+                                    },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             }
@@ -729,11 +925,11 @@ private fun EvaluationExerciseContent(
             ) {
                 Row(
                     Modifier.fillMaxWidth().widthIn(max = 1320.dp),
-                    horizontalArrangement = Arrangement.spacedBy(40.dp),
+                    horizontalArrangement = Arrangement.spacedBy(32.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     visual(Modifier.weight(1.15f).widthIn(max = 760.dp))
-                    controls(Modifier.weight(0.85f).widthIn(max = 460.dp).verticalScroll(rememberScrollState()))
+                    controls(Modifier.weight(0.85f).widthIn(max = 500.dp).verticalScroll(rememberScrollState()))
                 }
             }
         } else {
@@ -743,7 +939,7 @@ private fun EvaluationExerciseContent(
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = if (compact) 0.dp else 20.dp, vertical = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(24.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 visual(Modifier.widthIn(max = 620.dp).fillMaxWidth().heightIn(max = 440.dp))
                 controls(Modifier.widthIn(max = 620.dp).fillMaxWidth())

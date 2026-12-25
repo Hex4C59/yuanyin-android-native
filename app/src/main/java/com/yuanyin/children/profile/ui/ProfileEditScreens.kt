@@ -1,8 +1,8 @@
 package com.yuanyin.children.profile.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -13,20 +13,29 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,9 +47,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.yuanyin.children.R
@@ -51,8 +64,6 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.ResolverStyle
-
-private val LegacyEditBlue = Color(0xFF03A9F4)
 
 val ProfileBurdenTypes = listOf("自闭症", "听觉障碍", "功能性构音障碍", "言语发音迟缓", "无")
 
@@ -116,7 +127,7 @@ fun SexEditScreen(
             Modifier.fillMaxWidth().padding(top = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("请设置性别", style = MaterialTheme.typography.titleMedium, color = LegacyEditBlue)
+            Text("请设置性别", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
             Row(
                 Modifier.fillMaxWidth().padding(top = 20.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
@@ -153,7 +164,7 @@ fun BurdenTypeEditScreen(
                 "请选择言语障碍类型",
                 modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 12.dp),
                 style = MaterialTheme.typography.titleMedium,
-                color = LegacyEditBlue,
+                color = MaterialTheme.colorScheme.primary,
             )
             ProfileBurdenTypes.forEach { option ->
                 Row(
@@ -212,7 +223,7 @@ fun BirthdayEditScreen(
                     selectedBirthday,
                     modifier = Modifier.padding(vertical = 16.dp),
                     style = MaterialTheme.typography.titleMedium,
-                    color = LegacyEditBlue,
+                    color = MaterialTheme.colorScheme.primary,
                 )
                 Row(Modifier.fillMaxWidth().height(pickerHeight)) {
                     PickerColumn(
@@ -297,7 +308,7 @@ fun ProvinceEditScreen(
                         .joinToString("-"),
                     modifier = Modifier.padding(vertical = 16.dp),
                     style = MaterialTheme.typography.titleMedium,
-                    color = LegacyEditBlue,
+                    color = MaterialTheme.colorScheme.primary,
                 )
                 when {
                     regionUiState.isLoading ->
@@ -384,12 +395,21 @@ private fun <T> PickerColumn(
                     Modifier
                         .fillMaxWidth()
                         .background(
-                            if (option == selected) LegacyEditBlue.copy(alpha = 0.14f) else Color.Transparent,
+                            if (option == selected) {
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                            } else {
+                                Color.Transparent
+                            },
                         ),
             ) {
                 Text(
                     label(option),
-                    color = if (option == selected) LegacyEditBlue else MaterialTheme.colorScheme.onSurface,
+                    color =
+                        if (option == selected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
                 )
             }
         }
@@ -418,12 +438,21 @@ private fun RegionPickerColumn(
                     Modifier
                         .fillMaxWidth()
                         .background(
-                            if (option.name == selected) LegacyEditBlue.copy(alpha = 0.14f) else Color.Transparent,
+                            if (option.name == selected) {
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                            } else {
+                                Color.Transparent
+                            },
                         ),
             ) {
                 Text(
                     option.name,
-                    color = if (option.name == selected) LegacyEditBlue else MaterialTheme.colorScheme.onSurface,
+                    color =
+                        if (option.name == selected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
                 )
             }
         }
@@ -437,22 +466,64 @@ private fun SexChoice(
     selected: Boolean,
     onSelect: () -> Unit,
 ) {
-    Column(
-        modifier = Modifier.clickable(onClick = onSelect).padding(8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    val scheme = MaterialTheme.colorScheme
+    val portraitRes = if (value == "m") R.drawable.sex_boy else R.drawable.sex_girl
+    Card(
+        onClick = onSelect,
+        modifier = Modifier.width(168.dp),
+        shape = RoundedCornerShape(18.dp),
+        border =
+            BorderStroke(
+                width = if (selected) 2.dp else 1.dp,
+                color = if (selected) scheme.primary else scheme.outlineVariant.copy(alpha = 0.65f),
+            ),
+        colors =
+            CardDefaults.cardColors(
+                containerColor = if (selected) scheme.surfaceContainerLowest else scheme.surfaceContainerLow,
+            ),
     ) {
-        val resource =
-            when {
-                value == "m" && selected -> R.drawable.boy_selected
-                value == "m" -> R.drawable.boy_unselected
-                value == "f" && selected -> R.drawable.girl_selected
-                else -> R.drawable.girl_unselected
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                modifier =
+                    Modifier
+                        .size(136.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color(0xFFE3EFEA)),
+            ) {
+                Image(
+                    painter = painterResource(portraitRes),
+                    contentDescription = label,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().alpha(if (selected) 1f else 0.72f),
+                )
+                if (selected) {
+                    Surface(
+                        modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(24.dp),
+                        shape = CircleShape,
+                        color = scheme.primary,
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                tint = scheme.onPrimary,
+                                modifier = Modifier.size(15.dp),
+                            )
+                        }
+                    }
+                }
             }
-        Image(
-            painter = painterResource(resource),
-            contentDescription = label,
-            modifier = Modifier.size(132.dp),
-        )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                color = if (selected) scheme.primary else scheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

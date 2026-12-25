@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -30,6 +32,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -43,6 +46,7 @@ import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -52,6 +56,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -64,13 +69,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -86,6 +92,9 @@ import com.yuanyin.children.ui.InternalMediaVideo
 import com.yuanyin.children.ui.QuestionActionBar
 import com.yuanyin.children.ui.YuanyinLayout
 import com.yuanyin.children.ui.questionBottomInsets
+import com.yuanyin.children.ui.theme.OnSuccessContainer
+import com.yuanyin.children.ui.theme.SuccessContainer
+import com.yuanyin.children.ui.theme.YuanyinMotion
 import kotlin.math.roundToInt
 
 @Composable
@@ -113,38 +122,51 @@ fun EvaluationScreen(
     modifier: Modifier = Modifier,
 ) {
     LaunchedEffect(Unit) { onVisible() }
-    when {
-        cognitiveState.group != null ->
-            CognitiveAssessmentScreen(
-                state = cognitiveState,
-                onBack = onCognitiveBack,
-                onRetry = onCognitiveRetry,
-                onPrevious = onPreviousQuestion,
-                onNext = onNextQuestion,
-                onPlayTitleAudio = onPlayTitleAudio,
-                onPlayQuestionAudio = onPlayQuestionAudio,
-                modifier = modifier,
-            )
-        stageState.template != null ->
-            EvaluationExecutionScreen(
-                state = stageState,
-                onBack = onTemplateBack,
-                onRetry = onTemplateRetry,
-                onPlaySample = onPlayEvaluationSample,
-                onStartRecording = onStartEvaluationRecording,
-                onStopRecording = onStopEvaluationRecording,
-                onPermissionDenied = onEvaluationPermissionDenied,
-                onRetrySubmission = onRetryEvaluationSubmission,
-                modifier = modifier,
-            )
-        else ->
-            EvaluationCatalogScreen(
-                state = catalogState,
-                onRetry = onRetryCatalog,
-                onTemplateClick = onTemplateClick,
-                onCognitiveClick = onCognitiveClick,
-                modifier = modifier,
-            )
+    val evalLevel =
+        when {
+            cognitiveState.group != null -> 2
+            stageState.template != null -> 1
+            else -> 0
+        }
+    AnimatedContent(
+        targetState = evalLevel,
+        transitionSpec = { YuanyinMotion.hierarchyTransition(forward = targetState > initialState) },
+        modifier = modifier,
+        label = "evaluation-hierarchy",
+    ) { level ->
+        when {
+            level == 2 && cognitiveState.group != null ->
+                CognitiveAssessmentScreen(
+                    state = cognitiveState,
+                    onBack = onCognitiveBack,
+                    onRetry = onCognitiveRetry,
+                    onPrevious = onPreviousQuestion,
+                    onNext = onNextQuestion,
+                    onPlayTitleAudio = onPlayTitleAudio,
+                    onPlayQuestionAudio = onPlayQuestionAudio,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            level == 1 && stageState.template != null ->
+                EvaluationExecutionScreen(
+                    state = stageState,
+                    onBack = onTemplateBack,
+                    onRetry = onTemplateRetry,
+                    onPlaySample = onPlayEvaluationSample,
+                    onStartRecording = onStartEvaluationRecording,
+                    onStopRecording = onStopEvaluationRecording,
+                    onPermissionDenied = onEvaluationPermissionDenied,
+                    onRetrySubmission = onRetryEvaluationSubmission,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            else ->
+                EvaluationCatalogScreen(
+                    state = catalogState,
+                    onRetry = onRetryCatalog,
+                    onTemplateClick = onTemplateClick,
+                    onCognitiveClick = onCognitiveClick,
+                    modifier = Modifier.fillMaxSize(),
+                )
+        }
     }
 }
 
@@ -250,8 +272,9 @@ private fun EvaluationTemplateCard(
     if (onClick == null) {
         Card(
             modifier = cardModifier,
-            shape = RoundedCornerShape(6.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            shape = MaterialTheme.shapes.medium,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
         ) {
             content()
         }
@@ -259,8 +282,9 @@ private fun EvaluationTemplateCard(
         Card(
             onClick = onClick,
             modifier = cardModifier,
-            shape = RoundedCornerShape(6.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            shape = MaterialTheme.shapes.medium,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
         ) {
             content()
         }
@@ -274,41 +298,79 @@ private fun EvaluationTemplateCardContent(
     description: String,
     statusText: String,
 ) {
+    val visual = resolveEvaluationVisual(title, description)
+    val scheme = MaterialTheme.colorScheme
     Row(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        InternalMediaImage(
-            imageUrl = template.imageUrl,
-            contentDescription = title,
-            modifier = Modifier.width(176.dp).fillMaxHeight(),
-            contentScale = ContentScale.Fit,
-        )
-        Column(
-            modifier = Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+        Box(
+            modifier =
+                Modifier
+                    .size(72.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(
+                        if (template.isCompleted) {
+                            SuccessContainer
+                        } else {
+                            scheme.primaryContainer.copy(alpha = 0.72f)
+                        },
+                    ),
+            contentAlignment = Alignment.Center,
         ) {
-            Text(
-                title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            Icon(
+                imageVector = visual.icon,
+                contentDescription = title,
+                modifier = Modifier.size(32.dp),
+                tint = if (template.isCompleted) OnSuccessContainer else scheme.primary,
             )
+        }
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    title,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Surface(
+                    shape = CircleShape,
+                    color =
+                        if (template.isCompleted) {
+                            SuccessContainer
+                        } else {
+                            scheme.surfaceContainerLow
+                        },
+                ) {
+                    Text(
+                        statusText,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                        color =
+                            if (template.isCompleted) {
+                                OnSuccessContainer
+                            } else {
+                                scheme.onSurfaceVariant
+                            },
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                }
+            }
             Text(
-                description,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                visual.subtitle,
+                color = scheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
-            )
-            Text(
-                statusText,
-                color =
-                    if (template.isCompleted) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                style = MaterialTheme.typography.labelMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -321,31 +383,46 @@ private fun CognitiveGroupCard(
 ) {
     Card(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().height(132.dp).testTag("cognitive-group-${group.id}"),
-        shape = RoundedCornerShape(6.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        modifier = Modifier.fillMaxWidth().height(128.dp).testTag("cognitive-group-${group.id}"),
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
     ) {
-        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
             Box(
-                modifier = Modifier.width(88.dp).fillMaxHeight().background(MaterialTheme.colorScheme.primaryContainer),
+                modifier =
+                    Modifier
+                        .size(64.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     Icons.Default.GraphicEq,
                     contentDescription = null,
-                    modifier = Modifier.size(32.dp),
+                    modifier = Modifier.size(30.dp),
                     tint = MaterialTheme.colorScheme.primary,
                 )
             }
             Column(
-                modifier = Modifier.weight(1f).padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                Text(group.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    group.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Text(
                     "${group.questionCount} 题 · 约 ${group.estimatedMinutes} 分钟",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.labelMedium,
                 )
                 if (group.description.isNotBlank()) {
                     Text(
@@ -449,39 +526,46 @@ private fun EvaluationExerciseContent(
                                             .height(148.dp)
                                             .semantics { selected = isSelected }
                                             .testTag("evaluation-option-${option.label}"),
-                                    shape = RoundedCornerShape(6.dp),
+                                    shape = RoundedCornerShape(16.dp),
                                     border =
                                         if (isSelected) {
-                                            BorderStroke(3.dp, MaterialTheme.colorScheme.primary)
+                                            BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
                                         } else {
-                                            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                            BorderStroke(
+                                                1.dp,
+                                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                                            )
                                         },
                                     colors =
                                         CardDefaults.cardColors(
                                             containerColor =
                                                 if (isSelected) {
-                                                    MaterialTheme.colorScheme.primaryContainer
+                                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
                                                 } else {
-                                                    MaterialTheme.colorScheme.surface
+                                                    MaterialTheme.colorScheme.surfaceContainerLowest
                                                 },
                                         ),
                                 ) {
                                     Column(
-                                        modifier = Modifier.fillMaxSize().padding(8.dp),
+                                        modifier = Modifier.fillMaxSize().padding(10.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
                                         InternalMediaImage(
                                             imageUrl = option.imageUrl,
                                             contentDescription = option.label,
-                                            modifier = Modifier.fillMaxWidth().weight(1f),
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .weight(1f)
+                                                    .clip(RoundedCornerShape(10.dp)),
                                             contentScale = ContentScale.Fit,
                                         )
                                         Text(
                                             option.label,
                                             color =
                                                 if (isSelected) {
-                                                    MaterialTheme.colorScheme.primary
+                                                    MaterialTheme.colorScheme.onPrimaryContainer
                                                 } else {
                                                     MaterialTheme.colorScheme.onSurface
                                                 },
@@ -552,6 +636,8 @@ private fun EvaluationExerciseContent(
                                 .fillMaxWidth()
                                 .padding(top = 18.dp)
                                 .testTag("evaluation-input-level"),
+                        gapSize = 0.dp,
+                        drawStopIndicator = {},
                     )
                 }
                 state.score?.let { score ->
@@ -679,14 +765,24 @@ private fun CognitiveAssessmentScreen(
             state.questionSet == null || state.currentQuestion == null ->
                 CenteredText("暂无评估题目。", Modifier.weight(1f))
             else -> {
-                CognitiveQuestionContent(
-                    question = requireNotNull(state.currentQuestion),
-                    activeAudioUrl = state.activeAudioUrl,
-                    isAudioActive = state.isAudioActive,
-                    onPlayTitleAudio = onPlayTitleAudio,
-                    onPlayQuestionAudio = onPlayQuestionAudio,
+                AnimatedContent(
+                    targetState = state.currentIndex to requireNotNull(state.currentQuestion),
+                    transitionSpec = {
+                        YuanyinMotion.questionPageTransition(forward = targetState.first >= initialState.first)
+                    },
+                    contentKey = { (index, question) -> index to question.id },
                     modifier = Modifier.fillMaxWidth().weight(1f),
-                )
+                    label = "cognitive-question-page",
+                ) { (_, animatedQuestion) ->
+                    CognitiveQuestionContent(
+                        question = animatedQuestion,
+                        activeAudioUrl = state.activeAudioUrl,
+                        isAudioActive = state.isAudioActive,
+                        onPlayTitleAudio = onPlayTitleAudio,
+                        onPlayQuestionAudio = onPlayQuestionAudio,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
                 QuestionNavigation(
                     current = state.currentIndex + 1,
                     total = state.questionSet.questions.size,
@@ -704,13 +800,35 @@ private fun AssessmentBackRow(
     onBack: () -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+        OutlinedButton(
+            onClick = onBack,
+            modifier =
+                Modifier.height(42.dp).semantics(mergeDescendants = true) {
+                    contentDescription = "返回"
+                },
+            shape = CircleShape,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            colors =
+                ButtonDefaults.outlinedButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+        ) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text("返回", modifier = Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelLarge)
         }
-        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text(
+            title,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -843,46 +961,51 @@ private fun QuestionVisual(
                 }
             }
         }
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center,
+        Surface(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
         ) {
-            if (question.imageUrl.isNotBlank()) {
-                InternalMediaImage(
-                    imageUrl = question.imageUrl,
-                    contentDescription = question.title,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Fit,
-                )
-            }
-            if (supportsDrawing) {
-                Canvas(
-                    Modifier.fillMaxSize().pointerInput(question.id) {
-                        detectDragGestures(
-                            onDragStart = { lastOffset = it },
-                            onDragEnd = { lastOffset = null },
-                            onDragCancel = { lastOffset = null },
-                            onDrag = { change, _ ->
-                                val start = lastOffset ?: change.position
-                                val end = change.position
-                                strokes += DrawStroke(start, end)
-                                lastOffset = end
-                                change.consume()
-                            },
-                        )
-                    },
-                ) {
-                    strokes.forEach { stroke ->
-                        drawLine(
-                            color = Color(0xFF00796B),
-                            start = stroke.start,
-                            end = stroke.end,
-                            strokeWidth = 5.dp.toPx(),
-                            cap = StrokeCap.Round,
-                        )
+            Box(
+                Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (question.imageUrl.isNotBlank()) {
+                    InternalMediaImage(
+                        imageUrl = question.imageUrl,
+                        contentDescription = question.title,
+                        modifier = Modifier.fillMaxSize().padding(8.dp),
+                        contentScale = ContentScale.Fit,
+                    )
+                }
+                if (supportsDrawing) {
+                    val strokeColor = MaterialTheme.colorScheme.primary
+                    Canvas(
+                        Modifier.fillMaxSize().pointerInput(question.id) {
+                            detectDragGestures(
+                                onDragStart = { lastOffset = it },
+                                onDragEnd = { lastOffset = null },
+                                onDragCancel = { lastOffset = null },
+                                onDrag = { change, _ ->
+                                    val start = lastOffset ?: change.position
+                                    val end = change.position
+                                    strokes += DrawStroke(start, end)
+                                    lastOffset = end
+                                    change.consume()
+                                },
+                            )
+                        },
+                    ) {
+                        strokes.forEach { stroke ->
+                            drawLine(
+                                color = strokeColor,
+                                start = stroke.start,
+                                end = stroke.end,
+                                strokeWidth = 5.dp.toPx(),
+                                cap = StrokeCap.Round,
+                            )
+                        }
                     }
                 }
             }
@@ -898,12 +1021,23 @@ private fun QuestionNavigation(
     onNext: () -> Unit,
 ) {
     QuestionActionBar {
-        ActionButton(onClick = onPrevious, enabled = current > 1) {
-            ActionIcon(Icons.AutoMirrored.Filled.NavigateBefore, contentDescription = "上一题")
+        ActionButton(
+            onClick = onPrevious,
+            enabled = current > 1,
+            label = "上一题",
+            contentDescription = "上一题",
+        ) {
+            ActionIcon(Icons.AutoMirrored.Filled.NavigateBefore, contentDescription = null)
         }
-        Text("$current / $total", fontWeight = FontWeight.Medium)
-        ActionButton(onClick = onNext, enabled = current < total) {
-            ActionIcon(Icons.AutoMirrored.Filled.NavigateNext, contentDescription = "下一题")
+        Text("$current / $total", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        ActionButton(
+            onClick = onNext,
+            enabled = current < total,
+            label = "下一题",
+            contentDescription = "下一题",
+            trailingIcon = true,
+        ) {
+            ActionIcon(Icons.AutoMirrored.Filled.NavigateNext, contentDescription = null)
         }
     }
 }

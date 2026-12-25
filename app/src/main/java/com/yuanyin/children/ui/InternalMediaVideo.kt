@@ -25,6 +25,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -66,6 +67,7 @@ fun InternalMediaVideo(
     muted: Boolean = true,
     repeat: Boolean = true,
     showControls: Boolean = false,
+    showFullscreenToggle: Boolean = true,
     autoPlay: Boolean = true,
     maxPlaybackDurationMillis: Long? = null,
     playbackSpeed: Float = 1f,
@@ -144,17 +146,25 @@ fun InternalMediaVideo(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
+    val showInlinePlayer =
+        when (videoState) {
+            InternalVideoState.Playing,
+            InternalVideoState.Completed,
+            -> true
+            InternalVideoState.Loading -> showControls
+            InternalVideoState.Failed -> false
+        }
     Box(modifier) {
         InternalMediaPlayerView(
             videoPlayer = videoPlayer,
             mediaDescription = mediaDescription,
             videoState = videoState,
             showControls = showControls,
-            attached = !isFullscreen,
-            modifier = Modifier.fillMaxSize(),
+            attached = !isFullscreen && videoState != InternalVideoState.Failed,
+            modifier = Modifier.fillMaxSize().alpha(if (showInlinePlayer) 1f else 0f),
             backgroundColor = android.graphics.Color.TRANSPARENT,
         )
-        if (!isFullscreen) {
+        if (showFullscreenToggle && !isFullscreen && videoState != InternalVideoState.Failed) {
             FullscreenToggle(
                 contentDescription = "全屏播放$mediaDescription",
                 fullscreen = false,

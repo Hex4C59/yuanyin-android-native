@@ -119,7 +119,7 @@ class RealTrainingFlowInstrumentedTest {
         composeRule.onNodeWithContentDescription("完成听觉分辨训练").performClick()
         composeRule.waitUntil(timeoutMillis = 15_000) {
             composeRule.onAllNodesWithContentDescription("完成听觉分辨训练").fetchSemanticsNodes().isEmpty() &&
-                composeRule.onAllNodesWithText("可学习").fetchSemanticsNodes().isNotEmpty()
+                composeRule.onAllNodesWithContentDescription("已解锁").fetchSemanticsNodes().isNotEmpty()
         }
     }
 
@@ -198,7 +198,7 @@ class RealTrainingFlowInstrumentedTest {
         composeRule.onNodeWithContentDescription("完成听觉辨识训练").performClick()
         composeRule.waitUntil(timeoutMillis = 15_000) {
             composeRule.onAllNodesWithContentDescription("完成听觉辨识训练").fetchSemanticsNodes().isEmpty() &&
-                composeRule.onAllNodesWithText("可学习").fetchSemanticsNodes().isNotEmpty()
+                composeRule.onAllNodesWithContentDescription("已解锁").fetchSemanticsNodes().isNotEmpty()
         }
     }
 
@@ -213,7 +213,7 @@ class RealTrainingFlowInstrumentedTest {
         composeRule.onNodeWithContentDescription("完成呼吸训练").performClick()
         composeRule.waitUntil(timeoutMillis = 15_000) {
             composeRule.onAllNodesWithContentDescription("完成呼吸训练").fetchSemanticsNodes().isEmpty() &&
-                composeRule.onAllNodesWithText("可学习").fetchSemanticsNodes().isNotEmpty()
+                composeRule.onAllNodesWithContentDescription("已解锁").fetchSemanticsNodes().isNotEmpty()
         }
     }
 
@@ -233,7 +233,7 @@ class RealTrainingFlowInstrumentedTest {
         composeRule.onNodeWithContentDescription("完成音长训练").performClick()
         composeRule.waitUntil(timeoutMillis = 15_000) {
             composeRule.onAllNodesWithContentDescription("完成音长训练").fetchSemanticsNodes().isEmpty() &&
-                composeRule.onAllNodesWithText("可学习").fetchSemanticsNodes().isNotEmpty()
+                composeRule.onAllNodesWithContentDescription("已解锁").fetchSemanticsNodes().isNotEmpty()
         }
     }
 
@@ -253,7 +253,7 @@ class RealTrainingFlowInstrumentedTest {
         composeRule.onNodeWithContentDescription("完成呼吸动作训练").performClick()
         composeRule.waitUntil(timeoutMillis = 15_000) {
             composeRule.onAllNodesWithContentDescription("完成呼吸动作训练").fetchSemanticsNodes().isEmpty() &&
-                composeRule.onAllNodesWithText("可学习").fetchSemanticsNodes().isNotEmpty()
+                composeRule.onAllNodesWithContentDescription("已解锁").fetchSemanticsNodes().isNotEmpty()
         }
         assertTrue(audioDirectory().listFiles().orEmpty().isEmpty())
     }
@@ -425,7 +425,7 @@ class RealTrainingFlowInstrumentedTest {
         composeRule.onNodeWithContentDescription("完成声调训练").performClick()
         composeRule.waitUntil(timeoutMillis = 25_000) {
             composeRule.onAllNodesWithContentDescription("完成声调训练").fetchSemanticsNodes().isEmpty() &&
-                composeRule.onAllNodesWithText("可学习").fetchSemanticsNodes().isNotEmpty()
+                composeRule.onAllNodesWithContentDescription("已解锁").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.waitUntil(timeoutMillis = 10_000) {
             audioDirectory().listFiles().orEmpty().isEmpty() &&
@@ -967,7 +967,7 @@ class RealTrainingFlowInstrumentedTest {
         assertTrue("Elder training catalog failed: $visibleCatalogError", visibleCatalogError == null)
         composeRule.onNodeWithTag("training-course-card-9001").performClick()
         composeRule.waitUntil(timeoutMillis = 15_000) {
-            composeRule.onAllNodesWithText("可学习").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithContentDescription("已解锁").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithTag("training-stage-row-9001").performClick()
         dismissNewBreathOneHelp()
@@ -985,7 +985,7 @@ class RealTrainingFlowInstrumentedTest {
         }
         composeRule.onNodeWithContentDescription("返回训练阶段").performClick()
         composeRule.waitUntil(timeoutMillis = 15_000) {
-            composeRule.onAllNodesWithText("可学习").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithContentDescription("已解锁").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithTag("training-stage-row-9001").performClick()
         dismissNewBreathOneHelp()

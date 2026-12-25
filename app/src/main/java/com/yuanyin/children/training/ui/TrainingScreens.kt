@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -14,45 +15,66 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.ShowChart
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PlayCircleOutline
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.outlined.Air
+import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.Hearing
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material.icons.outlined.RecordVoiceOver
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -64,15 +86,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import com.yuanyin.children.R
 import com.yuanyin.children.core.stage.StageTemplate
 import com.yuanyin.children.training.model.SpokenExercise
 import com.yuanyin.children.training.model.TrainingCourse
@@ -81,7 +109,12 @@ import com.yuanyin.children.training.model.TrainingStage
 import com.yuanyin.children.ui.InternalMediaImage
 import com.yuanyin.children.ui.InternalMediaVideo
 import com.yuanyin.children.ui.QuestionActionBar
+import com.yuanyin.children.ui.QuestionActionTone
 import com.yuanyin.children.ui.YuanyinLayout
+import com.yuanyin.children.ui.theme.OnSuccessContainer
+import com.yuanyin.children.ui.theme.SuccessContainer
+import com.yuanyin.children.ui.theme.SuccessGreen
+import com.yuanyin.children.ui.theme.YuanyinMotion
 import java.util.Locale
 import kotlin.math.roundToLong
 
@@ -115,54 +148,79 @@ fun TrainingCatalogScreen(
     onPlayPracticeGuide: () -> Unit = {},
     onTrainingPermissionDenied: () -> Unit = {},
     onCompletePracticeTraining: () -> Unit = {},
+    selectedFilter: TrainingCourseFilter = TrainingCourseFilter.All,
+    showCompactFilterRow: Boolean = false,
+    onFilterSelected: (TrainingCourseFilter) -> Unit = {},
 ) {
     LaunchedEffect(Unit) { onCoursesVisible() }
-    if (questionState.stage != null) {
-        TrainingQuestionScreen(
-            state = questionState,
-            playbackState = playbackState,
-            onBack = onQuestionBack,
-            onPrevious = onQuestionPrevious,
-            onNext = onQuestionNext,
-            onRetry = onQuestionRetry,
-            onChoiceAudioClick = onChoiceAudioClick,
-            onToggleSequence = onToggleSequence,
-            onToggleIdentificationPrompt = onToggleIdentificationPrompt,
-            onIdentificationChoice = onIdentificationChoice,
-            onCompleteAuditory = onCompleteAuditoryChoice,
-            onTogglePracticePrompt = onTogglePracticePrompt,
-            onStartPracticeRecording = onStartPracticeRecording,
-            onStopPracticeRecording = onStopPracticeRecording,
-            onTogglePracticeRecordingPlayback = onTogglePracticeRecordingPlayback,
-            onPlayPracticeGuide = onPlayPracticeGuide,
-            onPermissionDenied = onTrainingPermissionDenied,
-            onCompletePractice = onCompletePracticeTraining,
-            modifier = modifier,
-        )
-    } else if (stageState.course != null) {
-        TrainingStageList(
-            state = stageState,
-            showBack = true,
-            onBack = onCourseBack,
-            onRetry = onStageRetry,
-            onStageClick = onStageClick,
-            modifier = modifier,
-        )
-    } else if (expanded) {
-        TrainingCourseList(
-            state = courseState,
-            onRetry = onCourseRetry,
-            onCourseClick = onCourseClick,
-            columns = GridCells.Adaptive(240.dp),
-            modifier = modifier,
-        )
-    } else {
-        TrainingCourseList(
-            state = courseState,
-            onRetry = onCourseRetry,
-            onCourseClick = onCourseClick,
-            modifier = modifier,
-        )
+    val level =
+        when {
+            questionState.stage != null -> 2
+            stageState.course != null -> 1
+            else -> 0
+        }
+    AnimatedContent(
+        targetState = level,
+        transitionSpec = { YuanyinMotion.hierarchyTransition(forward = targetState > initialState) },
+        modifier = modifier,
+        label = "training-hierarchy",
+    ) { activeLevel ->
+        when {
+            activeLevel == 2 && questionState.stage != null ->
+                TrainingQuestionScreen(
+                    state = questionState,
+                    playbackState = playbackState,
+                    onBack = onQuestionBack,
+                    onPrevious = onQuestionPrevious,
+                    onNext = onQuestionNext,
+                    onRetry = onQuestionRetry,
+                    onChoiceAudioClick = onChoiceAudioClick,
+                    onToggleSequence = onToggleSequence,
+                    onToggleIdentificationPrompt = onToggleIdentificationPrompt,
+                    onIdentificationChoice = onIdentificationChoice,
+                    onCompleteAuditory = onCompleteAuditoryChoice,
+                    onTogglePracticePrompt = onTogglePracticePrompt,
+                    onStartPracticeRecording = onStartPracticeRecording,
+                    onStopPracticeRecording = onStopPracticeRecording,
+                    onTogglePracticeRecordingPlayback = onTogglePracticeRecordingPlayback,
+                    onPlayPracticeGuide = onPlayPracticeGuide,
+                    onPermissionDenied = onTrainingPermissionDenied,
+                    onCompletePractice = onCompletePracticeTraining,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            activeLevel == 1 && stageState.course != null ->
+                TrainingStageList(
+                    state = stageState,
+                    expanded = expanded,
+                    showBack = true,
+                    onBack = onCourseBack,
+                    onRetry = onStageRetry,
+                    onStageClick = onStageClick,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            expanded ->
+                TrainingCourseList(
+                    state = courseState,
+                    selectedFilter = selectedFilter,
+                    showCompactFilterRow = false,
+                    onFilterSelected = onFilterSelected,
+                    onRetry = onCourseRetry,
+                    onCourseClick = onCourseClick,
+                    columns = GridCells.Adaptive(280.dp),
+                    modifier = Modifier.fillMaxSize(),
+                )
+            else ->
+                TrainingCourseList(
+                    state = courseState,
+                    selectedFilter = selectedFilter,
+                    showCompactFilterRow = showCompactFilterRow,
+                    onFilterSelected = onFilterSelected,
+                    onRetry = onCourseRetry,
+                    onCourseClick = onCourseClick,
+                    columns = GridCells.Adaptive(260.dp),
+                    modifier = Modifier.fillMaxSize(),
+                )
+        }
     }
 }
 
@@ -170,23 +228,121 @@ fun TrainingCatalogScreen(
 @Composable
 private fun TrainingCourseList(
     state: TrainingCourseUiState,
+    selectedFilter: TrainingCourseFilter,
+    showCompactFilterRow: Boolean,
+    onFilterSelected: (TrainingCourseFilter) -> Unit,
     onRetry: () -> Unit,
     onCourseClick: (TrainingCourse) -> Unit,
     modifier: Modifier,
-    columns: GridCells = GridCells.Adaptive(168.dp),
+    columns: GridCells = GridCells.Adaptive(260.dp),
 ) {
     when {
         !state.hasLoaded || (state.isLoading && state.courses.isEmpty()) -> LoadingState(modifier)
         state.message != null -> MessageState(state.message.text(), onRetry, modifier)
         state.courses.isEmpty() -> CenteredText("暂无训练课程。", modifier)
-        else ->
+        else -> {
+            val filteredCourses = filterTrainingCourses(state.courses, selectedFilter)
+            val filters = availableTrainingCourseFilters(state.courses)
             Column(modifier.fillMaxSize()) {
-                Text(
-                    text = "我的课程",
-                    modifier = Modifier.padding(vertical = YuanyinLayout.inlineSpacing),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(top = 12.dp, bottom = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = "我的课程",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "选择一门课程开始今日言语发音练习",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                    ) {
+                        val badgeText =
+                            if (selectedFilter == TrainingCourseFilter.All) {
+                                "全部 ${state.courses.size} 门"
+                            } else {
+                                "${selectedFilter.label} ${filteredCourses.size} 门"
+                            }
+                        Text(
+                            text = badgeText,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                if (showCompactFilterRow && filters.size > 1) {
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(filters, key = { it.first.name }) { (filter, count) ->
+                            val active = filter == selectedFilter
+                            Surface(
+                                onClick = { onFilterSelected(filter) },
+                                shape = CircleShape,
+                                color =
+                                    if (active) {
+                                        MaterialTheme.colorScheme.primaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerLow
+                                    },
+                                border =
+                                    BorderStroke(
+                                        1.dp,
+                                        if (active) {
+                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+                                        } else {
+                                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                        },
+                                    ),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = filter.label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color =
+                                            if (active) {
+                                                MaterialTheme.colorScheme.onPrimaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                    )
+                                    Text(
+                                        text = count.toString(),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color =
+                                            if (active) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
                 PullToRefreshBox(
                     isRefreshing = state.isLoading,
                     onRefresh = {
@@ -196,38 +352,61 @@ private fun TrainingCourseList(
                     },
                     modifier = Modifier.fillMaxWidth().weight(1f),
                 ) {
-                    if (state.courses.size == 1) {
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(bottom = YuanyinLayout.sectionSpacing),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            item(key = state.courses.single().id) {
-                                TrainingCourseCard(
-                                    course = state.courses.single(),
-                                    onClick = { onCourseClick(state.courses.single()) },
-                                    modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(),
-                                )
+                    when {
+                        filteredCourses.isEmpty() ->
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Text(
+                                        text = "当前筛选下暂无课程",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    if (selectedFilter != TrainingCourseFilter.All) {
+                                        OutlinedButton(onClick = { onFilterSelected(TrainingCourseFilter.All) }) {
+                                            Text("查看全部课程")
+                                        }
+                                    }
+                                }
                             }
-                        }
-                    } else {
-                        LazyVerticalGrid(
-                            columns = columns,
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(bottom = YuanyinLayout.sectionSpacing),
-                            horizontalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),
-                            verticalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),
-                        ) {
-                            items(state.courses, key = TrainingCourse::id) { course ->
-                                TrainingCourseCard(
-                                    course = course,
-                                    onClick = { onCourseClick(course) },
-                                )
+                        filteredCourses.size == 1 ->
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(top = 4.dp, bottom = YuanyinLayout.sectionSpacing),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                item(key = filteredCourses.single().id) {
+                                    TrainingCourseCard(
+                                        course = filteredCourses.single(),
+                                        onClick = { onCourseClick(filteredCourses.single()) },
+                                        modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
+                                    )
+                                }
                             }
-                        }
+                        else ->
+                            LazyVerticalGrid(
+                                columns = columns,
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(top = 4.dp, bottom = YuanyinLayout.sectionSpacing),
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(16.dp),
+                            ) {
+                                items(filteredCourses, key = TrainingCourse::id) { course ->
+                                    TrainingCourseCard(
+                                        course = course,
+                                        onClick = { onCourseClick(course) },
+                                    )
+                                }
+                            }
                     }
                 }
             }
+        }
     }
 }
 
@@ -237,27 +416,99 @@ private fun TrainingCourseCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val visual = resolveTrainingCourseVisual(course)
+    val progress =
+        if (course.totalStageCount > 0) {
+            (course.learnedStageCount.toFloat() / course.totalStageCount.toFloat()).coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+    val inProgress = progress > 0f && progress < 1f
+    val scheme = MaterialTheme.colorScheme
     Card(
         onClick = onClick,
         modifier = modifier.fillMaxWidth().testTag("training-course-card-${course.id}"),
-        shape = RoundedCornerShape(6.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = RoundedCornerShape(16.dp),
+        border =
+            BorderStroke(
+                width = 1.dp,
+                color =
+                    if (inProgress) {
+                        scheme.primary.copy(alpha = 0.45f)
+                    } else {
+                        scheme.outlineVariant.copy(alpha = 0.65f)
+                    },
+            ),
+        colors = CardDefaults.cardColors(containerColor = scheme.surfaceContainerLowest),
     ) {
-        InternalMediaImage(
-            imageUrl = course.imageUrl,
-            contentDescription = course.title,
-            modifier = Modifier.fillMaxWidth().aspectRatio(4f / 3f),
+        CourseArtworkBanner(
+            title = course.title,
+            visual = visual,
+            aspectRatio = 16f / 9f,
+            compactBubble = false,
         )
+        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.4f))
         Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(course.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
-            Text(
-                "学习进度：${course.learnedStageCount}/${course.totalStageCount}",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = course.title,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.onSurface,
+                )
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = scheme.surfaceContainerLow,
+                ) {
+                    Text(
+                        text = visual.categoryLabel,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .height(6.dp)
+                            .clip(CircleShape)
+                            .background(scheme.surfaceContainerHigh),
+                ) {
+                    if (progress > 0f) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth(progress)
+                                    .fillMaxHeight()
+                                    .clip(CircleShape)
+                                    .background(scheme.primary),
+                        )
+                    }
+                }
+                Text(
+                    text = "${course.learnedStageCount}/${course.totalStageCount}",
+                    color = if (inProgress) scheme.primary else scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = if (inProgress) FontWeight.SemiBold else FontWeight.Normal,
+                )
+            }
         }
     }
 }
@@ -265,6 +516,7 @@ private fun TrainingCourseCard(
 @Composable
 private fun TrainingStageList(
     state: TrainingStageUiState,
+    expanded: Boolean,
     showBack: Boolean,
     onBack: () -> Unit,
     onRetry: (TrainingCourse) -> Unit,
@@ -276,96 +528,659 @@ private fun TrainingStageList(
         CenteredText("请选择训练课程。", modifier)
         return
     }
-    Column(modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (showBack) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回训练课程")
-                }
-            }
-            Text(
-                course.title,
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        HorizontalDivider()
-        when {
-            state.isLoading -> LoadingState(Modifier.fillMaxSize())
-            state.message != null ->
-                MessageState(state.message.text(), { onRetry(course) }, Modifier.fillMaxSize())
-            state.catalog == null -> LoadingState(Modifier.fillMaxSize())
-            state.catalog.stages.isEmpty() -> CenteredText("该课程暂无训练阶段。", Modifier.fillMaxSize())
-            else ->
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(vertical = YuanyinLayout.inlineSpacing),
-                    verticalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),
+    val visual = resolveTrainingCourseVisual(course)
+    val stages = state.catalog?.stages
+    val totalStageCount = stages?.size ?: course.totalStageCount
+    val learnedStageCount =
+        stages?.count { it.learnedTimes > 0 } ?: course.learnedStageCount.coerceAtMost(totalStageCount)
+    val totalPractices = stages?.sumOf { it.learnedTimes } ?: 0
+    val recommendedStage = stages?.firstOrNull { it.isUnlocked && it.totalParts > 0 && it.learnedTimes == 0 }
+    val primaryActionStage = recommendedStage ?: stages?.firstOrNull { it.isUnlocked && it.totalParts > 0 }
+
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val useSidePanel = expanded && maxWidth >= 720.dp && maxHeight >= 520.dp
+        if (useSidePanel) {
+            Row(Modifier.fillMaxSize()) {
+                TrainingStageCoursePanel(
+                    course = course,
+                    visual = visual,
+                    showBack = showBack,
+                    stagesLoaded = stages != null,
+                    learnedStageCount = learnedStageCount,
+                    totalStageCount = totalStageCount,
+                    totalPractices = totalPractices,
+                    primaryActionStage = primaryActionStage,
+                    onBack = onBack,
+                    onPrimaryActionClick = { primaryActionStage?.let(onStageClick) },
+                )
+                VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                Column(
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .statusBarsPadding()
+                            .padding(horizontal = YuanyinLayout.pageHorizontalPadding),
                 ) {
-                    items(state.catalog.stages, key = TrainingStage::id) { stage ->
-                        TrainingStageRow(stage, onClick = { onStageClick(stage) })
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = "训练阶段",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "按顺序完成各阶段练习，已练关卡可随时复习",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    when {
+                        state.isLoading -> LoadingState(Modifier.fillMaxSize())
+                        state.message != null ->
+                            MessageState(state.message.text(), { onRetry(course) }, Modifier.fillMaxSize())
+                        stages == null -> LoadingState(Modifier.fillMaxSize())
+                        stages.isEmpty() -> CenteredText("该课程暂无训练阶段。", Modifier.fillMaxSize())
+                        else ->
+                            LazyVerticalGrid(
+                                columns = GridCells.Adaptive(minSize = 300.dp),
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(bottom = YuanyinLayout.sectionSpacing),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(14.dp),
+                            ) {
+                                itemsIndexed(stages, key = { _, stage -> stage.id }) { index, stage ->
+                                    TrainingStageCard(
+                                        index = index,
+                                        stage = stage,
+                                        isRecommended = recommendedStage?.id == stage.id,
+                                        onClick = { onStageClick(stage) },
+                                    )
+                                }
+                            }
                     }
                 }
+            }
+        } else {
+            Column(Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (showBack) {
+                        TopPillButton(
+                            icon = Icons.AutoMirrored.Filled.ArrowBack,
+                            label = "返回",
+                            contentDescription = "返回训练课程",
+                            onClick = onBack,
+                        )
+                    }
+                    Text(
+                        course.title,
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                when {
+                    state.isLoading -> LoadingState(Modifier.fillMaxSize())
+                    state.message != null ->
+                        MessageState(state.message.text(), { onRetry(course) }, Modifier.fillMaxSize())
+                    stages == null -> LoadingState(Modifier.fillMaxSize())
+                    stages.isEmpty() -> CenteredText("该课程暂无训练阶段。", Modifier.fillMaxSize())
+                    else ->
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(vertical = YuanyinLayout.inlineSpacing),
+                            verticalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),
+                        ) {
+                            item(key = "course-summary-${course.id}") {
+                                CompactCourseSummaryCard(
+                                    course = course,
+                                    visual = visual,
+                                    learnedStageCount = learnedStageCount,
+                                    totalStageCount = totalStageCount,
+                                    totalPractices = totalPractices,
+                                    primaryActionStage = primaryActionStage,
+                                    onPrimaryActionClick = { primaryActionStage?.let(onStageClick) },
+                                )
+                            }
+                            itemsIndexed(stages, key = { _, stage -> stage.id }) { index, stage ->
+                                TrainingStageCard(
+                                    index = index,
+                                    stage = stage,
+                                    isRecommended = recommendedStage?.id == stage.id,
+                                    onClick = { onStageClick(stage) },
+                                )
+                            }
+                        }
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun TrainingStageRow(
+private fun TrainingStageCoursePanel(
+    course: TrainingCourse,
+    visual: TrainingCourseVisual,
+    showBack: Boolean,
+    stagesLoaded: Boolean,
+    learnedStageCount: Int,
+    totalStageCount: Int,
+    totalPractices: Int,
+    primaryActionStage: TrainingStage?,
+    onBack: () -> Unit,
+    onPrimaryActionClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val progress =
+        if (totalStageCount > 0) {
+            (learnedStageCount.toFloat() / totalStageCount.toFloat()).coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+    Column(
+        modifier =
+            modifier
+                .width(300.dp)
+                .fillMaxHeight()
+                .background(scheme.surfaceContainerLow)
+                .statusBarsPadding()
+                .padding(20.dp)
+                .testTag("training-stage-course-panel"),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        if (showBack) {
+            TopPillButton(
+                icon = Icons.AutoMirrored.Filled.ArrowBack,
+                label = "返回课程",
+                contentDescription = "返回训练课程",
+                onClick = onBack,
+            )
+        }
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.6f)),
+            colors = CardDefaults.cardColors(containerColor = scheme.surfaceContainerLowest),
+        ) {
+            CourseArtworkBanner(
+                title = course.title,
+                visual = visual,
+                aspectRatio = 16f / 10f,
+                compactBubble = true,
+            )
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = scheme.primaryContainer,
+                ) {
+                    Text(
+                        text = visual.categoryLabel,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onPrimaryContainer,
+                    )
+                }
+                if (totalStageCount > 0) {
+                    Text(
+                        text = "共 $totalStageCount 个阶段",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Text(
+                text = course.title,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = scheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = scheme.surfaceContainerLowest,
+            border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.55f)),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "课程进度",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = scheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = "$learnedStageCount / $totalStageCount 阶段",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = scheme.primary,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .height(7.dp)
+                            .clip(CircleShape)
+                            .background(scheme.surfaceContainerHigh),
+                ) {
+                    if (progress > 0f) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth(progress)
+                                    .fillMaxHeight()
+                                    .clip(CircleShape)
+                                    .background(scheme.primary),
+                        )
+                    }
+                }
+                val summaryText =
+                    when {
+                        !stagesLoaded -> "正在加载课程阶段..."
+                        totalStageCount == 0 -> "该课程暂无训练阶段"
+                        learnedStageCount < totalStageCount ->
+                            "累计练习 $totalPractices 次 · 剩余 ${totalStageCount - learnedStageCount} 关待完成"
+                        else -> "累计练习 $totalPractices 次 · 全部阶段已练习"
+                    }
+                Text(
+                    text = summaryText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        if (primaryActionStage != null) {
+            val actionLabel =
+                if (primaryActionStage.learnedTimes == 0) {
+                    "继续：${primaryActionStage.title}"
+                } else {
+                    "复习：${primaryActionStage.title}"
+                }
+            Button(
+                onClick = onPrimaryActionClick,
+                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("training-stage-continue"),
+                shape = RoundedCornerShape(12.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.PlayArrow,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = actionLabel,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactCourseSummaryCard(
+    course: TrainingCourse,
+    visual: TrainingCourseVisual,
+    learnedStageCount: Int,
+    totalStageCount: Int,
+    totalPractices: Int,
+    primaryActionStage: TrainingStage?,
+    onPrimaryActionClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val progress =
+        if (totalStageCount > 0) {
+            (learnedStageCount.toFloat() / totalStageCount.toFloat()).coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+    Surface(
+        modifier = Modifier.fillMaxWidth().testTag("training-stage-course-summary"),
+        shape = RoundedCornerShape(16.dp),
+        color = scheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.55f)),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Image(
+                    painter = painterResource(visual.coverRes),
+                    contentDescription = course.title,
+                    contentScale = ContentScale.Crop,
+                    modifier =
+                        Modifier
+                            .width(84.dp)
+                            .height(54.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xFFE3EFEA)),
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = scheme.primaryContainer,
+                        ) {
+                            Text(
+                                text = visual.categoryLabel,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = scheme.onPrimaryContainer,
+                            )
+                        }
+                        Text(
+                            text = "$learnedStageCount/$totalStageCount 阶段",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = scheme.primary,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(CircleShape)
+                                .background(scheme.surfaceContainerHigh),
+                    ) {
+                        if (progress > 0f) {
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth(progress)
+                                        .fillMaxHeight()
+                                        .clip(CircleShape)
+                                        .background(scheme.primary),
+                            )
+                        }
+                    }
+                    Text(
+                        text = "累计练习 $totalPractices 次 · 共 $totalStageCount 关",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (primaryActionStage != null) {
+                val actionLabel =
+                    if (primaryActionStage.learnedTimes == 0) {
+                        "继续：${primaryActionStage.title}"
+                    } else {
+                        "复习：${primaryActionStage.title}"
+                    }
+                Button(
+                    onClick = onPrimaryActionClick,
+                    modifier = Modifier.fillMaxWidth().height(42.dp).testTag("training-stage-continue"),
+                    shape = RoundedCornerShape(10.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = actionLabel,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrainingStageCard(
+    index: Int,
     stage: TrainingStage,
+    isRecommended: Boolean,
     onClick: () -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val isLearned = stage.learnedTimes > 0
+    val borderColor =
+        when {
+            isRecommended -> scheme.primary.copy(alpha = 0.55f)
+            stage.isUnlocked -> scheme.outlineVariant.copy(alpha = 0.65f)
+            else -> scheme.outlineVariant.copy(alpha = 0.35f)
+        }
+    val containerColor =
+        if (stage.isUnlocked) scheme.surfaceContainerLowest else scheme.surfaceContainerLow
+
     Card(
         onClick = onClick,
         enabled = stage.isUnlocked && stage.totalParts > 0,
         modifier = Modifier.fillMaxWidth().testTag("training-stage-row-${stage.id}"),
-        shape = RoundedCornerShape(6.dp),
-        border =
-            if (stage.isUnlocked) {
-                BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            } else {
-                null
-            },
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(if (isRecommended) 1.5.dp else 1.dp, borderColor),
+        colors = CardDefaults.cardColors(containerColor = containerColor),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(Modifier.size(60.dp)) {
-                Image(
-                    painter = painterResource(stage.template.badgeResource(stage.isUnlocked)),
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(4.dp)),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                StageIconBadge(
+                    icon = stage.template.stageIcon(),
+                    isUnlocked = stage.isUnlocked,
+                    isRecommended = isRecommended,
+                    isLearned = isLearned,
                 )
-                Image(
-                    painter = painterResource(if (stage.isUnlocked) R.drawable.start else R.drawable.locked),
-                    contentDescription = if (stage.isUnlocked) "已解锁" else "已锁定",
-                    modifier = Modifier.align(Alignment.BottomEnd).size(20.dp),
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = "第 ${(index + 1).toString().padStart(2, '0')} 关",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isRecommended) scheme.primary else scheme.onSurfaceVariant,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Text(
+                        text = stage.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (stage.isUnlocked) scheme.onSurface else scheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                StageStatusChip(
+                    isUnlocked = stage.isUnlocked,
+                    isRecommended = isRecommended,
+                    learnedTimes = stage.learnedTimes,
                 )
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(stage.title, fontWeight = FontWeight.Medium)
+            HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.4f))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
-                    "已学习 ${stage.learnedTimes} 次 · 共 ${stage.totalParts} 题",
+                    text = if (stage.isUnlocked) stage.template.stageSubtitle() else "完成前置关卡后解锁",
+                    modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "共 ${stage.totalParts} 题",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = scheme.onSurfaceVariant,
                 )
             }
-            Text(
-                if (stage.isUnlocked) "可学习" else "未解锁",
-                style = MaterialTheme.typography.labelMedium,
-                color =
-                    if (stage.isUnlocked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-            )
         }
+    }
+}
+
+@Composable
+private fun StageIconBadge(
+    icon: ImageVector,
+    isUnlocked: Boolean,
+    isRecommended: Boolean,
+    isLearned: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val containerColor =
+        when {
+            !isUnlocked -> scheme.surfaceContainerHigh
+            isRecommended -> scheme.primary
+            isLearned -> SuccessContainer
+            else -> scheme.surfaceContainerLow
+        }
+    val contentColor =
+        when {
+            !isUnlocked -> scheme.outline
+            isRecommended -> scheme.onPrimary
+            isLearned -> scheme.primary
+            else -> scheme.onSurfaceVariant
+        }
+    Box(
+        modifier =
+            modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(containerColor)
+                .semantics {
+                    contentDescription = if (isUnlocked) "已解锁" else "已锁定"
+                },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = if (isUnlocked) icon else Icons.Outlined.Lock,
+            contentDescription = null,
+            tint = contentColor,
+            modifier = Modifier.size(22.dp),
+        )
+    }
+}
+
+@Composable
+private fun StageStatusChip(
+    isUnlocked: Boolean,
+    isRecommended: Boolean,
+    learnedTimes: Int,
+) {
+    val scheme = MaterialTheme.colorScheme
+    when {
+        !isUnlocked ->
+            Surface(
+                shape = CircleShape,
+                color = scheme.surfaceContainerHigh,
+            ) {
+                Text(
+                    text = "未解锁",
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.outline,
+                )
+            }
+        isRecommended ->
+            Surface(
+                shape = CircleShape,
+                color = scheme.primary,
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.PlayArrow,
+                        contentDescription = null,
+                        tint = scheme.onPrimary,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Text(
+                        text = "建议学习",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        learnedTimes > 0 ->
+            Surface(
+                shape = CircleShape,
+                color = SuccessContainer,
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.CheckCircle,
+                        contentDescription = null,
+                        tint = scheme.primary,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Text(
+                        text = "已练 $learnedTimes 次",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = OnSuccessContainer,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+            }
+        else ->
+            Surface(
+                shape = CircleShape,
+                color = scheme.primaryContainer,
+            ) {
+                Text(
+                    text = "可学习",
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onPrimaryContainer,
+                )
+            }
     }
 }
 
@@ -477,85 +1292,131 @@ private fun TrainingQuestionScreen(
             permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
+    val helpDescription =
+        when {
+            spokenLabel != null -> "${spokenLabel}训练帮助"
+            isBreathTraining -> "呼吸训练帮助"
+            isDurationTraining -> "音长训练帮助"
+            isPitchControl -> "音高控制训练帮助"
+            isToneTraining -> "声调训练帮助"
+            isPronounceTraining -> "发音训练帮助"
+            isSyllablePronunciation -> "音节发音训练帮助"
+            isWordLearning -> "词语学习帮助"
+            isNewBreath -> "呼吸动作训练帮助"
+            else -> "听觉分辨帮助"
+        }
+    val progressFraction =
+        (state.requestedPage.toFloat() / stage.totalParts.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
     Column(
         modifier = modifier.fillMaxSize().testTag("training-question-screen"),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
+        // Single Clean Option A Top Bar
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(vertical = 10.dp),
         ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回训练阶段")
-            }
-            Text(
-                stage.title,
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            TopPillButton(
+                icon = Icons.AutoMirrored.Filled.ArrowBack,
+                label = "返回",
+                contentDescription = "返回训练阶段",
+                onClick = onBack,
+                modifier = Modifier.align(Alignment.CenterStart),
             )
-            if (isAuditoryChoice || isRecordingPractice) {
-                IconButton(onClick = { showHelp = true }) {
-                    Icon(
-                        Icons.Default.Info,
-                        contentDescription =
-                            when {
-                                spokenLabel != null -> "${spokenLabel}训练帮助"
-                                isBreathTraining -> "呼吸训练帮助"
-                                isDurationTraining -> "音长训练帮助"
-                                isPitchControl -> "音高控制训练帮助"
-                                isToneTraining -> "声调训练帮助"
-                                isPronounceTraining -> "发音训练帮助"
-                                isSyllablePronunciation -> "音节发音训练帮助"
-                                isWordLearning -> "词语学习帮助"
-                                isNewBreath -> "呼吸动作训练帮助"
-                                else -> "听觉分辨帮助"
-                            },
+            Column(
+                modifier = Modifier.align(Alignment.Center).padding(horizontal = 104.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        stage.title,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                    ) {
+                        Text(
+                            "${state.requestedPage}/${stage.totalParts}",
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
                 }
+                LinearProgressIndicator(
+                    progress = { progressFraction },
+                    modifier = Modifier.width(148.dp).height(6.dp).clip(CircleShape),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    gapSize = 0.dp,
+                    drawStopIndicator = {},
+                )
             }
-            Text(
-                "${state.requestedPage}/${stage.totalParts}",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (isAuditoryChoice || isRecordingPractice) {
+                TopPillButton(
+                    icon = Icons.AutoMirrored.Filled.HelpOutline,
+                    label = "帮助",
+                    contentDescription = helpDescription,
+                    onClick = { showHelp = true },
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                )
+            }
         }
-        HorizontalDivider()
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            when {
-                state.isLoading -> CircularProgressIndicator()
-                state.question != null ->
-                    QuestionContent(
-                        content = state.question.content,
-                        enableChoicePlayback = isAuditoryDiscrimination,
-                        activeAudioUrl = playbackState.activeUrl.takeIf { playbackState.isActive },
-                        onChoiceAudioClick = onChoiceAudioClick,
-                        identification = state.identification,
-                        onIdentificationChoice = onIdentificationChoice,
-                        template = stage.template,
-                        practice = state.practice,
-                        practiceGuideEnabled =
-                            (isDurationTraining || isPitchControl || isToneTraining || isWordLearning) &&
-                                (isWordLearning || state.practice.isPromptCompleted) &&
-                                !state.practice.isRecording &&
-                                !state.practice.isAnalyzing &&
-                                !state.isCompleting,
-                        onPracticeGuideClick =
-                            if (isWordLearning) {
-                                onTogglePracticePrompt
-                            } else {
-                                onPlayPracticeGuide
-                            },
-                    )
-                state.message != null -> MessageState("训练题目加载失败。", onRetry, Modifier.fillMaxSize())
-                state.isEmpty -> MessageState("该题资源不存在。", onRetry, Modifier.fillMaxSize())
+        AnimatedContent(
+            targetState = state.requestedPage to state.question,
+            transitionSpec = {
+                YuanyinMotion.questionPageTransition(forward = targetState.first >= initialState.first)
+            },
+            contentKey = { (page, question) -> page to question?.partId },
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            label = "training-question-page",
+        ) { (_, animatedQuestion) ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                when {
+                    state.isLoading -> CircularProgressIndicator()
+                    animatedQuestion != null ->
+                        QuestionContent(
+                            content = animatedQuestion.content,
+                            enableChoicePlayback = isAuditoryDiscrimination,
+                            activeAudioUrl = playbackState.activeUrl.takeIf { playbackState.isActive },
+                            onChoiceAudioClick = onChoiceAudioClick,
+                            identification = state.identification,
+                            onIdentificationChoice = onIdentificationChoice,
+                            template = stage.template,
+                            practice = state.practice,
+                            practiceGuideEnabled =
+                                (isDurationTraining || isPitchControl || isToneTraining || isWordLearning) &&
+                                    (isWordLearning || state.practice.isPromptCompleted) &&
+                                    !state.practice.isRecording &&
+                                    !state.practice.isAnalyzing &&
+                                    !state.isCompleting,
+                            onPracticeGuideClick =
+                                if (isWordLearning) {
+                                    onTogglePracticePrompt
+                                } else {
+                                    onPlayPracticeGuide
+                                },
+                        )
+                    state.message != null -> MessageState("训练题目加载失败。", onRetry, Modifier.fillMaxSize())
+                    state.isEmpty -> MessageState("该题资源不存在。", onRetry, Modifier.fillMaxSize())
+                }
             }
         }
         if (!state.isLoading && isRecordingPractice && state.question != null) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 if (spoken != null) {
@@ -565,29 +1426,27 @@ private fun TrainingQuestionScreen(
                 }
             }
         }
-        if (state.question != null && state.message != null) {
-            Text(
-                state.message.text(),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall,
-            )
-        } else if (playbackState.hasError) {
-            Text(
-                "示范音播放失败，请重试。",
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall,
-            )
-        } else if (state.practice.message != null) {
-            Text(
-                state.practice.message.text(),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall,
-            )
+        val errorBanner =
+            when {
+                state.question != null && state.message != null -> state.message.text()
+                playbackState.hasError -> "示范音播放失败，请重试。"
+                state.practice.message != null -> state.practice.message.text()
+                else -> null
+            }
+        if (errorBanner != null) {
+            Surface(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.errorContainer,
+            ) {
+                Text(
+                    errorBanner,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
         }
-        HorizontalDivider()
         QuestionActionBar {
             ActionButton(
                 onClick = onPrevious,
@@ -596,91 +1455,139 @@ private fun TrainingQuestionScreen(
                         !state.practice.isRecording &&
                         !state.practice.isAnalyzing &&
                         state.requestedPage > 1,
+                tone = QuestionActionTone.Outlined,
+                label = "上一题",
+                contentDescription = "上一题",
             ) {
-                ActionIcon(Icons.Default.SkipPrevious, contentDescription = "上一题")
+                ActionIcon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = null)
             }
             if (isAuditoryDiscrimination) {
+                val isPlayingSequence = playbackState.isActive && playbackState.isSequence
                 ActionButton(
                     onClick = onToggleSequence,
-                    prominent = true,
+                    tone = QuestionActionTone.Primary,
+                    label = if (isPlayingSequence) "停止" else "示范音",
+                    contentDescription = if (isPlayingSequence) "停止示范音" else "播放全部示范音",
                     enabled = !state.isLoading && !state.isCompleting && state.question != null,
                 ) {
                     if (playbackState.isSequence && playbackState.isPreparing) {
                         CircularProgressIndicator(
-                            modifier = Modifier.size(iconSize + 8.dp).testTag("auditory-sequence-buffering"),
+                            modifier = Modifier.size(iconSize).testTag("auditory-sequence-buffering"),
                             color = LocalContentColor.current,
                             strokeWidth = 2.dp,
                         )
                     }
                     ActionIcon(
-                        if (playbackState.isActive && playbackState.isSequence) {
-                            Icons.Default.Stop
-                        } else {
-                            Icons.Default.PlayArrow
-                        },
-                        contentDescription =
-                            if (playbackState.isActive && playbackState.isSequence) {
-                                "停止示范音"
-                            } else {
-                                "播放全部示范音"
-                            },
+                        if (isPlayingSequence) Icons.Default.Stop else Icons.Default.PlayArrow,
+                        contentDescription = null,
                     )
                 }
             }
             if (isAuditoryIdentification) {
                 ActionButton(
                     onClick = onToggleIdentificationPrompt,
-                    prominent = true,
+                    tone = QuestionActionTone.Primary,
+                    label = if (state.identification.isPromptPlaying) "停止" else "听题干",
+                    contentDescription =
+                        if (state.identification.isPromptPlaying) "停止题干音" else "播放题干音",
                     enabled = !state.isLoading && !state.isCompleting && state.question != null,
                 ) {
                     ActionIcon(
                         if (state.identification.isPromptPlaying) Icons.Default.Stop else Icons.Default.PlayArrow,
-                        contentDescription =
-                            if (state.identification.isPromptPlaying) "停止题干音" else "播放题干音",
+                        contentDescription = null,
                     )
                 }
             }
             if (isRecordingPractice && hasPracticePrompt) {
+                val promptDescription =
+                    when {
+                        state.practice.isPromptPlaying ->
+                            when {
+                                isBreathTraining -> "停止呼吸提示音"
+                                isPitchControl -> "停止音高提示音"
+                                isToneTraining -> "停止声调提示音"
+                                isWordLearning -> "停止词语标准音"
+                                else -> "停止音长提示音"
+                            }
+                        state.practice.isPromptCompleted ->
+                            when {
+                                isBreathTraining -> "重播呼吸提示音"
+                                isPitchControl -> "重播音高提示音"
+                                isToneTraining -> "重播声调提示音"
+                                isWordLearning -> "重播词语标准音"
+                                else -> "重播音长提示音"
+                            }
+                        else ->
+                            when {
+                                isBreathTraining -> "播放呼吸提示音"
+                                isPitchControl -> "播放音高提示音"
+                                isToneTraining -> "播放声调提示音"
+                                isWordLearning -> "播放词语标准音"
+                                else -> "播放音长提示音"
+                            }
+                    }
                 ActionButton(
                     onClick = onTogglePracticePrompt,
+                    tone = QuestionActionTone.Tinted,
+                    label = if (state.practice.isPromptPlaying) "停止" else "示范音",
+                    contentDescription = promptDescription,
                     enabled = !state.practice.isRecording && !state.practice.isAnalyzing && !state.isCompleting,
                 ) {
                     ActionIcon(
-                        if (state.practice.isPromptPlaying) Icons.Default.Stop else Icons.Default.PlayArrow,
-                        contentDescription =
-                            when {
-                                state.practice.isPromptPlaying ->
-                                    when {
-                                        isBreathTraining -> "停止呼吸提示音"
-                                        isPitchControl -> "停止音高提示音"
-                                        isToneTraining -> "停止声调提示音"
-                                        isWordLearning -> "停止词语标准音"
-                                        else -> "停止音长提示音"
-                                    }
-                                state.practice.isPromptCompleted ->
-                                    when {
-                                        isBreathTraining -> "重播呼吸提示音"
-                                        isPitchControl -> "重播音高提示音"
-                                        isToneTraining -> "重播声调提示音"
-                                        isWordLearning -> "重播词语标准音"
-                                        else -> "重播音长提示音"
-                                    }
-                                else ->
-                                    when {
-                                        isBreathTraining -> "播放呼吸提示音"
-                                        isPitchControl -> "播放音高提示音"
-                                        isToneTraining -> "播放声调提示音"
-                                        isWordLearning -> "播放词语标准音"
-                                        else -> "播放音长提示音"
-                                    }
-                            },
+                        if (state.practice.isPromptPlaying) Icons.Default.Stop else Icons.AutoMirrored.Filled.VolumeUp,
+                        contentDescription = null,
                     )
                 }
             }
             if (isRecordingPractice) {
+                val recordDescription =
+                    when {
+                        spokenLabel != null && state.practice.isRecording -> "停止${spokenLabel}录音"
+                        spokenLabel != null -> "开始${spokenLabel}录音"
+                        state.practice.isRecording && isBreathTraining -> "停止呼吸录音"
+                        state.practice.isRecording && isNewBreath -> "停止呼吸动作录音"
+                        state.practice.isRecording && isPitchControl -> "停止音高录音"
+                        state.practice.isRecording && isToneTraining -> "停止声调录音"
+                        state.practice.isRecording && isPronounceTraining -> "停止发音录音"
+                        state.practice.isRecording && isSyllablePronunciation -> "停止音节录音"
+                        state.practice.isRecording && isWordLearning -> "停止词语录音"
+                        state.practice.isRecording -> "停止音长录音"
+                        isBreathTraining -> "开始呼吸录音"
+                        isNewBreath -> "开始呼吸动作录音"
+                        isPitchControl -> "开始音高录音"
+                        isToneTraining -> "开始声调录音"
+                        isPronounceTraining -> "开始发音录音"
+                        isSyllablePronunciation -> "开始音节录音"
+                        isWordLearning -> "开始词语录音"
+                        else -> "开始音长录音"
+                    }
+                ActionButton(
+                    onClick = if (state.practice.isRecording) onStopPracticeRecording else requestPracticeRecording,
+                    tone = QuestionActionTone.Record,
+                    label = if (state.practice.isRecording) "停止" else "录音",
+                    contentDescription = recordDescription,
+                    enabled =
+                        state.question != null &&
+                            !state.isCompleting &&
+                            !state.practice.isAnalyzing &&
+                            (state.practice.isRecording || state.practice.isPromptCompleted || isWordLearning),
+                ) {
+                    ActionIcon(
+                        if (state.practice.isRecording) Icons.Default.Stop else Icons.Default.Mic,
+                        contentDescription = null,
+                    )
+                }
                 if (isLocalRecordingPlayback) {
                     ActionButton(
                         onClick = onTogglePracticeRecordingPlayback,
+                        tone = QuestionActionTone.Outlined,
+                        label = if (state.practice.isRecordingPlaybackPlaying) "停止" else "回放",
+                        contentDescription =
+                            if (state.practice.isRecordingPlaybackPlaying) {
+                                "停止本地录音"
+                            } else {
+                                "播放本地录音"
+                            },
                         enabled =
                             state.practice.hasRecorded &&
                                 !state.practice.isRecording &&
@@ -691,74 +1598,51 @@ private fun TrainingQuestionScreen(
                             if (state.practice.isRecordingPlaybackPlaying) {
                                 Icons.Default.Stop
                             } else {
-                                Icons.AutoMirrored.Filled.VolumeUp
+                                Icons.Default.PlayCircleOutline
                             },
-                            contentDescription =
-                                if (state.practice.isRecordingPlaybackPlaying) {
-                                    "停止本地录音"
-                                } else {
-                                    "播放本地录音"
-                                },
+                            contentDescription = null,
                         )
                     }
-                }
-                ActionButton(
-                    onClick = if (state.practice.isRecording) onStopPracticeRecording else requestPracticeRecording,
-                    prominent = true,
-                    enabled =
-                        state.question != null &&
-                            !state.isCompleting &&
-                            !state.practice.isAnalyzing &&
-                            (state.practice.isRecording || state.practice.isPromptCompleted || isWordLearning),
-                ) {
-                    ActionIcon(
-                        if (state.practice.isRecording) Icons.Default.Stop else Icons.Default.Mic,
-                        contentDescription =
-                            when {
-                                spokenLabel != null && state.practice.isRecording -> "停止${spokenLabel}录音"
-                                spokenLabel != null -> "开始${spokenLabel}录音"
-                                state.practice.isRecording && isBreathTraining -> "停止呼吸录音"
-                                state.practice.isRecording && isNewBreath -> "停止呼吸动作录音"
-                                state.practice.isRecording && isPitchControl -> "停止音高录音"
-                                state.practice.isRecording && isToneTraining -> "停止声调录音"
-                                state.practice.isRecording && isPronounceTraining -> "停止发音录音"
-                                state.practice.isRecording && isSyllablePronunciation -> "停止音节录音"
-                                state.practice.isRecording && isWordLearning -> "停止词语录音"
-                                state.practice.isRecording -> "停止音长录音"
-                                isBreathTraining -> "开始呼吸录音"
-                                isNewBreath -> "开始呼吸动作录音"
-                                isPitchControl -> "开始音高录音"
-                                isToneTraining -> "开始声调录音"
-                                isPronounceTraining -> "开始发音录音"
-                                isSyllablePronunciation -> "开始音节录音"
-                                isWordLearning -> "开始词语录音"
-                                else -> "开始音长录音"
-                            },
-                    )
                 }
             }
             if (isAuditoryChoice && state.requestedPage == stage.totalParts) {
                 ActionButton(
                     onClick = onCompleteAuditory,
+                    tone = QuestionActionTone.Tinted,
+                    label = "完成",
+                    contentDescription =
+                        if (isAuditoryIdentification) {
+                            "完成听觉辨识训练"
+                        } else {
+                            "完成听觉分辨训练"
+                        },
                     enabled = !state.isLoading && !state.isCompleting && state.question != null,
                 ) {
                     if (state.isCompleting) {
                         CircularProgressIndicator(Modifier.size(iconSize), strokeWidth = 2.dp)
                     } else {
-                        ActionIcon(
-                            Icons.Default.Check,
-                            contentDescription =
-                                if (isAuditoryIdentification) {
-                                    "完成听觉辨识训练"
-                                } else {
-                                    "完成听觉分辨训练"
-                                },
-                        )
+                        ActionIcon(Icons.Default.Check, contentDescription = null)
                     }
                 }
             } else if (isRecordingPractice && state.requestedPage == stage.totalParts) {
+                val completeDescription =
+                    when {
+                        spokenLabel != null -> "完成${spokenLabel}训练"
+                        isBreathTraining -> "完成呼吸训练"
+                        isNewBreathOne -> "完成呼吸动作训练"
+                        isNewBreathTwo -> "完成深呼吸训练"
+                        isPitchControl -> "完成音高控制训练"
+                        isToneTraining -> "完成声调训练"
+                        isPronounceTraining -> "完成发音训练"
+                        isSyllablePronunciation -> "完成音节发音训练"
+                        isWordLearning -> "完成词语学习"
+                        else -> "完成音长训练"
+                    }
                 ActionButton(
                     onClick = onCompletePractice,
+                    tone = QuestionActionTone.Tinted,
+                    label = "完成",
+                    contentDescription = completeDescription,
                     enabled =
                         !state.isLoading &&
                             !state.isCompleting &&
@@ -772,27 +1656,16 @@ private fun TrainingQuestionScreen(
                     if (state.isCompleting) {
                         CircularProgressIndicator(Modifier.size(iconSize), strokeWidth = 2.dp)
                     } else {
-                        ActionIcon(
-                            Icons.Default.Check,
-                            contentDescription =
-                                when {
-                                    spokenLabel != null -> "完成${spokenLabel}训练"
-                                    isBreathTraining -> "完成呼吸训练"
-                                    isNewBreathOne -> "完成呼吸动作训练"
-                                    isNewBreathTwo -> "完成深呼吸训练"
-                                    isPitchControl -> "完成音高控制训练"
-                                    isToneTraining -> "完成声调训练"
-                                    isPronounceTraining -> "完成发音训练"
-                                    isSyllablePronunciation -> "完成音节发音训练"
-                                    isWordLearning -> "完成词语学习"
-                                    else -> "完成音长训练"
-                                },
-                        )
+                        ActionIcon(Icons.Default.Check, contentDescription = null)
                     }
                 }
             } else {
                 ActionButton(
                     onClick = onNext,
+                    tone = QuestionActionTone.Outlined,
+                    label = "下一题",
+                    contentDescription = "下一题",
+                    trailingIcon = true,
                     enabled =
                         !state.isLoading &&
                             !state.practice.isRecording &&
@@ -805,7 +1678,7 @@ private fun TrainingQuestionScreen(
                             (!isWordLearning || state.practice.hasRecorded) &&
                             state.requestedPage < stage.totalParts,
                 ) {
-                    ActionIcon(Icons.Default.SkipNext, contentDescription = "下一题")
+                    ActionIcon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
                 }
             }
         }
@@ -892,30 +1765,36 @@ private fun QuestionContent(
                                     } else {
                                         enableChoicePlayback && option.audioUrl.isNotBlank()
                                     },
-                                shape = RoundedCornerShape(6.dp),
+                                shape = RoundedCornerShape(20.dp),
+                                colors =
+                                    CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                    ),
                                 border =
                                     if (active) {
-                                        BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+                                        BorderStroke(2.5.dp, MaterialTheme.colorScheme.primary)
                                     } else {
-                                        null
+                                        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
                                     },
                             ) {
                                 Box {
                                     if (feedbackVideo != null) {
-                                        Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
+                                        val posterUrl =
                                             identification.successFeedbackPosterUrl
                                                 ?.takeIf(String::isNotBlank)
-                                                ?.let { posterUrl ->
-                                                    InternalMediaImage(
-                                                        imageUrl = posterUrl,
-                                                        contentDescription = "正确反馈海报",
-                                                        modifier = Modifier.fillMaxSize(),
-                                                    )
-                                                }
+                                                ?: option.imageUrl
+                                        Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
+                                            InternalMediaImage(
+                                                imageUrl = posterUrl,
+                                                contentDescription = "正确反馈海报",
+                                                modifier = Modifier.fillMaxSize(),
+                                            )
                                             InternalMediaVideo(
                                                 videoUrl = feedbackVideo,
                                                 mediaDescription = "正确反馈动画",
                                                 modifier = Modifier.fillMaxSize(),
+                                                repeat = false,
+                                                showFullscreenToggle = false,
                                             )
                                         }
                                     } else {
@@ -926,18 +1805,38 @@ private fun QuestionContent(
                                         )
                                     }
                                     if (active) {
-                                        Icon(
-                                            Icons.AutoMirrored.Filled.VolumeUp,
-                                            contentDescription = null,
-                                            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
-                                            tint = MaterialTheme.colorScheme.primary,
-                                        )
+                                        Surface(
+                                            modifier = Modifier.align(Alignment.TopEnd).padding(10.dp),
+                                            shape = CircleShape,
+                                            color =
+                                                MaterialTheme.colorScheme.surfaceContainerLowest.copy(
+                                                    alpha = 0.92f,
+                                                ),
+                                            border =
+                                                BorderStroke(
+                                                    1.dp,
+                                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
+                                                ),
+                                        ) {
+                                            Icon(
+                                                if (feedbackVideo != null) {
+                                                    Icons.Filled.CheckCircle
+                                                } else {
+                                                    Icons.AutoMirrored.Filled.VolumeUp
+                                                },
+                                                contentDescription = null,
+                                                modifier = Modifier.padding(6.dp).size(20.dp),
+                                                tint = MaterialTheme.colorScheme.primary,
+                                            )
+                                        }
                                     }
                                 }
                                 Text(
                                     option.label,
-                                    modifier = Modifier.fillMaxWidth().padding(10.dp),
-                                    style = MaterialTheme.typography.titleMedium,
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 14.dp),
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    textAlign = TextAlign.Center,
                                 )
                             }
                         }
@@ -973,23 +1872,32 @@ private fun QuestionContent(
                 }
             val supportingPrompt =
                 if (isWord) {
-                    content.instruction
+                    ""
                 } else if (hasImageGuideAudio) {
                     "点击图片播放标准音"
                 } else {
                     content.instruction
                 }
+            val wordLines =
+                if (isWord) {
+                    content.instruction
+                        .lines()
+                        .map(String::trim)
+                        .filter(String::isNotBlank)
+                } else {
+                    emptyList()
+                }
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(YuanyinLayout.sectionSpacing),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),
+                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
             ) {
                 item {
                     Column(
                         modifier =
                             Modifier
-                                .widthIn(max = 520.dp)
+                                .widthIn(max = 640.dp)
                                 .fillMaxWidth()
                                 .testTag("guided-instruction-block")
                                 .then(
@@ -1010,8 +1918,19 @@ private fun QuestionContent(
                             primaryPrompt,
                             modifier = Modifier.fillMaxWidth(),
                             textAlign = TextAlign.Center,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.SemiBold,
+                            style =
+                                if (isWord) {
+                                    MaterialTheme.typography.bodyLarge
+                                } else {
+                                    MaterialTheme.typography.titleLarge
+                                },
+                            fontWeight = if (isWord) FontWeight.Medium else FontWeight.SemiBold,
+                            color =
+                                if (isWord) {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
                         )
                         if (supportingPrompt.isNotBlank()) {
                             Text(
@@ -1030,129 +1949,219 @@ private fun QuestionContent(
                     }
                 }
                 item {
-                    if (isPronunciationPractice) {
-                        PronunciationGuideMedia(
-                            content = content,
-                            syllable = isSyllable,
-                            videoStarted = guideVideoStarted,
-                            videoEnabled = !practice.isRecording && !practice.isAnalyzing,
-                            onStartVideo = { guideVideoStarted = true },
-                            modifier = Modifier.widthIn(max = 920.dp).fillMaxWidth(),
-                        )
-                    } else {
-                        Box(
+                    Surface(
+                        modifier =
                             Modifier
-                                .widthIn(max = 520.dp)
-                                .fillMaxWidth()
-                                .aspectRatio(
-                                    if (
-                                        template == StageTemplate.DurationTraining ||
-                                        template in NEW_BREATH_TEMPLATES
-                                    ) {
-                                        16f / 9f
-                                    } else {
-                                        4f / 3f
-                                    },
-                                ).testTag("guided-media")
-                                .then(
-                                    if (hasImageGuideAudio) {
+                                .widthIn(max = if (isPronunciationPractice) 960.dp else 760.dp)
+                                .fillMaxWidth(),
+                        shape = RoundedCornerShape(24.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                        shadowElevation = 2.dp,
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            if (isPronunciationPractice) {
+                                PronunciationGuideMedia(
+                                    content = content,
+                                    syllable = isSyllable,
+                                    videoStarted = guideVideoStarted,
+                                    videoEnabled = !practice.isRecording && !practice.isAnalyzing,
+                                    onStartVideo = { guideVideoStarted = true },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            } else {
+                                Box(
+                                    Modifier
+                                        .widthIn(max = if (isWord) 400.dp else 520.dp)
+                                        .fillMaxWidth()
+                                        .aspectRatio(
+                                            if (
+                                                template == StageTemplate.DurationTraining ||
+                                                template in NEW_BREATH_TEMPLATES
+                                            ) {
+                                                16f / 9f
+                                            } else {
+                                                4f / 3f
+                                            },
+                                        ).clip(RoundedCornerShape(16.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                                        .testTag("guided-media")
+                                        .then(
+                                            if (hasImageGuideAudio) {
+                                                Modifier.clickable(
+                                                    enabled = practiceGuideEnabled,
+                                                    onClickLabel =
+                                                        when {
+                                                            isPitch -> "播放音高标准音"
+                                                            isTone -> "播放声调标准音"
+                                                            isWord -> "播放词语标准音"
+                                                            else -> "播放音长标准音"
+                                                        },
+                                                    onClick = onPracticeGuideClick,
+                                                )
+                                            } else {
+                                                Modifier
+                                            },
+                                        ),
+                                ) {
+                                    when {
+                                        template == StageTemplate.BreathTraining &&
+                                            practice.breathTriggered &&
+                                            practice.hasRecorded &&
+                                            !practice.isRecording ->
+                                            InternalMediaVideo(
+                                                videoUrl = content.animationUrl,
+                                                mediaDescription = "呼吸训练达标动画",
+                                                modifier = Modifier.fillMaxSize(),
+                                                repeat = false,
+                                            )
+                                        template == StageTemplate.DurationTraining &&
+                                            practice.durationSeconds != null ->
+                                            key(practice.durationFeedbackSequence) {
+                                                InternalMediaVideo(
+                                                    videoUrl = content.animationUrl,
+                                                    mediaDescription = "音长训练反馈动画",
+                                                    modifier = Modifier.fillMaxSize(),
+                                                    repeat = false,
+                                                    maxPlaybackDurationMillis =
+                                                        (practice.durationSeconds * 1_000)
+                                                            .roundToLong()
+                                                            .coerceAtLeast(1),
+                                                )
+                                            }
+                                        template == StageTemplate.PitchControl &&
+                                            practice.pitchFeedbackSeconds != null ->
+                                            key(practice.pitchFeedbackSequence) {
+                                                InternalMediaVideo(
+                                                    videoUrl = content.animationUrl,
+                                                    mediaDescription = "音高控制反馈动画",
+                                                    modifier = Modifier.fillMaxSize(),
+                                                    repeat = false,
+                                                    maxPlaybackDurationMillis =
+                                                        (practice.pitchFeedbackSeconds * 1_000)
+                                                            .roundToLong()
+                                                            .coerceAtLeast(1),
+                                                )
+                                            }
+                                        template == StageTemplate.ToneTraining && practice.isToneCorrect == true ->
+                                            key(practice.toneFeedbackSequence) {
+                                                InternalMediaVideo(
+                                                    videoUrl = content.animationUrl,
+                                                    mediaDescription = "声调训练正确反馈动画",
+                                                    modifier = Modifier.fillMaxSize(),
+                                                    repeat = false,
+                                                )
+                                            }
+                                        template in NEW_BREATH_TEMPLATES && guideVideoStarted ->
+                                            InternalMediaVideo(
+                                                videoUrl = content.animationUrl,
+                                                mediaDescription = "呼吸动作指导视频",
+                                                modifier = Modifier.fillMaxSize(),
+                                                muted = false,
+                                                repeat = false,
+                                                showControls = true,
+                                            )
+                                        template in NEW_BREATH_TEMPLATES -> {
+                                            InternalMediaImage(
+                                                imageUrl = content.posterUrl.ifBlank { content.imageUrl },
+                                                contentDescription = content.title,
+                                                modifier = Modifier.fillMaxSize(),
+                                                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                                            )
+                                            VideoPosterPlayButton(
+                                                enabled = content.animationUrl.isNotBlank(),
+                                                contentDescription = "播放动作指导视频",
+                                                onClick = { guideVideoStarted = true },
+                                                modifier = Modifier.align(Alignment.Center),
+                                            )
+                                        }
+                                        else -> {
+                                            InternalMediaImage(
+                                                imageUrl = content.imageUrl.ifBlank { content.posterUrl },
+                                                contentDescription = content.title,
+                                                modifier = Modifier.fillMaxSize(),
+                                                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                                            )
+                                            if (hasImageGuideAudio) {
+                                                Surface(
+                                                    modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp),
+                                                    shape = CircleShape,
+                                                    color =
+                                                        MaterialTheme.colorScheme.surfaceContainerLowest.copy(
+                                                            alpha = 0.94f,
+                                                        ),
+                                                    border =
+                                                        BorderStroke(
+                                                            1.dp,
+                                                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                                        ),
+                                                    shadowElevation = 1.dp,
+                                                ) {
+                                                    Row(
+                                                        modifier =
+                                                            Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                    ) {
+                                                        Icon(
+                                                            Icons.AutoMirrored.Filled.VolumeUp,
+                                                            contentDescription = null,
+                                                            modifier = Modifier.size(16.dp),
+                                                            tint = MaterialTheme.colorScheme.primary,
+                                                        )
+                                                        Text(
+                                                            "点击图片听示范",
+                                                            style = MaterialTheme.typography.labelMedium,
+                                                            color = MaterialTheme.colorScheme.primary,
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            if (wordLines.isNotEmpty()) {
+                                Column(
+                                    modifier =
                                         Modifier
+                                            .fillMaxWidth()
                                             .clickable(
                                                 enabled = practiceGuideEnabled,
-                                                onClickLabel =
-                                                    when {
-                                                        isPitch -> "播放音高标准音"
-                                                        isTone -> "播放声调标准音"
-                                                        isWord -> "播放词语标准音"
-                                                        else -> "播放音长标准音"
-                                                    },
+                                                onClickLabel = "播放词语标准音",
                                                 onClick = onPracticeGuideClick,
-                                            )
+                                            ),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    if (wordLines.size >= 2) {
+                                        Text(
+                                            text = wordLines.first(),
+                                            color = MaterialTheme.colorScheme.primary,
+                                            fontSize = 28.sp,
+                                            lineHeight = 36.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            textAlign = TextAlign.Center,
+                                        )
+                                        Text(
+                                            text = wordLines.drop(1).joinToString(" "),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            style = MaterialTheme.typography.displayLarge,
+                                            textAlign = TextAlign.Center,
+                                        )
                                     } else {
-                                        Modifier
-                                    },
-                                ),
-                        ) {
-                            when {
-                                template == StageTemplate.BreathTraining &&
-                                    practice.breathTriggered &&
-                                    practice.hasRecorded &&
-                                    !practice.isRecording ->
-                                    InternalMediaVideo(
-                                        videoUrl = content.animationUrl,
-                                        mediaDescription = "呼吸训练达标动画",
-                                        modifier = Modifier.fillMaxSize(),
-                                        repeat = false,
-                                    )
-                                template == StageTemplate.DurationTraining && practice.durationSeconds != null ->
-                                    key(practice.durationFeedbackSequence) {
-                                        InternalMediaVideo(
-                                            videoUrl = content.animationUrl,
-                                            mediaDescription = "音长训练反馈动画",
-                                            modifier = Modifier.fillMaxSize(),
-                                            repeat = false,
-                                            maxPlaybackDurationMillis =
-                                                (practice.durationSeconds * 1_000).roundToLong().coerceAtLeast(1),
-                                        )
-                                    }
-                                template == StageTemplate.PitchControl && practice.pitchFeedbackSeconds != null ->
-                                    key(practice.pitchFeedbackSequence) {
-                                        InternalMediaVideo(
-                                            videoUrl = content.animationUrl,
-                                            mediaDescription = "音高控制反馈动画",
-                                            modifier = Modifier.fillMaxSize(),
-                                            repeat = false,
-                                            maxPlaybackDurationMillis =
-                                                (practice.pitchFeedbackSeconds * 1_000)
-                                                    .roundToLong()
-                                                    .coerceAtLeast(1),
-                                        )
-                                    }
-                                template == StageTemplate.ToneTraining && practice.isToneCorrect == true ->
-                                    key(practice.toneFeedbackSequence) {
-                                        InternalMediaVideo(
-                                            videoUrl = content.animationUrl,
-                                            mediaDescription = "声调训练正确反馈动画",
-                                            modifier = Modifier.fillMaxSize(),
-                                            repeat = false,
-                                        )
-                                    }
-                                template in NEW_BREATH_TEMPLATES && guideVideoStarted ->
-                                    InternalMediaVideo(
-                                        videoUrl = content.animationUrl,
-                                        mediaDescription = "呼吸动作指导视频",
-                                        modifier = Modifier.fillMaxSize(),
-                                        muted = false,
-                                        repeat = false,
-                                        showControls = true,
-                                    )
-                                template in NEW_BREATH_TEMPLATES -> {
-                                    InternalMediaImage(
-                                        imageUrl = content.posterUrl.ifBlank { content.imageUrl },
-                                        contentDescription = content.title,
-                                        modifier = Modifier.fillMaxSize(),
-                                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                                    )
-                                    IconButton(
-                                        onClick = { guideVideoStarted = true },
-                                        enabled = content.animationUrl.isNotBlank(),
-                                        modifier = Modifier.align(Alignment.Center).size(64.dp),
-                                    ) {
-                                        Icon(
-                                            Icons.Default.PlayArrow,
-                                            contentDescription = "播放动作指导视频",
-                                            modifier = Modifier.size(40.dp),
-                                            tint = MaterialTheme.colorScheme.primary,
+                                        Text(
+                                            text = wordLines.first(),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            style = MaterialTheme.typography.displayMedium,
+                                            textAlign = TextAlign.Center,
                                         )
                                     }
                                 }
-                                else ->
-                                    InternalMediaImage(
-                                        imageUrl = content.imageUrl.ifBlank { content.posterUrl },
-                                        contentDescription = content.title,
-                                        modifier = Modifier.fillMaxSize(),
-                                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                                    )
                             }
                         }
                     }
@@ -1170,63 +2179,89 @@ private fun GuidedPracticeStatus(
     when {
         practice.isRecording -> {
             Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(
-                    if (template != StageTemplate.DurationTraining) {
-                        "录音中，最长10秒"
-                    } else {
-                        "录音中，最长5秒"
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
+                StatusFeedbackPill(
+                    text =
+                        if (template != StageTemplate.DurationTraining) {
+                            "录音中，最长10秒"
+                        } else {
+                            "录音中，最长5秒"
+                        },
+                    tone = StatusPillTone.Recording,
                 )
                 LinearProgressIndicator(
                     progress = { practice.inputLevelPercent / 100f },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
+                    color = MaterialTheme.colorScheme.secondary,
+                    trackColor = MaterialTheme.colorScheme.secondaryContainer,
+                    gapSize = 0.dp,
+                    drawStopIndicator = {},
                 )
             }
         }
         practice.isAnalyzing ->
-            Text(
-                when {
-                    template in NEW_BREATH_TEMPLATES -> "正在检测有效声音..."
-                    template == StageTemplate.PronounceTraining -> "正在检测有效声音..."
-                    template == StageTemplate.SyllablePronunciation -> "正在检测有效声音..."
-                    template == StageTemplate.WordLearning -> "正在检测有效声音..."
-                    template == StageTemplate.PitchControl -> "正在分析音高..."
-                    template == StageTemplate.ToneTraining -> "正在分析声调..."
-                    else -> "正在分析音长..."
-                },
+            StatusFeedbackPill(
+                text =
+                    when {
+                        template in NEW_BREATH_TEMPLATES -> "正在检测有效声音..."
+                        template == StageTemplate.PronounceTraining -> "正在检测有效声音..."
+                        template == StageTemplate.SyllablePronunciation -> "正在检测有效声音..."
+                        template == StageTemplate.WordLearning -> "正在检测有效声音..."
+                        template == StageTemplate.PitchControl -> "正在分析音高..."
+                        template == StageTemplate.ToneTraining -> "正在分析声调..."
+                        else -> "正在分析音长..."
+                    },
+                tone = StatusPillTone.Analyzing,
             )
         template == StageTemplate.BreathTraining && practice.breathTriggered ->
-            Text("已达到训练标准")
+            StatusFeedbackPill("已达到训练标准", StatusPillTone.Success)
         template == StageTemplate.DurationTraining && practice.durationSeconds != null ->
-            Text(
+            StatusFeedbackPill(
                 "检测音长 ${String.format(Locale.ROOT, "%.1f", practice.durationSeconds)} 秒",
+                StatusPillTone.Success,
             )
         template == StageTemplate.PitchControl && practice.pitchHz != null ->
-            Text("检测音高 ${String.format(Locale.ROOT, "%.1f", practice.pitchHz)} Hz")
+            StatusFeedbackPill(
+                "检测音高 ${String.format(Locale.ROOT, "%.1f", practice.pitchHz)} Hz",
+                StatusPillTone.Success,
+            )
         template == StageTemplate.ToneTraining && practice.detectedTone != null ->
-            Text(
-                "检测为第${practice.detectedTone.chineseToneOrdinal()}声，" +
-                    if (practice.isToneCorrect == true) "发音正确" else "请再试一次",
+            StatusFeedbackPill(
+                text =
+                    "检测为第${practice.detectedTone.chineseToneOrdinal()}声，" +
+                        if (practice.isToneCorrect == true) "发音正确" else "请再试一次",
+                tone =
+                    if (practice.isToneCorrect == true) {
+                        StatusPillTone.Success
+                    } else {
+                        StatusPillTone.Warning
+                    },
             )
         template in LOCAL_RECORDING_PLAYBACK_TEMPLATES && practice.isRecordingPlaybackPlaying ->
-            Text("正在播放本地录音")
+            StatusFeedbackPill("正在播放本地录音", StatusPillTone.Success)
         template in LOCAL_RECORDING_PLAYBACK_TEMPLATES && practice.hasRecorded ->
-            Text("录音有效，可播放确认")
-        practice.hasRecorded -> Text("本题录音已完成")
-        template == StageTemplate.WordLearning -> Text("播放标准音或点击麦克风朗读当前词语")
-        !practice.isPromptCompleted -> Text("请等待提示音播放完成")
-        template == StageTemplate.BreathTraining -> Text("点击麦克风并持续吹气")
-        template in NEW_BREATH_TEMPLATES -> Text("点击麦克风开始录音")
-        template == StageTemplate.PronounceTraining -> Text("观看指导视频后，点击麦克风练习发音")
+            StatusFeedbackPill("录音有效，可播放确认", StatusPillTone.Success)
+        practice.hasRecorded -> StatusFeedbackPill("本题录音已完成", StatusPillTone.Success)
+        template == StageTemplate.WordLearning ->
+            StatusFeedbackPill("播放标准音或点击麦克风朗读当前词语", StatusPillTone.Neutral)
+        !practice.isPromptCompleted ->
+            StatusFeedbackPill("请等待提示音播放完成", StatusPillTone.Neutral)
+        template == StageTemplate.BreathTraining ->
+            StatusFeedbackPill("点击麦克风并持续吹气", StatusPillTone.Neutral)
+        template in NEW_BREATH_TEMPLATES ->
+            StatusFeedbackPill("点击麦克风开始录音", StatusPillTone.Neutral)
+        template == StageTemplate.PronounceTraining ->
+            StatusFeedbackPill("观看指导视频后，点击麦克风练习发音", StatusPillTone.Neutral)
         template == StageTemplate.SyllablePronunciation ->
-            Text("观看指导视频后，点击麦克风练习音节发音")
-        template == StageTemplate.PitchControl -> Text("请按上方提示发音，录音后可查看音高")
-        template == StageTemplate.ToneTraining -> Text("点击麦克风，按照图片中的拼音发音")
-        else -> Text("点击麦克风并尽可能持续发音")
+            StatusFeedbackPill("观看指导视频后，点击麦克风练习音节发音", StatusPillTone.Neutral)
+        template == StageTemplate.PitchControl ->
+            StatusFeedbackPill("请按上方提示发音，录音后可查看音高", StatusPillTone.Neutral)
+        template == StageTemplate.ToneTraining ->
+            StatusFeedbackPill("点击麦克风，按照图片中的拼音发音", StatusPillTone.Neutral)
+        else -> StatusFeedbackPill("点击麦克风并尽可能持续发音", StatusPillTone.Neutral)
     }
 }
 
@@ -1239,15 +2274,34 @@ private fun SpokenTrainingContent(content: TrainingQuestionContent.Spoken) {
         verticalArrangement = Arrangement.spacedBy(YuanyinLayout.sectionSpacing, Alignment.CenterVertically),
     ) {
         item {
-            Text(
-                content.phrase,
-                style = MaterialTheme.typography.displaySmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary,
-                textAlign = TextAlign.Center,
-            )
+            Surface(
+                modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                shadowElevation = 2.dp,
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 36.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Text(
+                        content.phrase,
+                        style = MaterialTheme.typography.displayLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        textAlign = TextAlign.Center,
+                    )
+                    Text(
+                        content.instruction,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
         }
-        item { Text(content.instruction, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center) }
     }
 }
 
@@ -1255,16 +2309,176 @@ private fun SpokenTrainingContent(content: TrainingQuestionContent.Spoken) {
 private fun SpokenPracticeStatus(practice: TrainingPracticeUiState) {
     when {
         practice.isRecording -> {
-            Text("正在录音，点击停止按钮结束")
-            LinearProgressIndicator(
-                progress = { practice.inputLevelPercent / 100f },
-                modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
+            Column(
+                modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                StatusFeedbackPill("正在录音，点击停止按钮结束", StatusPillTone.Recording)
+                LinearProgressIndicator(
+                    progress = { practice.inputLevelPercent / 100f },
+                    modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
+                    color = MaterialTheme.colorScheme.secondary,
+                    trackColor = MaterialTheme.colorScheme.secondaryContainer,
+                    gapSize = 0.dp,
+                    drawStopIndicator = {},
+                )
+            }
+        }
+        practice.isAnalyzing -> StatusFeedbackPill("正在分析录音…", StatusPillTone.Analyzing)
+        practice.strength != null ->
+            StatusFeedbackPill(
+                "本次声强读数 ${String.format(Locale.ROOT, "%.1f", practice.strength)}",
+                StatusPillTone.Success,
+            )
+        practice.hasRecorded -> StatusFeedbackPill("已检测到声音，可以回放本次录音", StatusPillTone.Success)
+    }
+}
+
+private enum class StatusPillTone {
+    Neutral,
+    Recording,
+    Analyzing,
+    Success,
+    Warning,
+}
+
+@Composable
+private fun StatusFeedbackPill(
+    text: String,
+    tone: StatusPillTone,
+) {
+    val containerColor =
+        when (tone) {
+            StatusPillTone.Success -> SuccessContainer
+            StatusPillTone.Recording -> MaterialTheme.colorScheme.secondaryContainer
+            StatusPillTone.Analyzing -> MaterialTheme.colorScheme.surfaceContainerHigh
+            StatusPillTone.Warning -> MaterialTheme.colorScheme.errorContainer
+            StatusPillTone.Neutral -> MaterialTheme.colorScheme.surfaceContainerLow
+        }
+    val contentColor =
+        when (tone) {
+            StatusPillTone.Success -> OnSuccessContainer
+            StatusPillTone.Recording -> MaterialTheme.colorScheme.onSecondaryContainer
+            StatusPillTone.Analyzing -> MaterialTheme.colorScheme.onSurfaceVariant
+            StatusPillTone.Warning -> MaterialTheme.colorScheme.onErrorContainer
+            StatusPillTone.Neutral -> MaterialTheme.colorScheme.onSurfaceVariant
+        }
+    Surface(
+        shape = CircleShape,
+        color = containerColor,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            when (tone) {
+                StatusPillTone.Success ->
+                    Icon(
+                        Icons.Default.CheckCircle,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = SuccessGreen,
+                    )
+                StatusPillTone.Analyzing ->
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(14.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                StatusPillTone.Recording ->
+                    Box(
+                        Modifier
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.secondary),
+                    )
+                else -> Unit
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
+                color = contentColor,
+            )
+            if (tone == StatusPillTone.Success) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    listOf(8.dp, 12.dp, 8.dp, 15.dp, 9.dp).forEach { barHeight ->
+                        Box(
+                            Modifier
+                                .width(3.dp)
+                                .height(barHeight)
+                                .clip(CircleShape)
+                                .background(SuccessGreen),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TopPillButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier =
+            modifier.height(44.dp).semantics(mergeDescendants = true) {
+                this.contentDescription = contentDescription
+            },
+        shape = CircleShape,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        colors =
+            ButtonDefaults.outlinedButtonColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+    ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+        Text(
+            label,
+            modifier = Modifier.padding(start = 6.dp).clearAndSetSemantics {},
+            style = MaterialTheme.typography.labelLarge,
+        )
+    }
+}
+
+@Composable
+private fun VideoPosterPlayButton(
+    enabled: Boolean,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        modifier =
+            modifier.size(64.dp).semantics(mergeDescendants = true) {
+                this.contentDescription = contentDescription
+            },
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.92f),
+        contentColor = Color.White,
+        shadowElevation = 4.dp,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                Icons.Default.PlayArrow,
+                contentDescription = null,
+                modifier = Modifier.size(36.dp),
             )
         }
-        practice.isAnalyzing -> Text("正在分析录音…")
-        practice.strength != null ->
-            Text("本次声强读数 ${String.format(Locale.ROOT, "%.1f", practice.strength)}")
-        practice.hasRecorded -> Text("已检测到声音，可以回放本次录音")
     }
 }
 
@@ -1352,8 +2566,8 @@ private fun SyllableTextPane(
     Box(
         modifier =
             modifier
-                .clip(RoundedCornerShape(6.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .clip(RoundedCornerShape(16.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
                 .testTag("syllable-text"),
         contentAlignment = Alignment.Center,
     ) {
@@ -1371,7 +2585,12 @@ private fun PronounceImagePane(
     content: TrainingQuestionContent.Guided,
     modifier: Modifier,
 ) {
-    Box(modifier.clip(RoundedCornerShape(6.dp)).testTag("pronounce-image")) {
+    Surface(
+        modifier = modifier.testTag("pronounce-image"),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+    ) {
         InternalMediaImage(
             imageUrl = content.imageUrl,
             contentDescription = "发音示意图 ${content.title}",
@@ -1391,33 +2610,34 @@ private fun PronunciationVideoPane(
     onStartVideo: () -> Unit,
     modifier: Modifier,
 ) {
-    Box(modifier.clip(RoundedCornerShape(6.dp)).testTag("$tagPrefix-video")) {
-        if (videoStarted) {
-            InternalMediaVideo(
-                videoUrl = content.animationUrl,
-                mediaDescription = videoDescription,
-                modifier = Modifier.fillMaxSize(),
-                muted = false,
-                repeat = false,
-                showControls = true,
-            )
-        } else {
-            InternalMediaImage(
-                imageUrl = content.posterUrl.ifBlank { content.imageUrl },
-                contentDescription = "${videoDescription}封面",
-                modifier = Modifier.fillMaxSize(),
-                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-            )
-            IconButton(
-                onClick = onStartVideo,
-                enabled = videoEnabled && content.animationUrl.isNotBlank(),
-                modifier = Modifier.align(Alignment.Center).size(64.dp),
-            ) {
-                Icon(
-                    Icons.Default.PlayArrow,
+    Surface(
+        modifier = modifier.testTag("$tagPrefix-video"),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            if (videoStarted) {
+                InternalMediaVideo(
+                    videoUrl = content.animationUrl,
+                    mediaDescription = videoDescription,
+                    modifier = Modifier.fillMaxSize(),
+                    muted = false,
+                    repeat = false,
+                    showControls = true,
+                )
+            } else {
+                InternalMediaImage(
+                    imageUrl = content.posterUrl.ifBlank { content.imageUrl },
+                    contentDescription = "${videoDescription}封面",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                )
+                VideoPosterPlayButton(
+                    enabled = videoEnabled && content.animationUrl.isNotBlank(),
                     contentDescription = "播放$videoDescription",
-                    modifier = Modifier.size(40.dp),
-                    tint = MaterialTheme.colorScheme.primary,
+                    onClick = onStartVideo,
+                    modifier = Modifier.align(Alignment.Center),
                 )
             }
         }
@@ -1667,48 +2887,48 @@ private fun TrainingPracticeMessage.text(): String =
         TrainingPracticeMessage.PromptPlaybackFailed -> "提示音播放失败，请重试。"
     }
 
-private fun StageTemplate.badgeResource(unlocked: Boolean): Int =
-    if (unlocked) {
-        when (this) {
-            StageTemplate.AuditoryDiscrimination,
-            StageTemplate.AuditoryIdentification,
-            StageTemplate.SoundEvaluation,
-            -> R.drawable.stage_badge_orange
-            StageTemplate.BreathTraining,
-            StageTemplate.DurationTraining,
-            StageTemplate.NewBreathOneTraining,
-            StageTemplate.NewBreathTwoTraining,
-            StageTemplate.DurationEvaluation,
-            -> R.drawable.stage_badge_teal
-            StageTemplate.PitchControl,
-            StageTemplate.PitchEvaluation,
-            -> R.drawable.stage_badge_green
-            StageTemplate.PronounceTraining,
-            StageTemplate.SyllablePronunciation,
-            -> R.drawable.stage_badge_periwinkle
-            StageTemplate.ToneTraining,
-            StageTemplate.CurrentEvaluationResult,
-            StageTemplate.FluencyEvaluation,
-            StageTemplate.QualityEvaluationUp,
-            -> R.drawable.stage_badge_cyan
-            StageTemplate.WordLearning,
-            StageTemplate.ClearEvaluation,
-            StageTemplate.QualityEvaluationDown,
-            -> R.drawable.stage_badge_purple
-        }
-    } else {
-        when (this) {
-            StageTemplate.PronounceTraining,
-            StageTemplate.SyllablePronunciation,
-            -> R.drawable.stage_locked_periwinkle
-            StageTemplate.PitchControl,
-            StageTemplate.ToneTraining,
-            StageTemplate.CurrentEvaluationResult,
-            StageTemplate.FluencyEvaluation,
-            StageTemplate.PitchEvaluation,
-            StageTemplate.QualityEvaluationUp,
-            StageTemplate.SoundEvaluation,
-            -> R.drawable.stage_locked_cyan
-            else -> R.drawable.stage_locked_purple
-        }
+private fun StageTemplate.stageIcon(): ImageVector =
+    when (this) {
+        StageTemplate.AuditoryDiscrimination -> Icons.Outlined.Hearing
+        StageTemplate.AuditoryIdentification,
+        StageTemplate.SoundEvaluation,
+        -> Icons.Outlined.GraphicEq
+        StageTemplate.BreathTraining,
+        StageTemplate.NewBreathOneTraining,
+        StageTemplate.NewBreathTwoTraining,
+        -> Icons.Outlined.Air
+        StageTemplate.DurationTraining,
+        StageTemplate.DurationEvaluation,
+        -> Icons.Outlined.Timer
+        StageTemplate.PitchControl,
+        StageTemplate.PitchEvaluation,
+        -> Icons.AutoMirrored.Outlined.ShowChart
+        StageTemplate.PronounceTraining,
+        StageTemplate.SyllablePronunciation,
+        -> Icons.Outlined.RecordVoiceOver
+        StageTemplate.ToneTraining,
+        StageTemplate.CurrentEvaluationResult,
+        StageTemplate.FluencyEvaluation,
+        StageTemplate.QualityEvaluationUp,
+        -> Icons.Outlined.MusicNote
+        StageTemplate.WordLearning,
+        StageTemplate.ClearEvaluation,
+        StageTemplate.QualityEvaluationDown,
+        -> Icons.AutoMirrored.Outlined.MenuBook
+    }
+
+private fun StageTemplate.stageSubtitle(): String =
+    when (this) {
+        StageTemplate.AuditoryDiscrimination -> "辨别声音异同"
+        StageTemplate.AuditoryIdentification -> "听音定位目标音素"
+        StageTemplate.BreathTraining -> "稳定呼气与发声节律"
+        StageTemplate.NewBreathOneTraining -> "基础呼吸动作练习"
+        StageTemplate.NewBreathTwoTraining -> "深呼吸控制练习"
+        StageTemplate.DurationTraining -> "控制发声持续时长"
+        StageTemplate.PitchControl -> "高低音域平稳过渡"
+        StageTemplate.PronounceTraining -> "口型与清晰度模仿"
+        StageTemplate.SyllablePronunciation -> "音节拼读与清晰发音"
+        StageTemplate.ToneTraining -> "四声调值准确切换"
+        StageTemplate.WordLearning -> "日常词汇巩固应用"
+        else -> "按提示完成专项练习"
     }

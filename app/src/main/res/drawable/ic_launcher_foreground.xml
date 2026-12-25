@@ -1,0 +1,30 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Minimalist Yuanyin acoustic wave & voice resonance emblem (within 66dp safe zone: x=21..87, y=21..87) -->
+    <!-- Soft outer resonance ring -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,28 A26,26 0 1,1 53.99,28 Z"
+        android:strokeWidth="2.4"
+        android:strokeAlpha="0.32"
+        android:strokeColor="#FCF9F4" />
+    <!-- Five balanced voice waveform bars forming a calm harmonious arc -->
+    <path
+        android:fillColor="#FCF9F4"
+        android:pathData="M34,47 C34,45.34 35.34,44 37,44 C38.66,44 40,45.34 40,47 L40,61 C40,62.66 38.66,64 37,64 C35.34,64 34,62.66 34,61 Z" />
+    <path
+        android:fillColor="#FCF9F4"
+        android:pathData="M42.5,39.5 C42.5,37.84 43.84,36.5 45.5,36.5 C47.16,36.5 48.5,37.84 48.5,39.5 L48.5,68.5 C48.5,70.16 47.16,71.5 45.5,71.5 C43.84,71.5 42.5,70.16 42.5,68.5 Z" />
+    <path
+        android:fillColor="#D7EFEA"
+        android:pathData="M51,33.5 C51,31.84 52.34,30.5 54,30.5 C55.66,30.5 57,31.84 57,33.5 L57,74.5 C57,76.16 55.66,77.5 54,77.5 C52.34,77.5 51,76.16 51,74.5 Z" />
+    <path
+        android:fillColor="#FCF9F4"
+        android:pathData="M59.5,41.5 C59.5,39.84 60.84,38.5 62.5,38.5 C64.16,38.5 65.5,39.84 65.5,41.5 L65.5,66.5 C65.5,68.16 64.16,69.5 62.5,69.5 C60.84,69.5 59.5,68.16 59.5,66.5 Z" />
+    <path
+        android:fillColor="#FCF9F4"
+        android:pathData="M68,48 C68,46.34 69.34,45 71,45 C72.66,45 74,46.34 74,48 L74,60 C74,61.66 72.66,63 71,63 C69.34,63 68,61.66 68,60 Z" />
+</vector>

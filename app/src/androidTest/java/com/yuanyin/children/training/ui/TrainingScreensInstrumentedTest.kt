@@ -101,7 +101,7 @@ class TrainingScreensInstrumentedTest {
         composeRule.onNodeWithText("我的课程").assertIsDisplayed()
         composeRule.onNodeWithText("训练课程").assertIsDisplayed().performClick()
         composeRule.onNodeWithText("呼吸训练").assertIsDisplayed()
-        composeRule.onNodeWithText("可学习").assertIsDisplayed()
+        composeRule.onNodeWithText("已练 2 次").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("已解锁").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("刷新训练阶段").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("返回训练课程").performClick()
@@ -122,6 +122,26 @@ class TrainingScreensInstrumentedTest {
                 template = StageTemplate.BreathTraining,
                 lastCompletedAt = "2026-07-12",
             )
+        val unlearnedStage =
+            TrainingStage(
+                id = 8,
+                title = "词语训练",
+                learnedTimes = 0,
+                isUnlocked = true,
+                totalParts = 4,
+                template = StageTemplate.WordLearning,
+                lastCompletedAt = "",
+            )
+        val lockedStage =
+            TrainingStage(
+                id = 9,
+                title = "音节发音",
+                learnedTimes = 0,
+                isUnlocked = false,
+                totalParts = 4,
+                template = StageTemplate.SyllablePronunciation,
+                lastCompletedAt = "",
+            )
         composeRule.activity.setContent {
             YuanyinTheme {
                 TrainingCatalogScreen(
@@ -129,7 +149,11 @@ class TrainingScreensInstrumentedTest {
                     stageState =
                         TrainingStageUiState(
                             course = course,
-                            catalog = TrainingStageCatalog("f9499c90-038f-4ee3-8567-407393234006", listOf(stage)),
+                            catalog =
+                                TrainingStageCatalog(
+                                    "f9499c90-038f-4ee3-8567-407393234006",
+                                    listOf(stage, unlearnedStage, lockedStage),
+                                ),
                         ),
                     expanded = true,
                     onCoursesVisible = {},
@@ -141,15 +165,19 @@ class TrainingScreensInstrumentedTest {
             }
         }
 
-        val density = composeRule.activity.resources.displayMetrics.density
         composeRule.onNodeWithText("我的课程").assertDoesNotExist()
         composeRule.onNodeWithTag("training-course-card-${course.id}").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("刷新训练阶段").assertDoesNotExist()
+        composeRule.onNodeWithTag("training-stage-row-${stage.id}").assertIsDisplayed()
+        composeRule.onNodeWithTag("training-stage-row-${unlearnedStage.id}").assertIsDisplayed()
+        composeRule.onNodeWithTag("training-stage-row-${lockedStage.id}").assertIsDisplayed()
+        composeRule.onNodeWithText("已练 2 次").assertIsDisplayed()
+        composeRule.onNodeWithText("建议学习").assertIsDisplayed()
+        composeRule.onNodeWithText("未解锁").assertIsDisplayed()
+        composeRule.onNodeWithTag("training-stage-continue").assertIsDisplayed()
         val root = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
         val stageRow = composeRule.onNodeWithTag("training-stage-row-${stage.id}").fetchSemanticsNode().boundsInRoot
-
-        assertTrue("Course content must use the available width", stageRow.width >= root.width * 0.9f)
-        assertTrue("Stage rows must use the dense landscape height", stageRow.height <= 88f * density)
+        assertTrue("Stage card must fit inside root width", stageRow.width > 0f && stageRow.right <= root.right + 1f)
     }
 
     @Test

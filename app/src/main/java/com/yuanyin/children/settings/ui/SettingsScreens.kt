@@ -1,7 +1,10 @@
 package com.yuanyin.children.settings.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,15 +16,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -32,17 +39,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.yuanyin.children.BuildConfig
 import com.yuanyin.children.R
 import com.yuanyin.children.ui.YuanyinLayout
 import com.yuanyin.children.ui.YuanyinTopBar
 import java.util.Locale
-
-private val LegacySettingsBlue = Color(0xFF03A9F4)
 
 @Composable
 fun SettingsScreen(
@@ -69,7 +74,12 @@ fun SettingsScreen(
             SettingsValueRow("关于", "", onClick = onAbout)
             HorizontalDivider()
             when (uiState.message) {
-                SettingsMessage.CacheCleared -> Text("缓存清除完毕", Modifier.padding(16.dp), color = LegacySettingsBlue)
+                SettingsMessage.CacheCleared ->
+                    Text(
+                        "缓存清除完毕",
+                        Modifier.padding(16.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                    )
                 SettingsMessage.CacheClearFailed ->
                     Text("缓存清除失败，请重试。", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error)
                 null -> Unit
@@ -98,32 +108,91 @@ fun SettingsScreen(
 
 @Composable
 fun AboutScreen(onBack: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
     SettingsScaffold("关于", onBack) {
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 24.dp),
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            Image(
-                painter = painterResource(R.drawable.app_logo_with_name),
-                contentDescription = "缘音",
-                modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
-                contentScale = ContentScale.FillWidth,
-            )
-            Text("版本 ${BuildConfig.VERSION_NAME}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Surface(
+                    modifier = Modifier.size(88.dp),
+                    shape = RoundedCornerShape(22.dp),
+                    color = scheme.primary,
+                    shadowElevation = 2.dp,
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.ic_launcher_foreground),
+                        contentDescription = "缘音",
+                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(22.dp)).background(scheme.primary),
+                    )
+                }
+                Text(
+                    text = "缘音",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.onSurface,
+                )
+                Text(
+                    text = "言语康复训练助手",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant,
+                )
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = scheme.primaryContainer,
+                ) {
+                    Text(
+                        text = "版本 ${BuildConfig.VERSION_NAME}",
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = scheme.onPrimaryContainer,
+                    )
+                }
+            }
+
+            Card(
+                modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.65f)),
+                colors = CardDefaults.cardColors(containerColor = scheme.surfaceContainerLowest),
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Text(
+                        "缘音是一款家用言语康复训练软件，支持构音、听觉辨识、声调和词汇学习。",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = scheme.onSurface,
+                    )
+                    HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            "联系我们",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = scheme.onSurface,
+                        )
+                        Text(
+                            "电话：0795-53481265",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = scheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
             Text(
-                "缘音是一款家用言语康复训练软件，支持构音、听觉辨识、声调和词汇学习。",
-                modifier = Modifier.fillMaxWidth().padding(top = 28.dp),
-                style = MaterialTheme.typography.bodyLarge,
+                "Copyright © 2026",
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
             )
-            HorizontalDivider(Modifier.padding(vertical = 24.dp))
-            Text("联系我们", modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleMedium)
-            Text(
-                "电话：0795-53481265",
-                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            Spacer(Modifier.height(32.dp))
-            Text("Copyright 2017", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

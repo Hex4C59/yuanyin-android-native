@@ -1,7 +1,8 @@
 package com.yuanyin.children.news.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -11,11 +12,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -23,6 +26,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -31,6 +35,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,8 +48,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,8 +62,8 @@ import com.yuanyin.children.news.model.NewsSummary
 import com.yuanyin.children.ui.InternalMediaImage
 import com.yuanyin.children.ui.YuanyinLayout
 import com.yuanyin.children.ui.YuanyinTopBar
+import com.yuanyin.children.ui.theme.YuanyinMotion
 
-private val LegacyHelpRed = Color(0xFFD32F2F)
 private val SingleNewsViewportMinHeight = 320.dp
 
 @Composable
@@ -151,8 +158,9 @@ private fun NewsCard(
     Card(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(6.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
     ) {
         Box(
             modifier =
@@ -167,27 +175,43 @@ private fun NewsCard(
                 contentDescription = news.title,
                 modifier = Modifier.fillMaxSize(),
             )
-            Text(
-                text = listOf(news.title, news.time).filter(String::isNotBlank).joinToString(" "),
-                modifier =
-                    Modifier
-                        .align(Alignment.BottomStart)
-                        .fillMaxWidth()
-                        .background(Color.Black.copy(alpha = 0.58f))
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
-        if (news.content.isNotBlank()) {
-            Text(
-                text = news.content,
-                modifier = Modifier.padding(12.dp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-            )
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = news.title,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (news.time.isNotBlank()) {
+                    Text(
+                        text = news.time,
+                        modifier = Modifier.padding(start = 12.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (news.content.isNotBlank()) {
+                Text(
+                    text = news.content,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
@@ -209,7 +233,7 @@ fun NewsDetailScreen(
                         Icon(
                             imageVector = Icons.Default.Info,
                             contentDescription = "帮助",
-                            tint = Color.White,
+                            tint = MaterialTheme.colorScheme.primary,
                         )
                     }
                 },
@@ -247,15 +271,21 @@ fun ExpandedNewsBrowser(
     onDetailRetry: () -> Unit,
     onCloseDetail: () -> Unit,
 ) {
-    if (detailUiState == null) {
-        NewsListScreen(
-            uiState = listUiState,
-            onRetry = onListRetry,
-            onNewsClick = onNewsClick,
-        )
-        return
+    AnimatedContent(
+        targetState = detailUiState != null,
+        transitionSpec = { YuanyinMotion.hierarchyTransition(forward = targetState) },
+        label = "news-browser",
+    ) { showingDetail ->
+        if (!showingDetail || detailUiState == null) {
+            NewsListScreen(
+                uiState = listUiState,
+                onRetry = onListRetry,
+                onNewsClick = onNewsClick,
+            )
+        } else {
+            NewsDetailPane(detailUiState, onDetailRetry, onCloseDetail)
+        }
     }
-    NewsDetailPane(detailUiState, onDetailRetry, onCloseDetail)
 }
 
 @Composable
@@ -267,23 +297,67 @@ private fun NewsDetailPane(
     var showHelp by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
                 "资讯详情",
                 modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
             )
-            IconButton(onClick = onClose) {
-                Icon(Icons.Default.Close, contentDescription = "关闭资讯详情")
+            OutlinedButton(
+                onClick = { showHelp = true },
+                modifier =
+                    Modifier.height(40.dp).semantics(mergeDescendants = true) {
+                        contentDescription = "帮助"
+                    },
+                shape = CircleShape,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                colors =
+                    ButtonDefaults.outlinedButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+            ) {
+                Icon(
+                    Icons.Default.Info,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    "帮助",
+                    modifier = Modifier.padding(start = 6.dp).clearAndSetSemantics {},
+                    style = MaterialTheme.typography.labelLarge,
+                )
             }
-            IconButton(onClick = { showHelp = true }) {
-                Icon(Icons.Default.Info, contentDescription = "帮助", tint = LegacyHelpRed)
+            OutlinedButton(
+                onClick = onClose,
+                modifier =
+                    Modifier.height(40.dp).semantics(mergeDescendants = true) {
+                        contentDescription = "关闭资讯详情"
+                    },
+                shape = CircleShape,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                colors =
+                    ButtonDefaults.outlinedButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+            ) {
+                Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(
+                    "关闭",
+                    modifier = Modifier.padding(start = 6.dp).clearAndSetSemantics {},
+                    style = MaterialTheme.typography.labelLarge,
+                )
             }
         }
-        HorizontalDivider()
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
         Box(Modifier.fillMaxSize()) {
             when {
                 uiState.isLoading -> NewsLoadingState(Modifier)

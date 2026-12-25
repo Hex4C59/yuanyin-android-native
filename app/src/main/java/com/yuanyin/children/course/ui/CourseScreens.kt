@@ -1,5 +1,7 @@
 package com.yuanyin.children.course.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,16 +10,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -25,6 +29,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -33,8 +38,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -44,17 +49,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.yuanyin.children.course.model.CourseDetail
 import com.yuanyin.children.course.model.CourseSummary
-import com.yuanyin.children.ui.InternalMediaImage
+import com.yuanyin.children.training.ui.CourseArtworkBanner
+import com.yuanyin.children.training.ui.resolveTrainingCourseVisual
 import com.yuanyin.children.ui.YuanyinLayout
 import com.yuanyin.children.ui.YuanyinTopBar
+import com.yuanyin.children.ui.theme.YuanyinMotion
+import com.yuanyin.children.ui.theme.YuanyinTheme
 import java.math.BigDecimal
 
 @Composable
@@ -171,37 +180,38 @@ private fun CourseCard(
     onToggleSelection: () -> Unit,
     onPurchase: () -> Unit,
 ) {
+    val visual = resolveTrainingCourseVisual(course.title)
+    val scheme = MaterialTheme.colorScheme
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(6.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = RoundedCornerShape(16.dp),
+        border =
+            BorderStroke(
+                width = 1.dp,
+                color =
+                    if (selected) {
+                        scheme.primary.copy(alpha = 0.55f)
+                    } else {
+                        scheme.outlineVariant.copy(alpha = 0.65f)
+                    },
+            ),
+        colors = CardDefaults.cardColors(containerColor = scheme.surfaceContainerLowest),
     ) {
         Box {
-            InternalMediaImage(
-                imageUrl = course.imageUrl,
-                contentDescription = course.title,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(4f / 3f),
-            )
-            Text(
-                text = course.title,
-                modifier =
-                    Modifier
-                        .align(Alignment.BottomStart)
-                        .fillMaxWidth()
-                        .background(Color.Black.copy(alpha = 0.58f))
-                        .padding(horizontal = 10.dp, vertical = 7.dp),
-                color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            CourseArtworkBanner(
+                title = course.title,
+                visual = visual,
+                aspectRatio = 16f / 9f,
+                compactBubble = true,
+                showTopRightBadge = false,
+                alignBubbleBottomEnd = true,
             )
             Surface(
-                modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
-                shape = RoundedCornerShape(4.dp),
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+                shape = RoundedCornerShape(10.dp),
+                color = scheme.surfaceContainerLowest.copy(alpha = 0.94f),
+                border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.6f)),
             ) {
                 Checkbox(
                     checked = selected,
@@ -210,22 +220,67 @@ private fun CourseCard(
                 )
             }
         }
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.4f))
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(course.price.asPrice(), color = MaterialTheme.colorScheme.primary)
-            Text("专题数：${course.stageCount}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        FilledTonalButton(
-            onClick = onPurchase,
-            modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 10.dp),
-        ) {
-            Icon(Icons.Default.ShoppingCart, contentDescription = null)
-            Text("直接购买", modifier = Modifier.padding(start = 8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = course.title,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = scheme.surfaceContainerLow,
+                ) {
+                    Text(
+                        text = visual.categoryLabel,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    course.price.asPrice(),
+                    color = scheme.primary,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    "专题数：${course.stageCount}",
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            FilledTonalButton(
+                onClick = onPurchase,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors =
+                    ButtonDefaults.filledTonalButtonColors(
+                        containerColor = scheme.primaryContainer,
+                        contentColor = scheme.onPrimaryContainer,
+                    ),
+            ) {
+                Icon(Icons.Default.ShoppingCart, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text("直接购买", modifier = Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelLarge)
+            }
         }
     }
 }
@@ -288,34 +343,42 @@ fun ExpandedCourseBrowser(
     onDismissPurchase: () -> Unit = {},
     onClearPurchaseMessage: () -> Unit = {},
 ) {
-    if (detailUiState == null) {
-        CourseListScreen(
-            uiState = listUiState,
-            onRetry = onListRetry,
-            onCourseClick = onCourseClick,
-            purchaseUiState = purchaseUiState,
-            onToggleCourseSelection = onToggleCourseSelection,
-            onSelectAll = onSelectAll,
-            onRequestPurchase = onRequestPurchase,
-            onConfirmPurchase = onConfirmPurchase,
-            onDismissPurchase = onDismissPurchase,
-            onClearPurchaseMessage = onClearPurchaseMessage,
-        )
-        return
+    AnimatedContent(
+        targetState = detailUiState != null,
+        transitionSpec = { YuanyinMotion.hierarchyTransition(forward = targetState) },
+        label = "course-browser",
+    ) { showingDetail ->
+        if (!showingDetail || detailUiState == null) {
+            CourseListScreen(
+                uiState = listUiState,
+                onRetry = onListRetry,
+                onCourseClick = onCourseClick,
+                purchaseUiState = purchaseUiState,
+                onToggleCourseSelection = onToggleCourseSelection,
+                onSelectAll = onSelectAll,
+                onRequestPurchase = onRequestPurchase,
+                onConfirmPurchase = onConfirmPurchase,
+                onDismissPurchase = onDismissPurchase,
+                onClearPurchaseMessage = onClearPurchaseMessage,
+            )
+        } else {
+            CourseDetailPane(
+                uiState = detailUiState,
+                onRetry = onDetailRetry,
+                onClose = onCloseDetail,
+                onPurchase = { onRequestPurchase(listOfNotNull(detailUiState.courseId)) },
+            )
+        }
     }
-    CourseDetailPane(
-        uiState = detailUiState,
-        onRetry = onDetailRetry,
-        onClose = onCloseDetail,
-        onPurchase = { onRequestPurchase(listOfNotNull(detailUiState.courseId)) },
-    )
-    CoursePurchaseDialogs(
-        courses = listOfNotNull(detailUiState.course?.toPurchaseItem()),
-        uiState = purchaseUiState,
-        onConfirm = onConfirmPurchase,
-        onDismiss = onDismissPurchase,
-        onClearMessage = onClearPurchaseMessage,
-    )
+    if (detailUiState != null) {
+        CoursePurchaseDialogs(
+            courses = listOfNotNull(detailUiState.course?.toPurchaseItem()),
+            uiState = purchaseUiState,
+            onConfirm = onConfirmPurchase,
+            onDismiss = onDismissPurchase,
+            onClearMessage = onClearPurchaseMessage,
+        )
+    }
 }
 
 @Composable
@@ -327,20 +390,39 @@ private fun CourseDetailPane(
 ) {
     Column(Modifier.fillMaxSize()) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 "课程详情",
                 modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
             )
-            IconButton(onClick = onClose) {
-                Icon(Icons.Default.Close, contentDescription = "关闭课程详情")
+            OutlinedButton(
+                onClick = onClose,
+                modifier =
+                    Modifier.height(40.dp).semantics(mergeDescendants = true) {
+                        contentDescription = "关闭课程详情"
+                    },
+                shape = CircleShape,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                colors =
+                    ButtonDefaults.outlinedButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+            ) {
+                Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(
+                    "关闭",
+                    modifier = Modifier.padding(start = 6.dp).clearAndSetSemantics {},
+                    style = MaterialTheme.typography.labelLarge,
+                )
             }
         }
-        HorizontalDivider()
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
         Box(Modifier.fillMaxSize()) {
             when {
                 uiState.isLoading -> LoadingState(Modifier)
@@ -376,6 +458,8 @@ private fun CourseDetailContent(
         verticalArrangement = Arrangement.spacedBy(YuanyinLayout.sectionSpacing),
     ) {
         item {
+            val visual = resolveTrainingCourseVisual(course.title)
+            val scheme = MaterialTheme.colorScheme
             Column(
                 modifier =
                     Modifier
@@ -383,20 +467,40 @@ private fun CourseDetailContent(
                         .fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(YuanyinLayout.inlineSpacing),
             ) {
-                InternalMediaImage(
-                    imageUrl = course.imageUrl,
-                    contentDescription = course.title,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(16f / 9f)
-                            .clip(RoundedCornerShape(6.dp)),
-                )
-                Text(
-                    text = course.title,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                )
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.65f)),
+                    colors = CardDefaults.cardColors(containerColor = scheme.surfaceContainerLowest),
+                ) {
+                    CourseArtworkBanner(
+                        title = course.title,
+                        visual = visual,
+                        aspectRatio = 16f / 9f,
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = course.title,
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = scheme.surfaceContainerLow,
+                    ) {
+                        Text(
+                            text = visual.categoryLabel,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = scheme.onSurfaceVariant,
+                        )
+                    }
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -406,12 +510,16 @@ private fun CourseDetailContent(
                         Text(course.createdAt, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                Button(onClick = onPurchase, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Default.ShoppingCart, contentDescription = null)
+                Button(
+                    onClick = onPurchase,
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    shape = CircleShape,
+                ) {
+                    Icon(Icons.Default.ShoppingCart, contentDescription = null, modifier = Modifier.size(20.dp))
                     Text("直接购买", modifier = Modifier.padding(start = 8.dp))
                 }
-                CourseSection(title = "| 课程介绍", body = course.description)
-                CourseSection(title = "| 课程内容", body = course.content)
+                CourseSection(title = "课程介绍", body = course.description)
+                CourseSection(title = "课程内容", body = course.content)
             }
         }
     }
@@ -426,29 +534,35 @@ private fun CoursePurchaseBar(
 ) {
     val selectedCourses = courses.filter { it.id in uiState.selectedCourseIds }
     val allSelected = courses.isNotEmpty() && selectedCourses.size == courses.size
-    Surface(tonalElevation = 2.dp) {
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(8.dp)) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+    ) {
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
             val selectionControl: @Composable () -> Unit = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(
                         checked = allSelected,
                         onCheckedChange = { onSelectAll(!allSelected) },
                     )
-                    Text("全选")
+                    Text("全选", style = MaterialTheme.typography.bodyMedium)
                 }
             }
             val summary: @Composable () -> Unit = {
                 Text(
                     "已选 ${selectedCourses.size} 门 · ${selectedCourses.sumOf { it.price }.asPrice()}",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
                 )
             }
             val purchaseButton: @Composable () -> Unit = {
                 Button(
                     onClick = { onPurchase(selectedCourses.map(CourseSummary::id)) },
                     enabled = selectedCourses.isNotEmpty() && !uiState.isSubmitting,
+                    shape = CircleShape,
                 ) {
-                    Icon(Icons.Default.ShoppingCart, contentDescription = null)
+                    Icon(Icons.Default.ShoppingCart, contentDescription = null, modifier = Modifier.size(18.dp))
                     Text("购买", modifier = Modifier.padding(start = 8.dp))
                 }
             }
@@ -558,7 +672,19 @@ private fun CourseSection(
     body: String,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, fontWeight = FontWeight.SemiBold)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(
+                Modifier
+                    .width(3.dp)
+                    .height(18.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary),
+            )
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        }
         Text(
             text = body.ifBlank { "暂无内容" },
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -613,3 +739,51 @@ private fun CourseMessage.displayText(isDetail: Boolean): String =
     }
 
 private fun Double.asPrice(): String = "￥${BigDecimal.valueOf(this).stripTrailingZeros().toPlainString()}"
+
+@Preview(name = "Expanded tablet - Course Store", widthDp = 1280, heightDp = 800, showBackground = true)
+@Composable
+private fun CourseListScreenPreview() {
+    val previewCourses =
+        listOf(
+            CourseSummary(
+                18,
+                "18.【z、zh】基础训练",
+                "https://emotionannotation.siat.ac.cn/lansys/local-media/p18.png",
+                1.0,
+                9,
+            ),
+            CourseSummary(
+                19,
+                "19.【z、zh】提高训练",
+                "https://emotionannotation.siat.ac.cn/lansys/local-media/p19.png",
+                1.0,
+                9,
+            ),
+            CourseSummary(
+                20,
+                "20.【z、zh】强化训练",
+                "https://emotionannotation.siat.ac.cn/lansys/local-media/p20.png",
+                1.0,
+                9,
+            ),
+            CourseSummary(21, "21. 复习课三", "https://emotionannotation.siat.ac.cn/lansys/local-media/p21.png", 1.0, 9),
+            CourseSummary(
+                12,
+                "12.【d、t】基础训练",
+                "https://emotionannotation.siat.ac.cn/lansys/local-media/p12.png",
+                1.0,
+                9,
+            ),
+            CourseSummary(30, "听觉训练", "https://emotionannotation.siat.ac.cn/lansys/local-media/p30.png", 1.0, 9),
+            CourseSummary(31, "声调训练", "https://emotionannotation.siat.ac.cn/lansys/local-media/p31.png", 1.0, 9),
+            CourseSummary(32, "词语与综合训练", "https://emotionannotation.siat.ac.cn/lansys/local-media/p32.png", 1.0, 9),
+        )
+    YuanyinTheme {
+        CourseListScreen(
+            uiState = CourseListUiState(hasLoaded = true, courses = previewCourses),
+            onRetry = {},
+            onCourseClick = {},
+            modifier = Modifier.padding(horizontal = YuanyinLayout.pageHorizontalPadding),
+        )
+    }
+}

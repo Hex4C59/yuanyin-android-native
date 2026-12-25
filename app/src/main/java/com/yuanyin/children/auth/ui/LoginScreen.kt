@@ -1,16 +1,23 @@
 package com.yuanyin.children.auth.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -19,11 +26,13 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Mail
 import androidx.compose.material.icons.filled.PhoneAndroid
@@ -33,11 +42,12 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -48,24 +58,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.core.text.HtmlCompat
 import com.yuanyin.children.R
 import com.yuanyin.children.auth.model.UserMode
+import com.yuanyin.children.ui.theme.YuanyinMotion
 import java.time.Year
-
-private val LegacyLoginBlue = Color(0xFF03A9F4)
-private val LegacyFieldBlue = Color(0xFF459BDE)
 
 @Composable
 fun LoginScreen(
@@ -88,92 +99,171 @@ fun LoginScreen(
     onShowAgreement: () -> Unit = {},
     onHideAgreement: () -> Unit = {},
 ) {
-    LegacyAuthScaffold(
+    AuthAmbientScaffold(
         title = if (uiState.page == AuthPage.SignIn) "言语康复专家" else "用户注册",
         showBack = uiState.page == AuthPage.Registration,
         onBack = onShowSignIn,
     ) {
-        when (uiState.page) {
-            AuthPage.SignIn ->
-                LoginForm(
-                    uiState = uiState,
-                    onPhoneNumberChange = onPhoneNumberChange,
-                    onPasswordChange = onPasswordChange,
-                    onRememberPasswordChange = onRememberPasswordChange,
-                    onTogglePasswordVisibility = onTogglePasswordVisibility,
-                    onSignIn = onSignIn,
-                    onShowRegistration = onShowRegistration,
-                )
-            AuthPage.Registration ->
-                RegistrationForm(
-                    state = uiState.registration,
-                    onPhoneNumberChange = onRegistrationPhoneChange,
-                    onVerificationCodeChange = onRegistrationCodeChange,
-                    onPasswordChange = onRegistrationPasswordChange,
-                    onConfirmationChange = onRegistrationConfirmationChange,
-                    onUserModeChange = onRegistrationUserModeChange,
-                    onAgreementChange = onRegistrationAgreementChange,
-                    onRequestCode = onRequestRegistrationCode,
-                    onRegister = onRegister,
-                    onShowAgreement = onShowAgreement,
-                    onShowSignIn = onShowSignIn,
-                )
+        AnimatedContent(
+            targetState = uiState.page,
+            transitionSpec = {
+                YuanyinMotion.hierarchyTransition(forward = targetState == AuthPage.Registration)
+            },
+            label = "auth-page",
+        ) { page ->
+            when (page) {
+                AuthPage.SignIn ->
+                    LoginForm(
+                        uiState = uiState,
+                        onPhoneNumberChange = onPhoneNumberChange,
+                        onPasswordChange = onPasswordChange,
+                        onRememberPasswordChange = onRememberPasswordChange,
+                        onTogglePasswordVisibility = onTogglePasswordVisibility,
+                        onSignIn = onSignIn,
+                        onShowRegistration = onShowRegistration,
+                    )
+                AuthPage.Registration ->
+                    RegistrationForm(
+                        state = uiState.registration,
+                        onPhoneNumberChange = onRegistrationPhoneChange,
+                        onVerificationCodeChange = onRegistrationCodeChange,
+                        onPasswordChange = onRegistrationPasswordChange,
+                        onConfirmationChange = onRegistrationConfirmationChange,
+                        onUserModeChange = onRegistrationUserModeChange,
+                        onAgreementChange = onRegistrationAgreementChange,
+                        onRequestCode = onRequestRegistrationCode,
+                        onRegister = onRegister,
+                        onShowAgreement = onShowAgreement,
+                        onShowSignIn = onShowSignIn,
+                    )
+            }
         }
     }
     if (uiState.isAgreementVisible) UserAgreementDialog(onDismiss = onHideAgreement)
 }
 
 @Composable
-private fun LegacyAuthScaffold(
+private fun AuthAmbientScaffold(
     title: String,
     showBack: Boolean,
     onBack: () -> Unit,
     content: @Composable () -> Unit,
 ) {
+    val isDark = isSystemInDarkTheme()
     Box(
         modifier =
             Modifier
                 .fillMaxSize()
-                .background(LegacyLoginBlue)
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .imePadding(),
+                .background(MaterialTheme.colorScheme.background),
     ) {
-        Column(
+        Image(
+            painter = painterResource(R.drawable.login_ambient_backdrop),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop,
+            alpha = if (isDark) 0.14f else 0.92f,
+        )
+        BoxWithConstraints(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp, vertical = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .imePadding(),
         ) {
-            Box(
-                modifier = Modifier.fillMaxWidth().height(48.dp),
+            val viewportHeight = maxHeight
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .heightIn(min = viewportHeight)
+                        .padding(horizontal = 24.dp, vertical = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                if (showBack) {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.align(Alignment.CenterStart),
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回登录", tint = Color.White)
+                Box(modifier = Modifier.fillMaxWidth().height(44.dp)) {
+                    if (showBack) {
+                        OutlinedButton(
+                            onClick = onBack,
+                            modifier =
+                                Modifier
+                                    .align(Alignment.CenterStart)
+                                    .height(42.dp)
+                                    .semantics(mergeDescendants = true) {
+                                        contentDescription = "返回登录"
+                                    },
+                            shape = CircleShape,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            colors =
+                                ButtonDefaults.outlinedButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                    contentColor = MaterialTheme.colorScheme.onSurface,
+                                ),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                "返回",
+                                modifier = Modifier.padding(start = 6.dp).clearAndSetSemantics {},
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        }
                     }
                 }
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(18.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Surface(
+                            modifier = Modifier.size(56.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            shadowElevation = 3.dp,
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.GraphicEq,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(30.dp),
+                                )
+                            }
+                        }
+                        if (!showBack) {
+                            Text(
+                                text = "缘音",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        }
+                        Text(
+                            text = title,
+                            modifier = Modifier.testTag("auth-page-title"),
+                            color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    content()
+                }
                 Text(
-                    text = title,
-                    modifier = Modifier.align(Alignment.Center).testTag("auth-page-title"),
-                    color = Color.White,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
+                    text = "Copyright © ${Year.now().value}",
+                    modifier = Modifier.padding(top = 12.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelMedium,
                 )
             }
-            Spacer(Modifier.height(12.dp))
-            content()
-            Spacer(Modifier.height(20.dp))
-            Text(
-                text = "Copyright © ${Year.now().value}",
-                color = Color.White,
-                style = MaterialTheme.typography.labelMedium,
-            )
         }
     }
 }
@@ -188,14 +278,15 @@ private fun LoginForm(
     onSignIn: () -> Unit,
     onShowRegistration: () -> Unit,
 ) {
-    LegacyAuthCard {
+    AuthFloatingCard(maxWidth = 468.dp) {
         Text(
             text = "账号密码登录",
             modifier = Modifier.align(Alignment.CenterHorizontally),
-            color = LegacyLoginBlue,
+            color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.SemiBold,
         )
-        HorizontalDivider(color = LegacyLoginBlue)
+        Spacer(Modifier.height(2.dp))
         AuthTextField(
             value = uiState.phoneNumber,
             onValueChange = onPhoneNumberChange,
@@ -237,7 +328,7 @@ private fun LoginForm(
                 modifier = Modifier.semantics { contentDescription = "记住密码选项" },
                 enabled = !uiState.isSubmitting,
             )
-            Text("记住密码")
+            Text("记住密码", style = MaterialTheme.typography.bodyMedium)
         }
         uiState.message?.let {
             AuthMessage(it.displayText(), isError = it != LoginMessage.RegistrationComplete)
@@ -248,7 +339,11 @@ private fun LoginForm(
             onClick = onSignIn,
         )
         TextButton(onClick = onShowRegistration, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-            Text("用户注册", color = LegacyFieldBlue)
+            Text(
+                "用户注册",
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.labelLarge,
+            )
         }
     }
 }
@@ -268,14 +363,7 @@ private fun RegistrationForm(
     onShowSignIn: () -> Unit,
 ) {
     val enabled = !state.isSubmitting && !state.isRequestingCode
-    LegacyAuthCard(maxWidth = 620.dp) {
-        Text(
-            text = "用户注册",
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-            color = LegacyLoginBlue,
-            style = MaterialTheme.typography.titleLarge,
-        )
-        HorizontalDivider(color = LegacyLoginBlue)
+    AuthFloatingCard(maxWidth = 560.dp) {
         AuthTextField(
             value = state.phoneNumber,
             onValueChange = onPhoneNumberChange,
@@ -302,13 +390,22 @@ private fun RegistrationForm(
                 onClick = onRequestCode,
                 enabled = enabled,
                 modifier = Modifier.width(132.dp).height(56.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = LegacyLoginBlue),
-                shape = RoundedCornerShape(4.dp),
+                colors =
+                    ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ),
+                shape = RoundedCornerShape(14.dp),
+                elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
             ) {
                 if (state.isRequestingCode) {
-                    CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+                    CircularProgressIndicator(
+                        Modifier.size(20.dp),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        strokeWidth = 2.dp,
+                    )
                 } else {
-                    Text("获取验证码")
+                    Text("获取验证码", style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -337,9 +434,9 @@ private fun RegistrationForm(
                 onCheckedChange = onAgreementChange,
                 enabled = enabled,
             )
-            Text("阅读并同意")
+            Text("阅读并同意", style = MaterialTheme.typography.bodyMedium)
             TextButton(onClick = onShowAgreement, enabled = enabled) {
-                Text("用户协议", color = LegacyFieldBlue)
+                Text("用户协议", color = MaterialTheme.colorScheme.primary)
             }
         }
         state.message?.let {
@@ -347,7 +444,7 @@ private fun RegistrationForm(
         }
         PrimaryAuthButton(text = "注册", isLoading = state.isSubmitting, onClick = onRegister, enabled = enabled)
         TextButton(onClick = onShowSignIn, enabled = enabled, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-            Text("直接登录", color = LegacyFieldBlue)
+            Text("直接登录", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
         }
     }
 }
@@ -359,6 +456,7 @@ private fun UserModeSelector(
     onSelected: (UserMode) -> Unit,
 ) {
     val options = listOf(UserMode.Child to "儿童", UserMode.Elder to "老人")
+    val colors = MaterialTheme.colorScheme
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
         options.forEachIndexed { index, (mode, label) ->
             SegmentedButton(
@@ -366,6 +464,15 @@ private fun UserModeSelector(
                 onClick = { onSelected(mode) },
                 enabled = enabled,
                 shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                colors =
+                    SegmentedButtonDefaults.colors(
+                        activeContainerColor = colors.primaryContainer,
+                        activeContentColor = colors.onPrimaryContainer,
+                        inactiveContainerColor = colors.surfaceContainerLow,
+                        inactiveContentColor = colors.onSurfaceVariant,
+                        activeBorderColor = colors.outlineVariant,
+                        inactiveBorderColor = colors.outlineVariant,
+                    ),
             ) {
                 Text(label)
             }
@@ -374,18 +481,20 @@ private fun UserModeSelector(
 }
 
 @Composable
-private fun LegacyAuthCard(
-    maxWidth: androidx.compose.ui.unit.Dp = 520.dp,
+private fun AuthFloatingCard(
+    maxWidth: Dp = 468.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(
         modifier = Modifier.widthIn(max = maxWidth).fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = Color.White,
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+        shadowElevation = 6.dp,
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(horizontal = 28.dp, vertical = 26.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
             content = content,
         )
     }
@@ -403,6 +512,7 @@ private fun AuthTextField(
     trailingIcon: @Composable (() -> Unit)? = null,
     visualTransformation: VisualTransformation = VisualTransformation.None,
 ) {
+    val colors = MaterialTheme.colorScheme
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
@@ -414,6 +524,15 @@ private fun AuthTextField(
         visualTransformation = visualTransformation,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         singleLine = true,
+        shape = RoundedCornerShape(14.dp),
+        colors =
+            OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = colors.surfaceContainerLowest,
+                unfocusedContainerColor = colors.surfaceContainerLow,
+                disabledContainerColor = colors.surfaceContainerLow,
+                focusedBorderColor = colors.primary,
+                unfocusedBorderColor = colors.outlineVariant,
+            ),
     )
 }
 
@@ -426,15 +545,20 @@ private fun PrimaryAuthButton(
 ) {
     Button(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().height(48.dp),
+        modifier = Modifier.fillMaxWidth().height(54.dp),
         enabled = enabled,
-        colors = ButtonDefaults.buttonColors(containerColor = LegacyLoginBlue),
-        shape = RoundedCornerShape(4.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+        shape = CircleShape,
+        elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 0.dp),
     ) {
         if (isLoading) {
-            CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+            CircularProgressIndicator(
+                Modifier.size(20.dp),
+                color = MaterialTheme.colorScheme.onPrimary,
+                strokeWidth = 2.dp,
+            )
         } else {
-            Text(text)
+            Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -444,11 +568,28 @@ private fun AuthMessage(
     text: String,
     isError: Boolean,
 ) {
-    Text(
-        text = text,
-        color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-        style = MaterialTheme.typography.bodyLarge,
-    )
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color =
+            if (isError) {
+                MaterialTheme.colorScheme.errorContainer
+            } else {
+                MaterialTheme.colorScheme.primaryContainer
+            },
+    ) {
+        Text(
+            text = text,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            color =
+                if (isError) {
+                    MaterialTheme.colorScheme.onErrorContainer
+                } else {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                },
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
 }
 
 @Composable
@@ -469,8 +610,8 @@ private fun UserAgreementDialog(onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             modifier = Modifier.fillMaxWidth().fillMaxHeight(0.86f),
-            shape = RoundedCornerShape(6.dp),
-            color = Color.White,
+            shape = MaterialTheme.shapes.extraLarge,
+            color = MaterialTheme.colorScheme.surfaceContainerLowest,
         ) {
             Column(Modifier.padding(20.dp)) {
                 Text("用户协议", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
@@ -478,14 +619,13 @@ private fun UserAgreementDialog(onDismiss: () -> Unit) {
                     text = agreementText,
                     modifier =
                         Modifier
-                            .weight(
-                                1f,
-                            ).fillMaxWidth()
+                            .weight(1f)
+                            .fillMaxWidth()
                             .verticalScroll(rememberScrollState())
                             .padding(vertical = 12.dp),
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                Button(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
+                Button(onClick = onDismiss, modifier = Modifier.align(Alignment.End), shape = CircleShape) {
                     Text("关闭")
                 }
             }

@@ -39,6 +39,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -72,9 +73,7 @@ import com.yuanyin.children.ui.InternalMediaImage
 import com.yuanyin.children.ui.YuanyinLayout
 import com.yuanyin.children.ui.YuanyinTopBar
 
-private val LegacyProfileBlue = Color(0xFF03A9F4)
-private val LegacyLogoutCoral = Color(0xFFF96D73)
-private val ProfileCardShape = RoundedCornerShape(6.dp)
+private val ProfileCardShape = RoundedCornerShape(20.dp)
 private const val PROFILE_SUMMARY_TAG = "profile-summary"
 private const val PROFILE_ACTIONS_TAG = "profile-actions"
 private const val PROFILE_LOGOUT_TAG = "profile-logout"
@@ -327,8 +326,9 @@ private fun ProfileSummaryCard(
         onClick = onClick,
         modifier = modifier.testTag(PROFILE_SUMMARY_TAG),
         shape = ProfileCardShape,
-        colors = CardDefaults.cardColors(containerColor = LegacyProfileBlue),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
         if (expanded) {
             Column(
@@ -341,12 +341,19 @@ private fun ProfileSummaryCard(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                ProfileAvatar(profile, Modifier.size(96.dp))
+                Surface(
+                    shape = CircleShape,
+                    border = BorderStroke(3.dp, MaterialTheme.colorScheme.primaryContainer),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                ) {
+                    ProfileAvatar(profile, Modifier.padding(4.dp).size(92.dp))
+                }
                 Text(
                     text = profile.name.ifBlank { "未设置" },
                     modifier = Modifier.padding(top = 16.dp),
-                    color = Color.White,
-                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
@@ -354,29 +361,39 @@ private fun ProfileSummaryCard(
                 ProfileModeLabel(
                     userMode = userMode,
                     onClick = onUserModeClick,
-                    modifier = Modifier.padding(top = 10.dp),
+                    modifier = Modifier.padding(top = 12.dp),
                 )
                 if (summary.isNotBlank()) {
                     Text(
                         text = summary,
-                        modifier = Modifier.padding(top = 8.dp),
-                        color = Color.White.copy(alpha = 0.9f),
+                        modifier = Modifier.padding(top = 10.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center,
                     )
                 }
-                Row(
-                    modifier = Modifier.padding(top = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                Surface(
+                    modifier = Modifier.padding(top = 18.dp),
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
                 ) {
-                    Text("查看资料", color = Color.White, style = MaterialTheme.typography.bodyLarge)
-                    Icon(
-                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = "查看个人资料",
-                        tint = Color.White,
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "查看资料",
+                            color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = "查看个人资料",
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                 }
             }
         } else {
@@ -384,12 +401,19 @@ private fun ProfileSummaryCard(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 112.dp).padding(horizontal = 20.dp, vertical = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ProfileAvatar(profile, Modifier.size(76.dp))
+                Surface(
+                    shape = CircleShape,
+                    border = BorderStroke(2.dp, MaterialTheme.colorScheme.primaryContainer),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                ) {
+                    ProfileAvatar(profile, Modifier.padding(3.dp).size(72.dp))
+                }
                 Column(Modifier.weight(1f).padding(horizontal = 18.dp)) {
                     Text(
                         text = profile.name.ifBlank { "未设置" },
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.onSurface,
                         style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -402,7 +426,7 @@ private fun ProfileSummaryCard(
                         Text(
                             text = summary,
                             modifier = Modifier.padding(top = 8.dp),
-                            color = Color.White.copy(alpha = 0.9f),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodyMedium,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
@@ -412,7 +436,7 @@ private fun ProfileSummaryCard(
                 Icon(
                     Icons.AutoMirrored.Filled.KeyboardArrowRight,
                     contentDescription = "查看个人资料",
-                    tint = Color.White,
+                    tint = MaterialTheme.colorScheme.outline,
                 )
             }
         }
@@ -428,12 +452,12 @@ private fun ProfileModeLabel(
     Surface(
         onClick = onClick,
         modifier = modifier,
-        shape = RoundedCornerShape(4.dp),
-        color = Color.White.copy(alpha = 0.18f),
-        contentColor = Color.White,
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(text = userMode.modeLabel, style = MaterialTheme.typography.labelLarge)
@@ -462,6 +486,7 @@ private fun UserModeSelectionDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text("切换后，课程和训练内容会按所选模式刷新。")
+                val colors = MaterialTheme.colorScheme
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     UserMode.entries.forEachIndexed { index, mode ->
                         SegmentedButton(
@@ -469,6 +494,15 @@ private fun UserModeSelectionDialog(
                             onClick = { onModeSelected(mode) },
                             enabled = !isSaving,
                             shape = SegmentedButtonDefaults.itemShape(index, UserMode.entries.size),
+                            colors =
+                                SegmentedButtonDefaults.colors(
+                                    activeContainerColor = colors.primaryContainer,
+                                    activeContentColor = colors.onPrimaryContainer,
+                                    inactiveContainerColor = colors.surfaceContainerLow,
+                                    inactiveContentColor = colors.onSurfaceVariant,
+                                    activeBorderColor = colors.outlineVariant,
+                                    inactiveBorderColor = colors.outlineVariant,
+                                ),
                             label = { Text(mode.modeLabel) },
                         )
                     }
@@ -531,6 +565,7 @@ private fun ProfileActionGrid(
             ProfileActionCard(
                 icon = Icons.Outlined.PersonOutline,
                 label = "个人资料",
+                subtitle = "头像与基础信息",
                 onClick = onProfileClick,
                 modifier = Modifier.weight(1f),
                 fillsHeight = fillsHeight,
@@ -539,6 +574,7 @@ private fun ProfileActionGrid(
             ProfileActionCard(
                 icon = Icons.Outlined.School,
                 label = "学习记录",
+                subtitle = "课程练习次数",
                 onClick = onLearningHistoryClick,
                 modifier = Modifier.weight(1f),
                 fillsHeight = fillsHeight,
@@ -557,6 +593,7 @@ private fun ProfileActionGrid(
             ProfileActionCard(
                 icon = Icons.AutoMirrored.Outlined.Article,
                 label = "评估记录",
+                subtitle = "历史发音得分",
                 onClick = onEvaluationHistoryClick,
                 modifier = Modifier.weight(1f),
                 fillsHeight = fillsHeight,
@@ -565,6 +602,7 @@ private fun ProfileActionGrid(
             ProfileActionCard(
                 icon = Icons.Outlined.Settings,
                 label = "设置",
+                subtitle = "网络、缓存与关于",
                 onClick = onSettingsClick,
                 modifier = Modifier.weight(1f),
                 fillsHeight = fillsHeight,
@@ -578,6 +616,7 @@ private fun ProfileActionGrid(
 private fun ProfileActionCard(
     icon: ImageVector,
     label: String,
+    subtitle: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     fillsHeight: Boolean = false,
@@ -592,26 +631,43 @@ private fun ProfileActionCard(
                 modifier.height(cardHeight).testTag("profile-action-$label")
             },
         shape = ProfileCardShape,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(16.dp),
+            modifier = Modifier.fillMaxSize().padding(18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(32.dp),
-                tint = LegacyProfileBlue,
-            )
+            Surface(
+                modifier = Modifier.size(52.dp),
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.primary,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
+            }
             Text(
                 text = label,
                 modifier = Modifier.padding(top = 12.dp),
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = subtitle,
+                modifier = Modifier.padding(top = 4.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
@@ -626,17 +682,26 @@ private fun ProfileLogoutButton(
     isSigningOut: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    Button(
+    OutlinedButton(
         onClick = onLogout,
         enabled = !isSigningOut,
-        modifier = modifier.heightIn(min = 48.dp).testTag(PROFILE_LOGOUT_TAG),
-        colors = ButtonDefaults.buttonColors(containerColor = LegacyLogoutCoral),
-        shape = RoundedCornerShape(4.dp),
+        modifier = modifier.heightIn(min = 50.dp).testTag(PROFILE_LOGOUT_TAG),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.55f)),
+        colors =
+            ButtonDefaults.outlinedButtonColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                contentColor = MaterialTheme.colorScheme.secondary,
+            ),
+        shape = CircleShape,
     ) {
         if (isSigningOut) {
-            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Color.White)
+            CircularProgressIndicator(
+                Modifier.size(20.dp),
+                strokeWidth = 2.dp,
+                color = MaterialTheme.colorScheme.secondary,
+            )
         } else {
-            Text("退出登录")
+            Text("退出登录", style = MaterialTheme.typography.labelLarge)
         }
     }
 }

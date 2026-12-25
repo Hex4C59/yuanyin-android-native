@@ -4,4 +4,5 @@
     android:id="@+id/internal_media_player_view"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    app:controller_layout_id="@layout/internal_media_player_controls" />
+    app:controller_layout_id="@layout/internal_media_player_controls"
+    app:surface_type="texture_view" />

@@ -19,7 +19,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.yuanyin.children.history.model.EvaluationHistoryItem
@@ -27,8 +26,6 @@ import com.yuanyin.children.history.model.LearningHistoryItem
 import com.yuanyin.children.ui.YuanyinLayout
 import com.yuanyin.children.ui.YuanyinTopBar
 import java.math.BigDecimal
-
-private val LegacyHistoryBlue = Color(0xFF03A9F4)
 
 @Composable
 fun LearningHistoryScreen(
@@ -101,7 +98,7 @@ private fun LearningHistoryRow(item: LearningHistoryItem) {
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(item.dateTime, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("已学习${item.learnedTimes}次", color = LegacyHistoryBlue)
+            Text("已学习${item.learnedTimes}次", color = MaterialTheme.colorScheme.primary)
         }
     }
     HorizontalDivider()
@@ -112,7 +109,11 @@ private fun EvaluationHistoryRow(item: EvaluationHistoryItem) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(item.templateName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
-            Text("${item.score.displayScore()}分", color = LegacyHistoryBlue, fontWeight = FontWeight.Bold)
+            Text(
+                "${item.score.displayScore()}分",
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold,
+            )
         }
         Text(
             item.dateTime,

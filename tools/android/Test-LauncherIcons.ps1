@@ -18,38 +18,44 @@ if (-not (Test-Path -LiteralPath $aapt)) {
     throw "Required Android tool is missing: $aapt"
 }
 
-$expected = @(
+$expectedSources = @(
     [pscustomobject]@{
-        SourcePath = 'drawable-mdpi\ic_launcher.png'
-        BadgingDensity = 160
-        Width = 72
-        Height = 72
-        Sha256 = '327A38111CC691A15F6191390A95F31B90F98C005DA999AD1B79C019377C2069'
+        ResourcePath = 'drawable\ic_launcher_background.xml'
+        Sha256 = '9268600F8580FC0409490DC406BC229D54B42B853978CCB36DF797C50A9F1037'
     },
     [pscustomobject]@{
-        SourcePath = 'drawable-hdpi\ic_launcher.png'
-        BadgingDensity = 240
-        Width = 96
-        Height = 96
-        Sha256 = '8AD005BC90A95CE3A01CE02DB424108A5C169CF8504398F4415D4ABE5E4B4C55'
+        ResourcePath = 'drawable\ic_launcher_foreground.xml'
+        Sha256 = '38A1183FF30799820B1A700A7C389B14F2979AA03FCC6FBC7413ACBC9C24FA1E'
     },
     [pscustomobject]@{
-        SourcePath = 'drawable-xhdpi\ic_launcher.png'
-        BadgingDensity = 320
-        Width = 114
-        Height = 114
-        Sha256 = '86DEA8276CFB3667DAB71E7B16587FAD3CC4EE63C89E123F6B393E6D4FD04D96'
+        ResourcePath = 'mipmap-anydpi\ic_launcher.xml'
+        Sha256 = '6D0988175971F41BDC83EADB144AF3D84C40052FA125E90EDBE7D89227BE4B25'
     },
     [pscustomobject]@{
-        SourcePath = 'drawable-xxhdpi\ic_launcher.png'
-        BadgingDensity = 480
-        Width = 144
-        Height = 144
-        Sha256 = 'F09ACE69DC269F786D32BE0A63DC59D7D985F247A9C49D277425323AACC5FA50'
+        ResourcePath = 'mipmap-anydpi\ic_launcher_round.xml'
+        Sha256 = '6D0988175971F41BDC83EADB144AF3D84C40052FA125E90EDBE7D89227BE4B25'
     }
 )
 
-Add-Type -AssemblyName System.Drawing
+$expectedApkResources = @(
+    [pscustomobject]@{
+        Name = 'drawable/ic_launcher_background'
+        PackagedSha256 = '8BD504026F4884763BE1F4ECCF571D539172003D07D644C5256E846DF268DAA4'
+    },
+    [pscustomobject]@{
+        Name = 'drawable/ic_launcher_foreground'
+        PackagedSha256 = '01532C543204389E8733FE06912AF0074FA355B8E754DC4B7CF59340F026FB83'
+    },
+    [pscustomobject]@{
+        Name = 'mipmap/ic_launcher'
+        PackagedSha256 = '2FEA1DA6FE8CD33D67BAE5C0B6003BF368DE2132A966599E03BD53BA44BF2538'
+    },
+    [pscustomobject]@{
+        Name = 'mipmap/ic_launcher_round'
+        PackagedSha256 = '2FEA1DA6FE8CD33D67BAE5C0B6003BF368DE2132A966599E03BD53BA44BF2538'
+    }
+)
+
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 function Get-Sha256Hex {
@@ -66,146 +72,221 @@ function Get-Sha256Hex {
     }
 }
 
-function Get-PixelSha256Hex {
+function Get-FileSha256Hex {
     param(
         [Parameter(Mandatory = $true)]
-        [System.IO.Stream]$Stream,
-        [Parameter(Mandatory = $true)]
-        [int]$ExpectedWidth,
-        [Parameter(Mandatory = $true)]
-        [int]$ExpectedHeight
+        [string]$LiteralPath
     )
 
-    if ($Stream.CanSeek) {
-        $Stream.Position = 0
-    }
-    $bitmap = [System.Drawing.Bitmap]::FromStream($Stream)
+    $stream = [System.IO.File]::OpenRead($LiteralPath)
     try {
-        if ($bitmap.Width -ne $ExpectedWidth -or $bitmap.Height -ne $ExpectedHeight) {
-            throw "Decoded launcher dimensions are $($bitmap.Width)x$($bitmap.Height); expected ${ExpectedWidth}x${ExpectedHeight}"
-        }
-        $pixelStream = New-Object System.IO.MemoryStream
-        $writer = New-Object System.IO.BinaryWriter($pixelStream)
-        try {
-            for ($y = 0; $y -lt $bitmap.Height; $y++) {
-                for ($x = 0; $x -lt $bitmap.Width; $x++) {
-                    $writer.Write([int]$bitmap.GetPixel($x, $y).ToArgb())
-                }
-            }
-            $writer.Flush()
-            $pixelStream.Position = 0
-            return Get-Sha256Hex -Stream $pixelStream
-        } finally {
-            $writer.Dispose()
-            $pixelStream.Dispose()
-        }
+        return Get-Sha256Hex -Stream $stream
     } finally {
-        $bitmap.Dispose()
+        $stream.Dispose()
+    }
+}
+
+function Assert-AdaptiveIconXml {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$LiteralPath
+    )
+
+    [xml]$xml = Get-Content -LiteralPath $LiteralPath -Raw -Encoding UTF8
+    $root = $xml.DocumentElement
+    if ($root.LocalName -ne 'adaptive-icon') {
+        throw "Launcher icon XML must use adaptive-icon root: $LiteralPath"
+    }
+    $expectedChildren = @{
+        background = '@drawable/ic_launcher_background'
+        foreground = '@drawable/ic_launcher_foreground'
+        monochrome = '@drawable/ic_launcher_foreground'
+    }
+    foreach ($childName in $expectedChildren.Keys) {
+        $children = @($root.ChildNodes | Where-Object { $_.NodeType -eq [System.Xml.XmlNodeType]::Element -and $_.LocalName -eq $childName })
+        if ($children.Count -ne 1) {
+            throw "Adaptive launcher must contain exactly one $childName element: $LiteralPath"
+        }
+        if ($children[0].GetAttribute('drawable', $androidNamespace) -ne $expectedChildren[$childName]) {
+            throw "Adaptive launcher $childName drawable reference is invalid: $LiteralPath"
+        }
+    }
+    $elementChildren = @($root.ChildNodes | Where-Object { $_.NodeType -eq [System.Xml.XmlNodeType]::Element })
+    if ($elementChildren.Count -ne $expectedChildren.Count) {
+        throw "Adaptive launcher contains unexpected elements: $LiteralPath"
+    }
+}
+
+function Assert-VectorXml {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$LiteralPath
+    )
+
+    [xml]$xml = Get-Content -LiteralPath $LiteralPath -Raw -Encoding UTF8
+    $root = $xml.DocumentElement
+    if ($root.LocalName -ne 'vector') {
+        throw "Launcher drawable XML must use vector root: $LiteralPath"
+    }
+    foreach ($dimension in @('width', 'height')) {
+        if ($root.GetAttribute($dimension, $androidNamespace) -ne '108dp') {
+            throw "Launcher vector $dimension must be 108dp: $LiteralPath"
+        }
+    }
+    foreach ($viewport in @('viewportWidth', 'viewportHeight')) {
+        if ($root.GetAttribute($viewport, $androidNamespace) -ne '108') {
+            throw "Launcher vector $viewport must be 108: $LiteralPath"
+        }
     }
 }
 
 $actualResources =
-    Get-ChildItem -LiteralPath $resourceRoot -Recurse -File |
-        Where-Object { $_.Name -like 'ic_launcher*' }
-$expectedSourcePaths = $expected.SourcePath | Sort-Object
+    @(Get-ChildItem -LiteralPath $resourceRoot -Recurse -File |
+        Where-Object { $_.Name -like 'ic_launcher*' })
+$expectedSourcePaths = @($expectedSources | ForEach-Object { $_.ResourcePath } | Sort-Object)
 $resourcePrefix = $resourceRoot.TrimEnd([System.IO.Path]::DirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar
 $actualSourcePaths =
-    $actualResources |
+    @($actualResources |
         ForEach-Object { $_.FullName.Substring($resourcePrefix.Length) } |
-        Sort-Object
-if (Compare-Object $expectedSourcePaths $actualSourcePaths) {
-    throw "Launcher resource set differs from the four approved legacy PNG files: $($actualSourcePaths -join ', ')"
+        Sort-Object)
+if (@(Compare-Object $expectedSourcePaths $actualSourcePaths).Count -ne 0) {
+    throw "Launcher resource set differs from the approved adaptive vector assets: $($actualSourcePaths -join ', ')"
 }
 
-foreach ($icon in $expected) {
-    $path = Join-Path $resourceRoot $icon.SourcePath
-    $fileStream = [System.IO.File]::OpenRead($path)
-    try {
-        $hash = Get-Sha256Hex -Stream $fileStream
-    } finally {
-        $fileStream.Dispose()
+foreach ($source in $expectedSources) {
+    $path = Join-Path $resourceRoot $source.ResourcePath
+    $hash = Get-FileSha256Hex -LiteralPath $path
+    if ($hash -ne $source.Sha256) {
+        throw "Launcher hash mismatch for $($source.ResourcePath): $hash"
     }
-    if ($hash -ne $icon.Sha256) {
-        throw "Launcher hash mismatch for $($icon.SourcePath): $hash"
-    }
-    $fileStream = [System.IO.File]::OpenRead($path)
-    try {
-        $pixelHash = Get-PixelSha256Hex -Stream $fileStream -ExpectedWidth $icon.Width -ExpectedHeight $icon.Height
-    } finally {
-        $fileStream.Dispose()
-    }
-    $icon | Add-Member -NotePropertyName PixelSha256 -NotePropertyValue $pixelHash
 }
 
-[xml]$manifest = Get-Content -LiteralPath (Join-Path $projectRoot 'app\src\main\AndroidManifest.xml') -Raw
+Assert-AdaptiveIconXml -LiteralPath (Join-Path $resourceRoot 'mipmap-anydpi\ic_launcher.xml')
+Assert-AdaptiveIconXml -LiteralPath (Join-Path $resourceRoot 'mipmap-anydpi\ic_launcher_round.xml')
+Assert-VectorXml -LiteralPath (Join-Path $resourceRoot 'drawable\ic_launcher_background.xml')
+Assert-VectorXml -LiteralPath (Join-Path $resourceRoot 'drawable\ic_launcher_foreground.xml')
+
+[xml]$manifest = Get-Content -LiteralPath (Join-Path $projectRoot 'app\src\main\AndroidManifest.xml') -Raw -Encoding UTF8
 $application = $manifest.manifest.application
-if ($application.GetAttribute('icon', $androidNamespace) -ne '@drawable/ic_launcher') {
-    throw 'AndroidManifest.xml must use the approved traditional @drawable/ic_launcher resource.'
+if ($application.GetAttribute('icon', $androidNamespace) -ne '@mipmap/ic_launcher') {
+    throw 'AndroidManifest.xml must use the approved @mipmap/ic_launcher adaptive icon.'
 }
-if ($application.GetAttribute('roundIcon', $androidNamespace)) {
-    throw 'The source APK has no separate roundIcon; do not invent one for the migration.'
+if ($application.GetAttribute('roundIcon', $androidNamespace) -ne '@mipmap/ic_launcher_round') {
+    throw 'AndroidManifest.xml must use the approved @mipmap/ic_launcher_round adaptive icon.'
 }
 
 $apkPaths = [System.Collections.Generic.List[string]]@(
     'app\build\outputs\apk\debug\app-debug.apk',
     'app\build\outputs\apk\staging\app-staging.apk'
 )
-$releaseApks = Get-ChildItem -LiteralPath (Join-Path $projectRoot 'app\build\outputs\apk\release') -Filter 'app-release*.apk'
+$releaseApks = @(Get-ChildItem -LiteralPath (Join-Path $projectRoot 'app\build\outputs\apk\release') -Filter 'app-release*.apk')
 if ($releaseApks.Count -ne 1) {
     throw "Expected exactly one Release APK, found $($releaseApks.Count)."
 }
 $apkPaths.Add("app\build\outputs\apk\release\$($releaseApks[0].Name)")
+
 foreach ($relativeApkPath in $apkPaths) {
     $apkPath = Join-Path $projectRoot $relativeApkPath
     if (-not (Test-Path -LiteralPath $apkPath)) {
         throw "Expected APK is missing: $relativeApkPath"
     }
+
     $badging = (& $aapt dump badging $apkPath) -join "`n"
     if ($LASTEXITCODE -ne 0) {
-        throw "aapt failed for $relativeApkPath"
+        throw "aapt badging failed for $relativeApkPath"
     }
+
+    $resourceDumpLines = @(& $aapt dump --values resources $apkPath)
+    if ($LASTEXITCODE -ne 0) {
+        throw "aapt resource dump failed for $relativeApkPath"
+    }
+    $resources = @()
+    for ($i = 0; $i -lt $resourceDumpLines.Count; $i++) {
+        if ($resourceDumpLines[$i] -match '^\s+resource (0x[0-9a-fA-F]+) [^:]+:([^:\s]+):\s+t=0x03') {
+            $resourceId = $Matches[1]
+            $resourceName = $Matches[2]
+            if ($resourceName -match 'ic_launcher') {
+                $entryPath = $null
+                if ($i + 1 -lt $resourceDumpLines.Count -and $resourceDumpLines[$i + 1] -match '"([^"]+)"') {
+                    $entryPath = $Matches[1]
+                }
+                $resources += [pscustomobject]@{
+                    Id = $resourceId
+                    Name = $resourceName
+                    EntryPath = $entryPath
+                }
+            }
+        }
+    }
+
+    if ($resources.Count -ne $expectedApkResources.Count) {
+        throw "Packaged launcher resource count mismatch in ${relativeApkPath}: expected $($expectedApkResources.Count), found $($resources.Count)"
+    }
+    foreach ($expected in $expectedApkResources) {
+        $matching = @($resources | Where-Object { $_.Name -eq $expected.Name })
+        if ($matching.Count -ne 1) {
+            throw "Expected exactly one packaged launcher resource $($expected.Name) in ${relativeApkPath}, found $($matching.Count)"
+        }
+        if (-not $matching[0].EntryPath) {
+            throw "Packaged launcher resource has no file entry in ${relativeApkPath}: $($expected.Name)"
+        }
+    }
+
     $archive = [System.IO.Compression.ZipFile]::OpenRead($apkPath)
     try {
-        foreach ($icon in $expected) {
-            $iconMatch =
-                [regex]::Match(
-                    $badging,
-                    "application-icon-$($icon.BadgingDensity):'([^']+)'"
-                )
-            if (-not $iconMatch.Success) {
-                throw "aapt did not report density $($icon.BadgingDensity) for $relativeApkPath"
-            }
-            $archivePath = $iconMatch.Groups[1].Value
-            $entry = $archive.GetEntry($archivePath)
+        foreach ($expected in $expectedApkResources) {
+            $resource = @($resources | Where-Object { $_.Name -eq $expected.Name })[0]
+            $entry = $archive.GetEntry($resource.EntryPath)
             if ($null -eq $entry) {
-                throw "Packaged launcher is missing from ${relativeApkPath}: $archivePath"
+                throw "Packaged launcher is missing from ${relativeApkPath}: $($resource.EntryPath)"
             }
             $entryStream = $entry.Open()
-            $content = New-Object System.IO.MemoryStream
             try {
-                $entryStream.CopyTo($content)
+                $hash = Get-Sha256Hex -Stream $entryStream
             } finally {
                 $entryStream.Dispose()
             }
-            try {
-                $content.Position = 0
-                $hash = Get-Sha256Hex -Stream $content
-                if ($relativeApkPath -notlike '*\release\*' -and $hash -ne $icon.Sha256) {
-                    throw "Packaged launcher byte hash mismatch in ${relativeApkPath}: $archivePath"
-                }
-                $content.Position = 0
-                $pixelHash = Get-PixelSha256Hex -Stream $content -ExpectedWidth $icon.Width -ExpectedHeight $icon.Height
-                if ($pixelHash -ne $icon.PixelSha256) {
-                    throw "Packaged launcher pixel hash mismatch in ${relativeApkPath}: $archivePath"
-                }
-            } finally {
-                $content.Dispose()
+            if ($hash -ne $expected.PackagedSha256) {
+                throw "Packaged launcher hash mismatch in ${relativeApkPath}: $($resource.EntryPath)"
             }
         }
     } finally {
         $archive.Dispose()
     }
+
+    $launcherResource = @($resources | Where-Object { $_.Name -eq 'mipmap/ic_launcher' })[0]
+    $roundResource = @($resources | Where-Object { $_.Name -eq 'mipmap/ic_launcher_round' })[0]
+    $applicationMatch = [regex]::Match($badging, "(?m)^application:.* icon='([^']+)'")
+    if (-not $applicationMatch.Success) {
+        throw "aapt badging did not report the application icon for $relativeApkPath"
+    }
+    if ($applicationMatch.Groups[1].Value -ne $launcherResource.EntryPath) {
+        throw "Packaged application icon mismatch in ${relativeApkPath}: $($applicationMatch.Groups[1].Value)"
+    }
+    $densityMatches = [regex]::Matches($badging, "application-icon-\d+:'([^']+)'")
+    if ($densityMatches.Count -eq 0) {
+        throw "aapt badging did not report launcher icon densities for $relativeApkPath"
+    }
+    foreach ($densityMatch in $densityMatches) {
+        if ($densityMatch.Groups[1].Value -ne $launcherResource.EntryPath) {
+            throw "Packaged launcher density mismatch in ${relativeApkPath}: $($densityMatch.Groups[1].Value)"
+        }
+    }
+
+    $manifestTree = (& $aapt dump xmltree $apkPath AndroidManifest.xml) -join "`n"
+    if ($LASTEXITCODE -ne 0) {
+        throw "aapt manifest dump failed for $relativeApkPath"
+    }
+    $launcherId = $launcherResource.Id.ToLowerInvariant()
+    $roundId = $roundResource.Id.ToLowerInvariant()
+    if ($manifestTree -notmatch ('android:icon\(0x01010002\)=@' + [regex]::Escape($launcherId))) {
+        throw "Packaged manifest icon reference mismatch in $relativeApkPath"
+    }
+    if ($manifestTree -notmatch ('android:roundIcon\(0x0101052c\)=@' + [regex]::Escape($roundId))) {
+        throw "Packaged manifest roundIcon reference mismatch in $relativeApkPath"
+    }
+
     Write-Host "VERIFIED launcher APK $relativeApkPath"
 }
 
-Write-Host 'VERIFIED launcher source: legacy drawable PNGs, four densities, no adaptive or round icon'
+Write-Host 'VERIFIED launcher source: approved Theme 1 adaptive vector assets, four XML files, icon and roundIcon'

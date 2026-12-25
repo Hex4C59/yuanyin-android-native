@@ -137,10 +137,10 @@ tasks.register<Exec>("verifyClientSecrets") {
 }
 
 // 注册启动图标检查任务。
-// 它验证历史图标资源、Manifest 契约以及最终 APK 中的图标内容是否符合要求。
+// 它验证已批准的自适应启动图标资源、Manifest 契约以及最终 APK 中的图标内容是否符合要求。
 tasks.register<Exec>("verifyLauncherIcons") {
     group = "verification"
-    description = "Verifies the historical launcher icon source files, manifest contract, and packaged bytes."
+    description = "Verifies the approved adaptive launcher icon sources, manifest contract, and packaged APK resources."
     dependsOn("verifyLocal")
     commandLine(
         "powershell",

@@ -51,7 +51,7 @@ L1单项视觉反馈以Codex实际墙钟3-8分钟为操作目标，超过10分�
 
 `qualityGate`包含`verifyClientSecrets`：扫描可交付源码、构建配置和Debug/Staging/Release APK，拒绝旧七牛、短信、微信、支付、推送供应商SDK/插件标识以及客户端长期凭据赋值。扫描不读取Git忽略的私有证据，失败输出不得包含疑似凭据值。
 
-`qualityGate`包含`verifyLauncherIcons`：历史启动图标只允许四个已批准密度PNG，校验源字节哈希、像素尺寸、传统Manifest契约及Debug/Staging/Release APK内解码像素。仅这四个哈希锁定资源允许对`IconLauncherShape`和`IconDipSize`作路径级Lint豁免。
+`qualityGate`包含`verifyLauncherIcons`：启动图标只允许已批准的四份 Theme 1 自适应矢量 XML（`drawable/ic_launcher_background.xml`、`drawable/ic_launcher_foreground.xml`、`mipmap-anydpi/ic_launcher.xml`、`mipmap-anydpi/ic_launcher_round.xml`），校验源文件集合与 SHA-256、`adaptive-icon` 与 Manifest `icon`/`roundIcon` 契约，以及 Debug/Staging/Release APK 的资源表映射和编译 XML 哈希；不保留历史 PNG 资源或相关 Lint 豁免。
 
 `qualityGate`包含`verifyDistributionLicenses`和Release运行时清单校验：三变体APK必须内置GPLv3、NOTICE、Praat/LIBSVM/Apache许可及精确来源清单；Gradle解析出的每个运行时组件和CMake编译的每个Native源文件必须已审查，任何漂移都失败。批准的本地APK交付只能运行`packageLocalDelivery`，且工作树必须干净；交付ZIP必须同时包含APK、同一提交的完整对应源码、许可材料和SHA-256清单，禁止单独交付`app/build/outputs`中的开发产物。
 

@@ -404,12 +404,12 @@ private class RecordingValidationEvaluationRepository : EvaluationRepository {
 
     private val templates =
         listOf(
-            EvaluationTemplate(9501, "声强评估", TEST_MEDIA_BASE + "sound.png", false),
-            EvaluationTemplate(9502, "持续音长评估", TEST_MEDIA_BASE + "tree.png", false),
-            EvaluationTemplate(9503, "音高控制评估", TEST_MEDIA_BASE + "pitch.png", false),
-            EvaluationTemplate(9504, "嗓音质量评估", TEST_MEDIA_BASE + "quality.png", false),
-            EvaluationTemplate(9505, "发音清晰度评估", TEST_MEDIA_BASE + "clear.png", false),
-            EvaluationTemplate(9506, "流利度评估", TEST_MEDIA_BASE + "fluency.png", false),
+            EvaluationTemplate(9501, "声强评估", TEST_ASSET_IMAGE_BASE + "sound.png", false),
+            EvaluationTemplate(9502, "持续音长评估", TEST_ASSET_IMAGE_BASE + "tree.png", false),
+            EvaluationTemplate(9503, "音高控制评估", TEST_ASSET_IMAGE_BASE + "pitch.png", false),
+            EvaluationTemplate(9504, "嗓音质量评估", TEST_EVAL_MEDIA_BASE + "yuanyin_a.png", false),
+            EvaluationTemplate(9505, "发音清晰度评估", TEST_ASSET_IMAGE_BASE + "evaluation_word_qian_bi.png", false),
+            EvaluationTemplate(9506, "流利度评估", TEST_EVAL_MEDIA_BASE + "sentences_2.png", false),
         )
 
     private val exercises =
@@ -420,8 +420,8 @@ private class RecordingValidationEvaluationRepository : EvaluationRepository {
                     name = "声强评估",
                     template = StageTemplate.SoundEvaluation,
                     instruction = "点击录音并持续发音bā",
-                    posterUrl = TEST_MEDIA_BASE + "sound.png",
-                    animationUrl = TEST_MEDIA_BASE + "sound.webm",
+                    posterUrl = TEST_ASSET_IMAGE_BASE + "sound.png",
+                    animationUrl = TEST_ASSET_VIDEO_BASE + "sound.webm",
                 ),
             9502 to
                 exercise(
@@ -429,8 +429,8 @@ private class RecordingValidationEvaluationRepository : EvaluationRepository {
                     name = "持续音长评估",
                     template = StageTemplate.DurationEvaluation,
                     instruction = "点击录音并持续发音/a:/",
-                    posterUrl = TEST_MEDIA_BASE + "tree.png",
-                    animationUrl = TEST_MEDIA_BASE + "apptree.webm",
+                    posterUrl = TEST_ASSET_IMAGE_BASE + "tree.png",
+                    animationUrl = TEST_ASSET_VIDEO_BASE + "apptree.webm",
                 ),
             9503 to
                 exercise(
@@ -438,8 +438,8 @@ private class RecordingValidationEvaluationRepository : EvaluationRepository {
                     name = "音高控制评估",
                     template = StageTemplate.PitchEvaluation,
                     instruction = "点击录音并发音bā",
-                    posterUrl = TEST_MEDIA_BASE + "pitch.png",
-                    animationUrl = TEST_MEDIA_BASE + "pitch.webm",
+                    posterUrl = TEST_ASSET_IMAGE_BASE + "pitch.png",
+                    animationUrl = TEST_ASSET_VIDEO_BASE + "pitch.webm",
                 ),
             9504 to
                 exercise(
@@ -447,7 +447,7 @@ private class RecordingValidationEvaluationRepository : EvaluationRepository {
                     name = "嗓音质量评估",
                     template = StageTemplate.QualityEvaluationUp,
                     instruction = "分别点击图片并发音",
-                    options = listOf(EvaluationPromptOption("a", TEST_MEDIA_BASE + "a.png")),
+                    options = listOf(EvaluationPromptOption("a", TEST_EVAL_MEDIA_BASE + "yuanyin_a.png")),
                 ),
             9505 to
                 exercise(
@@ -456,7 +456,7 @@ private class RecordingValidationEvaluationRepository : EvaluationRepository {
                     template = StageTemplate.ClearEvaluation,
                     instruction = "点击录音开始朗读",
                     promptText = "qiān bǐ\n铅 笔",
-                    posterUrl = TEST_MEDIA_BASE + "qianbi.png",
+                    posterUrl = TEST_ASSET_IMAGE_BASE + "evaluation_word_qian_bi.png",
                 ),
             9506 to
                 exercise(
@@ -465,7 +465,7 @@ private class RecordingValidationEvaluationRepository : EvaluationRepository {
                     template = StageTemplate.FluencyEvaluation,
                     instruction = "点击录音开始朗读",
                     promptText = "jiǔ sì èr qī\n九 四 二 七",
-                    posterUrl = TEST_MEDIA_BASE + "sentences_2.png",
+                    posterUrl = TEST_EVAL_MEDIA_BASE + "sentences_2.png",
                 ),
         )
 
@@ -519,7 +519,7 @@ private class RecordingValidationEvaluationRepository : EvaluationRepository {
                 EvaluationStage(
                     id = id,
                     name = name,
-                    imageUrl = TEST_MEDIA_BASE + "stage.png",
+                    imageUrl = TEST_ASSET_IMAGE_BASE + "sound.png",
                     totalParts = 1,
                     template = template,
                     evaluationCount = 0,
@@ -591,3 +591,6 @@ private fun defaultReturnValue(type: Class<*>): Any? =
 
 private const val TEST_USER_ID = "wav-replay-user"
 private const val TEST_MEDIA_BASE = "https://emotionannotation.siat.ac.cn/lansys/local-media/"
+private const val TEST_ASSET_IMAGE_BASE = TEST_MEDIA_BASE + "assets/common/image/"
+private const val TEST_ASSET_VIDEO_BASE = TEST_MEDIA_BASE + "assets/common/video/"
+private const val TEST_EVAL_MEDIA_BASE = TEST_MEDIA_BASE + "evaluation/"

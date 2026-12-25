@@ -15,6 +15,7 @@ import com.yuanyin.children.core.audio.AndroidAudioRecordDriverFactory
 import com.yuanyin.children.core.audio.AudioFileStore
 import com.yuanyin.children.core.audio.AudioOperationResult
 import com.yuanyin.children.core.audio.AudioPlayback
+import com.yuanyin.children.core.audio.AudioRecordDriverFactory
 import com.yuanyin.children.core.audio.DefaultAudioCapture
 import com.yuanyin.children.core.audio.DefaultAudioPlayback
 import com.yuanyin.children.core.audio.DefaultAudioSourceResolver
@@ -88,11 +89,25 @@ class AppContainer(
             if (::playbackCacheCleaner.isInitialized) playbackCacheCleaner() else true
         }
     val audioFileStore: AudioFileStore = AndroidAudioFileStore(context)
+    private val defaultAudioRecordDriverFactory: AudioRecordDriverFactory =
+        AndroidAudioRecordDriverFactory(context, audioCallbackExecutor)
+
+    @Volatile
+    internal var debugAudioRecordDriverFactoryOverride: AudioRecordDriverFactory? = null
+
     val audioCapture: LeveledAudioCapture =
         DefaultAudioCapture(
             fileStore = audioFileStore,
             permissionChecker = AndroidAudioPermissionChecker(context),
-            driverFactory = AndroidAudioRecordDriverFactory(context, audioCallbackExecutor),
+            driverFactory = { configuration, onInterrupted ->
+                val factory =
+                    if (BuildConfig.DEBUG) {
+                        debugAudioRecordDriverFactoryOverride ?: defaultAudioRecordDriverFactory
+                    } else {
+                        defaultAudioRecordDriverFactory
+                    }
+                factory.create(configuration, onInterrupted)
+            },
             scope = applicationScope,
         )
     val wavUploadPreparer: WavUploadPreparer = PcmWavUploadPreparer(audioFileStore)

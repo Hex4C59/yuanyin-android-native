@@ -215,12 +215,12 @@ class EvaluationViewModelTest {
         }
 
     @Test
-    fun `quiet sound feedback lasts at least half a second and restarts only for a new recording`() =
+    fun `quiet sound feedback meets minimum visible duration and restarts only for a new recording`() =
         runTest(dispatcher) {
             analyzer.strengthDb = 41.0
             repository.submissionResult = EvaluationSubmissionResult.InvalidResponse
             completeGuidedRecording(StageTemplate.SoundEvaluation)
-            assertEquals(500L, viewModel.stageState.value.feedbackAnimationDurationMillis)
+            assertEquals(1_500L, viewModel.stageState.value.feedbackAnimationDurationMillis)
 
             viewModel.retryEvaluationSubmission("2002")
             advanceUntilIdle()
@@ -235,19 +235,19 @@ class EvaluationViewModelTest {
 
             capture.completeRecording()
             advanceUntilIdle()
-            assertEquals(500L, viewModel.stageState.value.feedbackAnimationDurationMillis)
+            assertEquals(1_500L, viewModel.stageState.value.feedbackAnimationDurationMillis)
             assertEquals(2, viewModel.stageState.value.feedbackAnimationSequence)
         }
 
     @Test
     fun `duration feedback rounds measured seconds to milliseconds at normal speed`() =
         runTest(dispatcher) {
-            analyzer.durationSeconds = 1.2346
+            analyzer.durationSeconds = 2.2346
             completeGuidedRecording(StageTemplate.DurationEvaluation)
 
             val state = viewModel.stageState.value
-            assertEquals(1.2346f, state.score)
-            assertEquals(1_235L, state.feedbackAnimationDurationMillis)
+            assertEquals(2.2346f, state.score)
+            assertEquals(2_235L, state.feedbackAnimationDurationMillis)
             assertEquals(1f, state.feedbackAnimationSpeed)
         }
 
@@ -258,28 +258,29 @@ class EvaluationViewModelTest {
             completeGuidedRecording(StageTemplate.DurationEvaluation)
 
             assertEquals(0.25f, viewModel.stageState.value.score)
-            assertEquals(500L, viewModel.stageState.value.feedbackAnimationDurationMillis)
+            assertEquals(1_500L, viewModel.stageState.value.feedbackAnimationDurationMillis)
         }
 
     @Test
     fun `pitch feedback uses unrounded hertz at normal speed`() =
         runTest(dispatcher) {
-            analyzer.pitchHz = 226.6
+            analyzer.pitchHz = 246.6
             completeGuidedRecording(StageTemplate.PitchEvaluation)
 
             val state = viewModel.stageState.value
-            assertEquals(8f, state.score)
-            assertEquals(1_463L, state.feedbackAnimationDurationMillis)
+            assertEquals(9f, state.score)
+            assertEquals(2_563L, state.feedbackAnimationDurationMillis)
             assertEquals(1f, state.feedbackAnimationSpeed)
         }
 
     @Test
-    fun `low pitch feedback lasts at least half a second`() =
+    fun `low pitch feedback meets minimum visible duration without changing the measured score`() =
         runTest(dispatcher) {
-            analyzer.pitchHz = 204.0
+            analyzer.pitchHz = 140.0
             completeGuidedRecording(StageTemplate.PitchEvaluation)
 
-            assertEquals(500L, viewModel.stageState.value.feedbackAnimationDurationMillis)
+            assertEquals(1f, viewModel.stageState.value.score)
+            assertEquals(1_500L, viewModel.stageState.value.feedbackAnimationDurationMillis)
         }
 
     private suspend fun TestScope.completeGuidedRecording(template: StageTemplate) {

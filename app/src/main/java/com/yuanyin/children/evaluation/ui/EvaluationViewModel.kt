@@ -629,9 +629,13 @@ private class GuidedEvaluationAnalysis(
     val score: Float,
     durationSeconds: Double,
     val animationSpeed: Float = 1f,
+    minAnimationSeconds: Double = MIN_GUIDED_FEEDBACK_ANIMATION_SECONDS,
 ) {
-    val animationDurationMillis = (durationSeconds.coerceAtLeast(0.5) * 1_000.0).roundToLong().coerceAtLeast(1L)
+    val animationDurationMillis =
+        (durationSeconds.coerceAtLeast(minAnimationSeconds) * 1_000.0).roundToLong().coerceAtLeast(1L)
 }
+
+private const val MIN_GUIDED_FEEDBACK_ANIMATION_SECONDS = 1.5
 
 private fun StageTemplate.captureConfiguration(): AudioCaptureConfiguration =
     AudioCaptureConfiguration(

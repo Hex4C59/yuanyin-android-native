@@ -71,6 +71,7 @@ fun InternalMediaVideo(
     autoPlay: Boolean = true,
     maxPlaybackDurationMillis: Long? = null,
     playbackSpeed: Float = 1f,
+    onFirstFrameRendered: () -> Unit = {},
     onPlaybackCompleted: () -> Unit = {},
     onPlaybackError: () -> Unit = {},
 ) {
@@ -79,10 +80,12 @@ fun InternalMediaVideo(
     val playerFactory = requireNotNull(LocalMediaVideoPlayerFactory.current)
     val approvedUrl = requireNotNull(videoUrl.approvedInternalMediaUrlOrNull()?.takeIf(String::isNotBlank))
     val lifecycleOwner = LocalLifecycleOwner.current
+    val currentOnFirstFrameRendered by rememberUpdatedState(onFirstFrameRendered)
     val currentOnPlaybackCompleted by rememberUpdatedState(onPlaybackCompleted)
     val currentOnPlaybackError by rememberUpdatedState(onPlaybackError)
     var videoState by remember(approvedUrl, playbackSpeed) { mutableStateOf(InternalVideoState.Loading) }
     var isFullscreen by remember(approvedUrl) { mutableStateOf(false) }
+    var isViewAttached by remember(approvedUrl, playbackSpeed) { mutableStateOf(false) }
     val videoPlayer =
         remember(playerFactory, approvedUrl, muted, repeat, autoPlay, playbackSpeed) {
             playerFactory
@@ -97,7 +100,10 @@ fun InternalMediaVideo(
                     addListener(
                         object : Player.Listener {
                             override fun onRenderedFirstFrame() {
-                                videoState = InternalVideoState.Playing
+                                if (videoState == InternalVideoState.Loading) {
+                                    videoState = InternalVideoState.Playing
+                                    currentOnFirstFrameRendered()
+                                }
                             }
 
                             override fun onPlayerError(error: PlaybackException) {
@@ -113,17 +119,24 @@ fun InternalMediaVideo(
                             }
                         },
                     )
+                    playWhenReady = false
                     prepare()
-                    playWhenReady = autoPlay
                 }
         }
-    LaunchedEffect(videoPlayer, videoState, maxPlaybackDurationMillis) {
+    LaunchedEffect(videoPlayer, autoPlay, isViewAttached) {
+        if (autoPlay && isViewAttached && videoState != InternalVideoState.Completed) {
+            videoPlayer.playWhenReady = true
+        }
+    }
+    LaunchedEffect(videoPlayer, videoState, maxPlaybackDurationMillis, playbackSpeed) {
         if (videoState != InternalVideoState.Playing || maxPlaybackDurationMillis == null) return@LaunchedEffect
-        val mediaDuration = videoPlayer.duration.takeIf { it > 0 }
-        val targetMediaMillis = mediaDuration?.let { minOf(it, maxPlaybackDurationMillis) } ?: maxPlaybackDurationMillis
-        val wallClockDuration = (targetMediaMillis / playbackSpeed.toDouble()).roundToLong().coerceAtLeast(1L)
-        delay(wallClockDuration)
-        if (videoState == InternalVideoState.Playing) {
+        val reachedCutoff =
+            awaitMediaPlaybackCutoff(
+                player = videoPlayer,
+                maxPlaybackDurationMillis = maxPlaybackDurationMillis,
+                playbackSpeed = playbackSpeed,
+            )
+        if (reachedCutoff && videoState == InternalVideoState.Playing) {
             videoPlayer.pause()
             videoState = InternalVideoState.Completed
             currentOnPlaybackCompleted()
@@ -137,7 +150,9 @@ fun InternalMediaVideo(
             LifecycleEventObserver { _, event ->
                 when (event) {
                     Lifecycle.Event.ON_START -> {
-                        if (autoPlay && videoState != InternalVideoState.Completed) videoPlayer.play()
+                        if (autoPlay && isViewAttached && videoState != InternalVideoState.Completed) {
+                            videoPlayer.play()
+                        }
                     }
                     Lifecycle.Event.ON_STOP -> videoPlayer.pause()
                     else -> Unit
@@ -161,7 +176,8 @@ fun InternalMediaVideo(
             videoState = videoState,
             showControls = showControls,
             attached = !isFullscreen && videoState != InternalVideoState.Failed,
-            modifier = Modifier.fillMaxSize().alpha(if (showInlinePlayer) 1f else 0f),
+            onAttached = { isViewAttached = true },
+            modifier = Modifier.fillMaxSize().alpha(if (showInlinePlayer) 1f else HIDDEN_SURFACE_ALPHA),
             backgroundColor = android.graphics.Color.TRANSPARENT,
         )
         if (showFullscreenToggle && !isFullscreen && videoState != InternalVideoState.Failed) {
@@ -221,6 +237,7 @@ private fun InternalMediaPlayerView(
     attached: Boolean,
     modifier: Modifier,
     backgroundColor: Int,
+    onAttached: () -> Unit = {},
 ) {
     AndroidView(
         factory = { context ->
@@ -234,6 +251,7 @@ private fun InternalMediaPlayerView(
                 setBackgroundColor(backgroundColor)
                 setShutterBackgroundColor(backgroundColor)
                 player = videoPlayer.takeIf { attached }
+                if (attached) onAttached()
             }
         },
         modifier =
@@ -246,6 +264,7 @@ private fun InternalMediaPlayerView(
             it.useController = showControls
             it.setBackgroundColor(backgroundColor)
             it.setShutterBackgroundColor(backgroundColor)
+            if (attached) onAttached()
         },
     )
 }
@@ -297,6 +316,44 @@ private fun FullscreenSystemBarsEffect() {
     }
 }
 
+internal suspend fun awaitMediaPlaybackCutoff(
+    player: Player,
+    maxPlaybackDurationMillis: Long,
+    playbackSpeed: Float,
+    pollIntervalMillis: Long = MEDIA_CUTOFF_POLL_INTERVAL_MILLIS,
+): Boolean {
+    require(maxPlaybackDurationMillis > 0L)
+    require(playbackSpeed.isFinite() && playbackSpeed > 0f)
+    require(pollIntervalMillis > 0L)
+    val startedPositionMillis = player.currentPosition.coerceAtLeast(0L)
+    var elapsedActiveMillis = 0L
+    var lastObservedPositionMillis = startedPositionMillis
+    while (true) {
+        val state = player.playbackState
+        if (state == Player.STATE_ENDED || state == Player.STATE_IDLE) return false
+        val mediaDuration = player.duration.takeIf { it > 0L }
+        val targetMediaMillis =
+            mediaDuration?.let { minOf(it, maxPlaybackDurationMillis) } ?: maxPlaybackDurationMillis
+        val currentPosition = player.currentPosition.coerceAtLeast(0L)
+        if (currentPosition >= targetMediaMillis) return true
+        if (currentPosition > lastObservedPositionMillis) {
+            lastObservedPositionMillis = currentPosition
+        }
+        delay(pollIntervalMillis)
+        if (player.isPlaying) {
+            elapsedActiveMillis += pollIntervalMillis
+            val remainingMediaMillis = (targetMediaMillis - startedPositionMillis).coerceAtLeast(1L)
+            val fallbackWallMillis =
+                (remainingMediaMillis / playbackSpeed.toDouble())
+                    .roundToLong()
+                    .coerceAtLeast(1L) + MEDIA_CUTOFF_FALLBACK_GRACE_MILLIS
+            if (lastObservedPositionMillis == startedPositionMillis && elapsedActiveMillis >= fallbackWallMillis) {
+                return true
+            }
+        }
+    }
+}
+
 private enum class InternalVideoState(
     val description: String,
 ) {
@@ -305,3 +362,7 @@ private enum class InternalVideoState(
     Completed("视频播放完成"),
     Failed("视频播放失败"),
 }
+
+private const val HIDDEN_SURFACE_ALPHA = 0.01f
+private const val MEDIA_CUTOFF_POLL_INTERVAL_MILLIS = 24L
+private const val MEDIA_CUTOFF_FALLBACK_GRACE_MILLIS = 2_000L

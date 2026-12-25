@@ -578,15 +578,13 @@ private fun EvaluationExerciseContent(
                         }
                     } else {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            if (exercise.posterUrl.isNotBlank()) {
-                                InternalMediaImage(
-                                    imageUrl = exercise.posterUrl,
-                                    contentDescription = exercise.stage.name,
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.Fit,
-                                )
-                            }
-                            if (exercise.animationUrl.isNotBlank() && state.feedbackAnimationDurationMillis != null) {
+                            val showFeedbackVideo =
+                                exercise.animationUrl.isNotBlank() && state.feedbackAnimationDurationMillis != null
+                            var feedbackVideoRendered by
+                                remember(exercise.animationUrl, state.feedbackAnimationSequence, showFeedbackVideo) {
+                                    mutableStateOf(false)
+                                }
+                            if (showFeedbackVideo) {
                                 key(state.feedbackAnimationSequence) {
                                     InternalMediaVideo(
                                         videoUrl = exercise.animationUrl,
@@ -595,9 +593,19 @@ private fun EvaluationExerciseContent(
                                         repeat = false,
                                         playbackSpeed = state.feedbackAnimationSpeed,
                                         maxPlaybackDurationMillis = state.feedbackAnimationDurationMillis,
+                                        onFirstFrameRendered = { feedbackVideoRendered = true },
+                                        onPlaybackError = { feedbackVideoRendered = false },
                                     )
                                 }
-                            } else if (exercise.posterUrl.isBlank()) {
+                            }
+                            if (exercise.posterUrl.isNotBlank() && (!showFeedbackVideo || !feedbackVideoRendered)) {
+                                InternalMediaImage(
+                                    imageUrl = exercise.posterUrl,
+                                    contentDescription = exercise.stage.name,
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Fit,
+                                )
+                            } else if (!showFeedbackVideo && exercise.posterUrl.isBlank()) {
                                 Icon(
                                     Icons.Default.GraphicEq,
                                     contentDescription = null,

@@ -87,7 +87,9 @@ class TrainingCourseArtworkTest {
         assertNull(visualReview.speechBubbleText)
         assertEquals("综合复习", visualReview.categoryLabel)
 
-        assertEquals(R.drawable.course_cover_listening, resolveTrainingCourseVisual("听觉训练").coverRes)
+        assertEquals(R.drawable.course_cover_listening, resolveTrainingCourseVisual("听觉分辨").coverRes)
+        assertEquals(R.drawable.course_cover_auditory_identify, resolveTrainingCourseVisual("听觉辨识").coverRes)
+        assertEquals(R.drawable.course_cover_duration, resolveTrainingCourseVisual("音长训练").coverRes)
         assertEquals(R.drawable.course_cover_tone, resolveTrainingCourseVisual("声调训练").coverRes)
         assertEquals(R.drawable.course_cover_words, resolveTrainingCourseVisual("词语训练").coverRes)
         assertEquals(R.drawable.course_cover_words, resolveTrainingCourseVisual("综合训练").coverRes)

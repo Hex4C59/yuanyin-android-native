@@ -215,6 +215,17 @@ fun resolveTrainingCourseVisual(courseTitle: String): TrainingCourseVisual {
         }
     }
 
+    if (title.contains("听觉") && title.contains("辨识")) {
+        return TrainingCourseVisual(
+            coverRes = R.drawable.course_cover_auditory_identify,
+            topLeftBadge = indexText ?: "专项",
+            topRightBadge = "听音选图",
+            speechBubbleText = null,
+            categoryLabel = "听觉训练",
+            category = TrainingCourseCategory.BreathAndSpecial,
+        )
+    }
+
     if (title.contains("听觉")) {
         return TrainingCourseVisual(
             coverRes = R.drawable.course_cover_listening,
@@ -228,11 +239,11 @@ fun resolveTrainingCourseVisual(courseTitle: String): TrainingCourseVisual {
 
     if (title.contains("音长")) {
         return TrainingCourseVisual(
-            coverRes = R.drawable.course_cover_breath,
+            coverRes = R.drawable.course_cover_duration,
             topLeftBadge = indexText ?: "专项",
-            topRightBadge = "气息延展",
+            topRightBadge = "持续发声",
             speechBubbleText = null,
-            categoryLabel = "专项训练",
+            categoryLabel = "音长训练",
             category = TrainingCourseCategory.BreathAndSpecial,
         )
     }

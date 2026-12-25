@@ -1,4 +1,4 @@
-package com.yuanyin.children.debug
+package com.yuanyin.children
 
 import android.Manifest
 import android.os.Bundle
@@ -32,7 +32,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.yuanyin.children.YuanyinApplication
 import com.yuanyin.children.core.audio.AudioCaptureConfiguration
 import com.yuanyin.children.core.audio.AudioCaptureEvent
 import com.yuanyin.children.core.audio.AudioCaptureState

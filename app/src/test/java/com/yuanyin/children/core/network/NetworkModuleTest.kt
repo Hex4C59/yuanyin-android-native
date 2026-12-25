@@ -1,8 +1,16 @@
 package com.yuanyin.children.core.network
 
+import com.yuanyin.children.auth.data.AuthApi
 import com.yuanyin.children.auth.data.AuthResult
 import com.yuanyin.children.auth.data.DefaultAuthRepository
 import com.yuanyin.children.auth.model.UserMode
+import com.yuanyin.children.auth.session.InMemorySessionStorage
+import com.yuanyin.children.auth.session.SessionExpiryInterceptor
+import com.yuanyin.children.auth.session.SessionManager
+import com.yuanyin.children.course.data.CourseApi
+import com.yuanyin.children.news.data.NewsApi
+import com.yuanyin.children.rehab.data.RehabApi
+import com.yuanyin.children.training.data.TrainingApi
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import okhttp3.MediaType.Companion.toMediaType
@@ -46,11 +54,7 @@ class NetworkModuleTest {
                     .setHeader("Content-Type", "application/json")
                     .setBody("""{"status":"UP"}"""),
             )
-            val api =
-                NetworkModule(
-                    baseUrl = server.url("/lansys/").toString(),
-                    logSink = logs::add,
-                ).backendHealthApi
+            val api = module().backendHealthApi
 
             assertEquals("UP", api.health().status)
             assertEquals("UP", api.health().status)
@@ -107,11 +111,7 @@ class NetworkModuleTest {
                     .setHeader("Set-Cookie", "JSESSIONID=auth-session; Path=/")
                     .setBody("""{"msg":"ok","userID":1001,"userType":"child","nickname":"ignored"}"""),
             )
-            val api =
-                NetworkModule(
-                    baseUrl = server.url("/lansys/").toString(),
-                    logSink = logs::add,
-                ).authApi
+            val api = module().createApi(AuthApi::class.java)
 
             val response = api.signIn("13800138000", "abc123")
             val request = server.takeRequest()
@@ -138,11 +138,7 @@ class NetworkModuleTest {
                     .setHeader("Content-Type", "application/json")
                     .setBody("""{"result":"success","msg":"ok","id":101}"""),
             )
-            val api =
-                NetworkModule(
-                    baseUrl = server.url("/lansys/").toString(),
-                    logSink = logs::add,
-                ).authApi
+            val api = module().createApi(AuthApi::class.java)
 
             val codeResponse = api.requestRegistrationCode("13800138000")
             val registrationResponse = api.register("13800138000", "123456", "abc123", "elder")
@@ -172,11 +168,7 @@ class NetworkModuleTest {
                         """{"success":true,"status":"success","job_id":"job-a","vowel":"a"}""",
                     ),
             )
-            val api =
-                NetworkModule(
-                    baseUrl = server.url("/lansys/").toString(),
-                    logSink = logs::add,
-                ).rehabApi
+            val api = module().createRehabApi(RehabApi::class.java)
 
             val response =
                 api.renderAudio(
@@ -204,11 +196,7 @@ class NetworkModuleTest {
 
     @Test
     fun rehabClientHasOneBoundedCallAndNoAutomaticRetry() {
-        val client =
-            NetworkModule(
-                baseUrl = server.url("/lansys/").toString(),
-                logSink = logs::add,
-            ).rehabOkHttpClient
+        val client = module().rehabOkHttpClient
 
         assertEquals(180_000, client.callTimeoutMillis)
         assertEquals(180_000, client.readTimeoutMillis)
@@ -225,15 +213,12 @@ class NetworkModuleTest {
                     .setHeader("Content-Type", "application/json")
                     .setBody("""{"result":"fail","msg":"err_auth_failure"}"""),
             )
-            val unauthorizedModule =
-                NetworkModule(
-                    baseUrl = server.url("/lansys/").toString(),
-                    logSink = logs::add,
-                )
+            val unauthorizedSession = newSessionManager()
+            val unauthorizedModule = module(sessionManager = unauthorizedSession)
             val unauthorizedRepository =
                 DefaultAuthRepository(
-                    authApi = unauthorizedModule.authApi,
-                    sessionManager = unauthorizedModule.sessionManager,
+                    authApi = unauthorizedModule.createApi(AuthApi::class.java),
+                    sessionManager = unauthorizedSession,
                     retryDelayMillis = 0,
                 )
 
@@ -250,15 +235,12 @@ class NetworkModuleTest {
                     .setHeader("Set-Cookie", "JSESSIONID=retried-session; Path=/lansys; HttpOnly")
                     .setBody("""{"msg":"ok","userID":1001,"userType":"elder"}"""),
             )
-            val retryModule =
-                NetworkModule(
-                    baseUrl = server.url("/lansys/").toString(),
-                    logSink = logs::add,
-                )
+            val retrySession = newSessionManager()
+            val retryModule = module(sessionManager = retrySession)
             val retryRepository =
                 DefaultAuthRepository(
-                    authApi = retryModule.authApi,
-                    sessionManager = retryModule.sessionManager,
+                    authApi = retryModule.createApi(AuthApi::class.java),
+                    sessionManager = retrySession,
                     retryDelayMillis = 0,
                 )
 
@@ -287,11 +269,7 @@ class NetworkModuleTest {
                         """{"result":"success","courseID":2001,"courseTitle":"课程一","coursePic":"https://emotionannotation.siat.ac.cn/course.png","courseDes":"介绍","courseConten":"内容","price":0,"createTime":"2024"}""",
                     ),
             )
-            val api =
-                NetworkModule(
-                    baseUrl = server.url("/lansys/").toString(),
-                    logSink = logs::add,
-                ).courseApi
+            val api = module().createApi(CourseApi::class.java)
 
             val list = api.getCourses(userId = "1001", roleType = "child")
             val detail = api.getCourseDetail(userId = "1001", courseId = 2001)
@@ -336,11 +314,7 @@ class NetworkModuleTest {
                     .setHeader("Content-Type", "application/json")
                     .setBody("""{"result":"success"}"""),
             )
-            val api =
-                NetworkModule(
-                    baseUrl = server.url("/lansys/").toString(),
-                    logSink = logs::add,
-                ).trainingApi
+            val api = module().createApi(TrainingApi::class.java)
 
             val courses = api.getOwnedCourses(userId = "1001", roleType = "child")
             val stages = api.getStages(userId = "1001", courseId = 2001, templateId = 31)
@@ -397,11 +371,7 @@ class NetworkModuleTest {
                         """{"result":"success","title":"资讯","content":"正文","images":"{\"pictures\":[]}","time":"2024"}""",
                     ),
             )
-            val api =
-                NetworkModule(
-                    baseUrl = server.url("/lansys/").toString(),
-                    logSink = logs::add,
-                ).newsApi
+            val api = module().createApi(NewsApi::class.java)
 
             val list = api.getNews()
             val detail = api.getNewsDetail(7)
@@ -415,4 +385,18 @@ class NetworkModuleTest {
             assertEquals("/lansys/news/getNewsInfo", detailRequest.path)
             assertEquals("newsID=7", detailRequest.body.readUtf8())
         }
+
+    private fun newSessionManager(baseUrl: String = server.url("/lansys/").toString()): SessionManager =
+        SessionManager(baseUrl, InMemorySessionStorage())
+
+    private fun module(
+        baseUrl: String = server.url("/lansys/").toString(),
+        sessionManager: SessionManager = newSessionManager(baseUrl),
+    ): NetworkModule =
+        NetworkModule(
+            baseUrl = baseUrl,
+            logSink = logs::add,
+            cookieJar = sessionManager,
+            interceptors = listOf(SessionExpiryInterceptor(sessionManager)),
+        )
 }

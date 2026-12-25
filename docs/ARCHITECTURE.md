@@ -57,7 +57,7 @@ flowchart TB
         end
 
         subgraph Core["共享基础设施 core"]
-            Network["core.network<br/>OkHttp / Retrofit / Cookie Session"]
+            Network["core.network<br/>OkHttp / Retrofit / API factory"]
             Session["core.session<br/>会话清理与任务取消"]
             Audio["core.audio<br/>录音 / 播放 / 文件"]
             Analysis["core.audio.analysis<br/>音高 / PLP / 语音分析"]
@@ -362,16 +362,15 @@ flowchart LR
 
 ### 4.1 网络对象装配
 
-`AppContainer` 创建 `SessionManager`，然后使用它创建 `NetworkModule`。`NetworkModule` 当前负责：
+`AppContainer` 先创建 `SessionManager`，再创建 `NetworkModule`，并使用它提供的 Retrofit 工厂创建各业务 API，随后注入对应 Repository。`NetworkModule` 负责：
 
 - 配置严格的 Kotlin Serialization `Json`；
 - 创建统一 `OkHttpClient`；
-- 将 `SessionManager` 注册为 CookieJar；
-- 安装网络策略、会话过期和脱敏日志拦截器；
+- 接收组合根注入的 `CookieJar`（生产装配传入 `SessionManager`）；
+- 安装组合根注入的 Wi-Fi-only 网络策略、会话过期拦截器，以及内置脱敏日志拦截器；
 - 配置连接、读取和写入超时；
-- 创建 Retrofit；
-- 创建认证、课程、训练、评估、康复等 Retrofit API；
-- 为康复长耗时请求派生独立的 180 秒客户端与 Retrofit。
+- 创建 Retrofit，并通过 `createApi` 工厂按需创建 Retrofit API；
+- 为康复长耗时请求派生独立的 180 秒客户端与 Retrofit，并通过 `createRehabApi` 创建 API。
 
 各功能 Repository 通过对应 API 发起请求，并在 Repository 层增加操作级超时、响应校验和业务结果映射。
 
@@ -398,21 +397,17 @@ flowchart LR
 - 网络、业务、非法响应、超时和取消保持可区分语义；
 - UI 不持有具体 OkHttpClient，也不自行创建 Retrofit。
 
-### 4.4 当前依赖方向偏差
+### 4.4 依赖方向约束
 
-当前 `core.network.NetworkModule` 直接导入并创建各业务包中的 Retrofit API，形成：
-
-```text
-core.network → feature.data.XxxApi
-```
-
-长期目标应改为：
+`core.network` 不导入任何业务功能包，只提供通用 HTTP 客户端、Retrofit 配置与 API 工厂。具体业务 API 由应用组合根 `AppContainer` 创建后注入对应 Repository，依赖方向为：
 
 ```text
-feature.data 或应用组合根 → core.network 提供的 Retrofit / API factory
+AppContainer（组合根） → feature.data.XxxApi / core.network
+feature.data.XxxRepository → feature.data.XxxApi
+feature.data.XxxApi → core.network 提供的 Retrofit / API factory
 ```
 
-也就是让 `core.network` 只提供通用网络基础设施，具体业务 API 由功能数据层或明确的应用组合根创建。该偏差的状态和关闭条件只在[风险台账 R-026](RISKS.md#r-026)维护。
+`CoreNetworkDependencyBoundaryTest` 扫描 `core/network` 主源码，发现任何业务功能包引用即失败。该约束的验证记录见[风险台账 R-026](RISKS.md#r-026)。
 
 ## 5. 音频与 Native 调用边界
 
@@ -454,11 +449,10 @@ Remote / Local / Audio / Native Gateway
 
 - 根 `AuthenticatedApp` 仍集中收集和转发过多功能状态与事件，应逐步建立功能 Route；
 - `TrainingViewModel` 与 `TrainingRepository` 的导航、音频、算法和提交职责仍需按真实边界拆分；
-- `core.network` 创建全部业务 API，依赖方向需要纠正；
 - 共享 `UserMode` 仍由认证功能包拥有，并混合领域值、API 值和显示文字；
 - 媒体构造已向 `core.media` 下沉，但仍需完成生命周期回归。
 
-上述项目不在本文复制状态；当前事实、缓解措施和关闭条件见[风险台账](RISKS.md)中的 R-024 至 R-028。
+上述项目不在本文复制状态；当前事实、缓解措施和关闭条件见[风险台账](RISKS.md)中的相关条目。
 
 ## 7. 阅读入口
 

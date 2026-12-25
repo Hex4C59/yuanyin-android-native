@@ -1,17 +1,7 @@
 package com.yuanyin.children.core.network
 
-import com.yuanyin.children.auth.data.AuthApi
-import com.yuanyin.children.auth.session.InMemorySessionStorage
-import com.yuanyin.children.auth.session.SessionExpiryInterceptor
-import com.yuanyin.children.auth.session.SessionManager
-import com.yuanyin.children.course.data.CourseApi
-import com.yuanyin.children.evaluation.data.EvaluationApi
-import com.yuanyin.children.history.data.HistoryApi
-import com.yuanyin.children.news.data.NewsApi
-import com.yuanyin.children.profile.data.ProfileApi
-import com.yuanyin.children.rehab.data.RehabApi
-import com.yuanyin.children.training.data.TrainingApi
 import kotlinx.serialization.json.Json
+import okhttp3.CookieJar
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -22,8 +12,8 @@ import java.util.concurrent.TimeUnit
 class NetworkModule(
     baseUrl: String,
     logSink: NetworkLogSink = NoOpNetworkLogSink,
-    val sessionManager: SessionManager = SessionManager(baseUrl, InMemorySessionStorage()),
-    networkPolicyInterceptor: Interceptor? = null,
+    cookieJar: CookieJar = CookieJar.NO_COOKIES,
+    interceptors: List<Interceptor> = emptyList(),
 ) {
     private val json =
         Json {
@@ -34,9 +24,8 @@ class NetworkModule(
     val okHttpClient: OkHttpClient =
         OkHttpClient
             .Builder()
-            .apply { networkPolicyInterceptor?.let(::addInterceptor) }
-            .cookieJar(sessionManager)
-            .addInterceptor(SessionExpiryInterceptor(sessionManager))
+            .apply { interceptors.forEach(::addInterceptor) }
+            .cookieJar(cookieJar)
             .addInterceptor(SafeNetworkLoggingInterceptor(logSink))
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
@@ -67,15 +56,11 @@ class NetworkModule(
             .client(rehabOkHttpClient)
             .build()
 
-    val backendHealthApi: BackendHealthApi = retrofit.create(BackendHealthApi::class.java)
-    val authApi: AuthApi = retrofit.create(AuthApi::class.java)
-    val courseApi: CourseApi = retrofit.create(CourseApi::class.java)
-    val evaluationApi: EvaluationApi = retrofit.create(EvaluationApi::class.java)
-    val newsApi: NewsApi = retrofit.create(NewsApi::class.java)
-    val profileApi: ProfileApi = retrofit.create(ProfileApi::class.java)
-    val historyApi: HistoryApi = retrofit.create(HistoryApi::class.java)
-    val trainingApi: TrainingApi = retrofit.create(TrainingApi::class.java)
-    val rehabApi: RehabApi = rehabRetrofit.create(RehabApi::class.java)
+    val backendHealthApi: BackendHealthApi = createApi(BackendHealthApi::class.java)
+
+    fun <T> createApi(service: Class<T>): T = retrofit.create(service)
+
+    fun <T> createRehabApi(service: Class<T>): T = rehabRetrofit.create(service)
 
     private companion object {
         const val REHAB_TIMEOUT_SECONDS = 180L
